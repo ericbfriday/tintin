@@ -7938,19 +7938,8 @@ pub export fn init_tintin(arg_greeting: c_int) void {
             gtd_p.cmds[@as(usize, @intCast(index_1))] = strdup("");
         }
     }
-    {
-        index_1 = 1;
-        while (index_1 != 0) : (index_1 += 1) {
-            if (@as(c_int, event_table[@as(usize, @intCast(index_1))].name.*) == @as(c_int, 0)) {
-                break;
-            }
-            if (strcmp(event_table[@as(usize, @intCast(index_1 - @as(c_int, 1)))].name, event_table[@as(usize, @intCast(index_1))].name) > @as(c_int, 0)) {
-                print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[1;31minit_tintin() unsorted event table %s vs %s."))))))), event_table[@as(usize, @intCast(index_1 - @as(c_int, 1)))].name, event_table[@as(usize, @intCast(index_1))].name);
-                break;
-            }
-        }
-    }
     init_commands();
+    init_events();
     gtd.*.screen = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_screen_data))));
     gtd.*.screen.*.rows = SCREEN_HEIGHT;
     gtd.*.screen.*.cols = SCREEN_WIDTH;
@@ -8477,6 +8466,9 @@ pub const history_table: [*c]struct_history_type = @extern([*c]struct_history_ty
 pub extern var list_table: [22]struct_list_type;
 pub const map_table: [*c]struct_map_type = @extern([*c]struct_map_type, .{
     .name = "map_table",
+});
+pub const command_table: [*c]struct_command_type = @extern([*c]struct_command_type, .{
+    .name = "command_table",
 });
 pub const path_table: [*c]struct_path_type = @extern([*c]struct_path_type, .{
     .name = "path_table",
@@ -18471,3 +18463,13 @@ pub const stamp_type = struct_stamp_type;
 pub const substitution_type = struct_substitution_type;
 pub const timer_type = struct_timer_type;
 pub const telopt_type = struct_telopt_type;
+
+// 2.02.62: verify command_table sort order (called from #test validate).
+pub export fn validate() void {
+    var idx: usize = 1;
+    while (command_table[idx].name.* != 0) : (idx += 1) {
+        if (strcmp(command_table[idx - 1].name, command_table[idx].name) > 0) {
+            print_stdout(0, 0, @constCast("\x1b[1;31mvalidate: unsorted command table %s vs %s."), command_table[idx - 1].name, command_table[idx].name);
+        }
+    }
+}

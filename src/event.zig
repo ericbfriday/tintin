@@ -18206,3 +18206,14 @@ pub const stamp_type = struct_stamp_type;
 pub const substitution_type = struct_substitution_type;
 pub const timer_type = struct_timer_type;
 pub const telopt_type = struct_telopt_type;
+
+// 2.02.62: fill event_table[].len (used by bsearch_event_table) and verify sort order.
+pub export fn init_events() void {
+    var idx: usize = 0;
+    while (event_table[idx].name.* != 0) : (idx += 1) {
+        event_table[idx].len = @intCast(strlen(event_table[idx].name));
+        if (idx > 0 and strcmp(event_table[idx - 1].name, event_table[idx].name) > 0) {
+            print_stdout(0, 0, @constCast("\x1b[1;31minit_events: unsorted event table %s vs %s."), event_table[idx - 1].name, event_table[idx].name);
+        }
+    }
+}
