@@ -7703,7 +7703,7 @@ pub fn main(arg_argc: c_int, arg_argv: [*c][*c]u8) callconv(.c) c_int {
                         break;
                     },
                     @as(c_int, 'V') => {
-                        _ = printf("\nTinTin++ 2.02.62b\n");
+                        _ = printf("\nTinTin++ " ++ CLIENT_VERSION ++ "\n");
                         _ = printf("\n(C) 2004-2019 Igor van den Hoven\n");
                         _ = printf("\nLicense GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>.\n\n");
                         exit(1);
@@ -8051,7 +8051,7 @@ pub export fn init_tintin(arg_greeting: c_int) void {
         if ((greeting & STARTUP_FLAG_SCREENREADER) != 0) {
             tintin_printf2(gts, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Welcome to TinTin Plus Plus. Don't know which MUD to play? How about the following MUD."))))))), .{});
             _ = command(gts, do_banner, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RANDOM"))))))), .{});
-            tintin_printf2(gts, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("You're using TinTin Plus Plus version %s written by Peter Unold, Bill Reis, and Igor van den Hoven."))))))), .{@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("2.02.61 ")))))))});
+            tintin_printf2(gts, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("You're using TinTin Plus Plus version %s written by Peter Unold, Bill Reis, and Igor van den Hoven."))))))), .{@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION)))))))});
             tintin_printf2(gts, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), .{});
             tintin_printf2(gts, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("For help and requests visit the Discord channel at https://discord.gg/gv7a37n"))))))), .{});
         } else {
@@ -8059,7 +8059,7 @@ pub export fn init_tintin(arg_greeting: c_int) void {
             if (gtd.*.screen.*.cols >= @as(c_int, 80)) {
                 _ = command(gts, do_help, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("GREETING"))))))), .{});
             } else {
-                tintin_printf2(gts, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0;37mT I N T I N + +   %s"))))))), .{@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("2.02.61 ")))))))});
+                tintin_printf2(gts, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0;37mT I N T I N + +   %s"))))))), .{@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION)))))))});
                 tintin_printf2(gts, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), .{});
                 tintin_printf2(gts, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Code by Peter Unold, Bill Reis, and Igor van den Hoven"))))))), .{});
             }
@@ -17639,7 +17639,7 @@ pub const COLOR_SIZE = @as(c_int, 48);
 pub const CHAR_SIZE = @as(c_int, 8);
 pub const LIST_SIZE = @as(c_int, 2);
 pub const CLIENT_NAME = "TinTin++";
-pub const CLIENT_VERSION = "2.02.62b";
+pub const CLIENT_VERSION = @import("version.zig").client;
 pub const CLIENT_COPYRIGHT = "(C) 2004-2026 Igor van den Hoven";
 pub const CLIENT_LICENSE = "LGPL-2.1: GNU GPL version 2.1 or later";
 pub const SPC_50 = "                                                  ";

@@ -155,8 +155,20 @@ re-run the offsetof audit described in the manifest.
   headers. All eleven suites and the loopback tests pass on Zig 0.16.0.
   The width of the interactive regex demo still needs comparison on a real terminal.
 
+* `9e57931` ports the nested variable API and class lifecycle changes. Keep
+  the bounded range parser and avoid recreating a removed class during
+  destruction. The regression checks that CLASS DESTROYED fires once.
+* `59de7c6` replaces old scratch buffer lengths with shared constants after
+  the stack limit change. `efe8b0e` and `c82f0cb` merge the event, OSC,
+  shell flush, diagnostic and formatting changes. The existing input_printf
+  already matches the target's echo and redraw checks.
+* `e544334` adds a 90,000-byte variable round trip and a Linux ABI check to
+  `zig build test`. The latter compares size, alignment and field offsets
+  against tintin.h for the nine manifest structs in the test runner's modules.
+  All 15 black-box suites and the IPv4, IPv6 and TLS checks passed on Linux
+  with Zig 0.16.0.
+
 ### Open work
 
-Complete chunk 10 including nested variables, classes, diagnostics and
-input handling. Review buffer sizes, check shared struct offsets, and compare
-the remaining semantic changes against `f640973` before claiming parity.
+Review remaining semantic differences against `f640973`. Interactive terminal
+behavior, chat transfers, keepalive timing and macOS remain unverified.

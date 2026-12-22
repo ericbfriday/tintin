@@ -10294,8 +10294,8 @@ pub export fn client_recv_sb_new_environ(arg_ses: [*c]struct_session, arg_cplen:
                         client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR %s VAL %s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_NAME"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TinTin++"))))))));
                     }
                     if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "CLIENT_VERSION") != 0)) {
-                        telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_VERSION"))))))), ENV_VAL, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("2.02.61 "))))))), IAC, SE);
-                        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR %s VAL %s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_VERSION"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("2.02.61 "))))))));
+                        telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_VERSION"))))))), ENV_VAL, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION))))))), IAC, SE);
+                        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR %s VAL %s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_VERSION"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION))))))));
                     }
                     if (((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "MTTS") != 0)) or (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0))) {
                         telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%d%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MTTS"))))))), ENV_VAL, get_mtts_val(ses), IAC, SE);
@@ -19606,7 +19606,7 @@ pub const COLOR_SIZE = @as(c_int, 48);
 pub const CHAR_SIZE = @as(c_int, 8);
 pub const LIST_SIZE = @as(c_int, 2);
 pub const CLIENT_NAME = "TinTin++";
-pub const CLIENT_VERSION = "2.02.61 ";
+pub const CLIENT_VERSION = @import("version.zig").client;
 pub const XT_E = @as(c_int, 0x27);
 pub const XT_C = @as(c_int, 0x5B);
 pub const XT_O = @as(c_int, 0x5D);

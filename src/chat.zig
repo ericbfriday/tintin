@@ -9969,7 +9969,7 @@ pub export fn process_chat_input(arg_buddy: [*c]struct_chat_data) c_int {
             }
             buddy.*.timeout = 0;
             chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Connection made to %s."))))))), .{buddy.*.name});
-            chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%s %s%c"))))))), .{CHAT_VERSION, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TinTin++"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("2.02.62b"))))))), CHAT_END_OF_COMMAND});
+            chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%s %s%c"))))))), .{CHAT_VERSION, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TinTin++"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION))))))), CHAT_END_OF_COMMAND});
             get_chat_commands(buddy, sep, @bitCast(@as(c_uint, @truncate((@as(usize, @bitCast(@as(c_long, size))) -% strlen(temp)) -% @as(usize, 1)))));
             pop_call();
             return 0;
@@ -10109,7 +10109,7 @@ pub export fn get_chat_commands(arg_buddy: [*c]struct_chat_data, arg_buf: [*c]u8
                 },
                 CHAT_VERSION => {
                     if ((@as(c_int, buddy.*.version.*) == @as(c_int, 0)) and (@as(c_int, txt.*) != @as(c_int, 0))) {
-                        chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%s %s%c"))))))), .{CHAT_VERSION, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TinTin++"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("2.02.62b"))))))), CHAT_END_OF_COMMAND});
+                        chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%s %s%c"))))))), .{CHAT_VERSION, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TinTin++"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION))))))), CHAT_END_OF_COMMAND});
                         {
                             if (buddy.*.version != null) {
                                 free(@ptrCast(@alignCast(buddy.*.version)));
@@ -19589,7 +19589,7 @@ pub const COLOR_SIZE = @as(c_int, 48);
 pub const CHAR_SIZE = @as(c_int, 8);
 pub const LIST_SIZE = @as(c_int, 2);
 pub const CLIENT_NAME = "TinTin++";
-pub const CLIENT_VERSION = "2.02.61 ";
+pub const CLIENT_VERSION = @import("version.zig").client;
 pub const XT_E = @as(c_int, 0x27);
 pub const XT_C = @as(c_int, 0x5B);
 pub const XT_O = @as(c_int, 0x5D);

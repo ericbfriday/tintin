@@ -183,3 +183,7 @@ test "shared struct layouts agree with tintin.h" {
         }
     }
 }
+
+test "client version matches tintin.h" {
+    try std.testing.expectEqualStrings(std.mem.sliceTo(header.CLIENT_VERSION, 0), main.CLIENT_VERSION);
+}
