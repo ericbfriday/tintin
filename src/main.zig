@@ -6544,12 +6544,13 @@ pub const struct_session = extern struct {
     pub const substitute = __root.substitute;
     pub const match = __root.match;
     pub const find = __root.find;
-    pub const regexp_compare = __root.regexp_compare;
+    pub const tintin_regex_compare = __root.tintin_regex_compare;
+    pub const tintin_regex_match = __root.tintin_regex_match;
+    pub const tintin_regex_free = __root.tintin_regex_free;
     pub const check_one_regexp = __root.check_one_regexp;
-    pub const tintin_regexp_check = __root.tintin_regexp_check;
-    pub const tintin_regexp = __root.tintin_regexp;
-    pub const regexp_compile = __root.regexp_compile;
-    pub const tintin_regexp_compile = __root.tintin_regexp_compile;
+    pub const tintin_regex_check = __root.tintin_regex_check;
+    pub const tintin_match_data = __root.tintin_match_data;
+    pub const tintin_regex_compile = __root.tintin_regex_compile;
     pub const init_local = __root.init_local;
     pub const push_script_stack = __root.push_script_stack;
     pub const local_list = __root.local_list;
@@ -6798,9 +6799,9 @@ pub const struct_session = extern struct {
     pub const size = __root.init_terminal_size;
     pub const cols = __root.get_scroll_cols;
     pub const regexp = __root.do_regexp;
-    pub const compare = __root.regexp_compare;
-    pub const check = __root.tintin_regexp_check;
-    pub const compile = __root.regexp_compile;
+    pub const compare = __root.tintin_regex_compare;
+    pub const check = __root.tintin_regex_check;
+    pub const compile = __root.tintin_regex_compile;
     pub const stack = __root.push_script_stack;
     pub const driver = __root.script_driver;
     pub const script = __root.view_script;
@@ -7922,6 +7923,13 @@ pub export fn init_tintin(arg_greeting: c_int) void {
     gtd.*.tintin_char = '#';
     gtd.*.time = time(null);
     gtd.*.utime = utime();
+
+    gtd.*.match_data = pcre2_match_data_create_8(101, null);
+    gtd.*.jit_stack = pcre2_jit_stack_create_8(16 * 1024, 1024 * 1024, null);
+    gtd.*.match_context = pcre2_match_context_create_8(null);
+
+    pcre2_jit_stack_assign_8(gtd.*.match_context, null, gtd.*.jit_stack);
+
     {
         index_1 = 0;
         while (index_1 < @as(c_int, 100)) : (index_1 += 1) {
@@ -8100,6 +8108,9 @@ pub export fn quitmsg(arg_message: [*c]u8) void {
         }
         print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\nGoodbye from TinTin++\n\n"))))))));
     }
+    pcre2_match_context_free_8(gtd.*.match_context);
+    pcre2_jit_stack_free_8(gtd.*.jit_stack);
+    pcre2_match_data_free_8(gtd.*.match_data);
     _ = fflush(__stdoutp);
     exit(0);
 }
@@ -8528,12 +8539,13 @@ pub extern fn do_regexp(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2
 pub extern fn substitute(ses: [*c]struct_session, string: [*c]u8, result: [*c]u8, flags: c_int) c_int;
 pub extern fn match(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, flags: c_int) c_int;
 pub extern fn find(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, sub: c_int, flag: c_int) c_int;
-pub extern fn regexp_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
+pub extern fn tintin_regex_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
+pub extern fn tintin_regex_match(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn check_one_regexp(ses: [*c]struct_session, node: [*c]struct_listnode, line: [*c]u8, original: [*c]u8, option: c_int) c_int;
-pub extern fn tintin_regexp_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
-pub extern fn tintin_regexp(ses: [*c]struct_session, pcre: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
-pub extern fn regexp_compile(ses: [*c]struct_session, exp: [*c]u8, option: c_int) ?*pcre2_code_8;
-pub extern fn tintin_regexp_compile(ses: [*c]struct_session, node: [*c]struct_listnode, exp: [*c]u8, option: c_int) ?*pcre2_code_8;
+pub extern fn tintin_regex_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
+pub extern fn tintin_match_data(ses: [*c]struct_session, exp: [*c]u8) c_int;
+pub extern fn tintin_regex_free(node: [*c]struct_listnode) void;
+pub extern fn tintin_regex_compile(ses: [*c]struct_session, node: [*c]struct_listnode, exp: [*c]u8, option: c_int) ?*pcre2_code_8;
 pub extern fn tintin_macro_compile(input: [*c]u8, output: [*c]u8) void;
 pub extern fn init_local(ses: [*c]struct_session) void;
 pub extern fn push_script_stack(ses: [*c]struct_session, list: c_int) [*c]struct_scriptroot;

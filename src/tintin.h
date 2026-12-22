@@ -3072,7 +3072,7 @@ extern int match(struct session *ses, char *str, char *exp, int flags);
 extern int find(struct session *ses, char *str, char *exp, int sub, int flag);
 extern int tintin_regex_compare(struct session *ses, pcre2_code *regex, char *str, char *exp, int option, int flag);
 extern int tintin_regex_match(struct session *ses, pcre2_code *regex, char *str, char *exp, int option, int flag);
-extern int check_one_regex(struct session *ses, struct listnode *node, struct ttre_data ttre, char *txt, char *raw, int option, int flag);
+extern int check_one_regex(struct session *ses, struct listnode *node, struct ttre_data *ttre, char *txt, char *raw, int option, int flag);
 extern int tintin_regex_check(struct session *ses, char *exp);
 extern int tintin_regex(struct session *ses, pcre2_code *pcre, char *str, char *exp, int option, int flag);
 extern int tintin_match_data(struct session *ses, char *exp);

@@ -6528,12 +6528,13 @@ pub const struct_session = extern struct {
     pub const substitute = __root.substitute;
     pub const match = __root.match;
     pub const find = __root.find;
-    pub const regexp_compare = __root.regexp_compare;
+    pub const tintin_regex_compare = __root.tintin_regex_compare;
+    pub const tintin_regex_match = __root.tintin_regex_match;
+    pub const tintin_regex_free = __root.tintin_regex_free;
     pub const check_one_regexp = __root.check_one_regexp;
-    pub const tintin_regexp_check = __root.tintin_regexp_check;
-    pub const tintin_regexp = __root.tintin_regexp;
-    pub const regexp_compile = __root.regexp_compile;
-    pub const tintin_regexp_compile = __root.tintin_regexp_compile;
+    pub const tintin_regex_check = __root.tintin_regex_check;
+    pub const tintin_match_data = __root.tintin_match_data;
+    pub const tintin_regex_compile = __root.tintin_regex_compile;
     pub const init_local = __root.init_local;
     pub const push_script_stack = __root.push_script_stack;
     pub const local_list = __root.local_list;
@@ -6783,9 +6784,9 @@ pub const struct_session = extern struct {
     pub const size = __root.init_terminal_size;
     pub const cols = __root.get_scroll_cols;
     pub const regexp = __root.do_regexp;
-    pub const compare = __root.regexp_compare;
-    pub const check = __root.tintin_regexp_check;
-    pub const compile = __root.regexp_compile;
+    pub const compare = __root.tintin_regex_compare;
+    pub const check = __root.tintin_regex_check;
+    pub const compile = __root.tintin_regex_compile;
     pub const stack = __root.push_script_stack;
     pub const driver = __root.script_driver;
     pub const script = __root.view_script;
@@ -7954,7 +7955,7 @@ pub export fn get_nest_size_key(arg_root: [*c]struct_listroot, arg_variable: [*c
     while ((root != null) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) != 0)) {
         if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
             if (@as(?*anyopaque, @ptrCast(@alignCast(search_node_list(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-                if (tintin_regexp_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
+                if (tintin_regex_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
                     {
                         index_1 = blk: {
                             const tmp = @as(c_int, 0);
@@ -8065,7 +8066,7 @@ pub export fn get_nest_size_val(arg_root: [*c]struct_listroot, arg_variable: [*c
     while ((root != null) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) != 0)) {
         if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
             if (@as(?*anyopaque, @ptrCast(@alignCast(search_node_list(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-                if (tintin_regexp_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
+                if (tintin_regex_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
                     {
                         index_1 = blk: {
                             const tmp = @as(c_int, 0);
@@ -8716,12 +8717,13 @@ pub extern fn do_regexp(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2
 pub extern fn substitute(ses: [*c]struct_session, string: [*c]u8, result: [*c]u8, flags: c_int) c_int;
 pub extern fn match(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, flags: c_int) c_int;
 pub extern fn find(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, sub: c_int, flag: c_int) c_int;
-pub extern fn regexp_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
+pub extern fn tintin_regex_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
+pub extern fn tintin_regex_match(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn check_one_regexp(ses: [*c]struct_session, node: [*c]struct_listnode, line: [*c]u8, original: [*c]u8, option: c_int) c_int;
-pub extern fn tintin_regexp_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
-pub extern fn tintin_regexp(ses: [*c]struct_session, pcre: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
-pub extern fn regexp_compile(ses: [*c]struct_session, exp: [*c]u8, option: c_int) ?*pcre2_code_8;
-pub extern fn tintin_regexp_compile(ses: [*c]struct_session, node: [*c]struct_listnode, exp: [*c]u8, option: c_int) ?*pcre2_code_8;
+pub extern fn tintin_regex_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
+pub extern fn tintin_match_data(ses: [*c]struct_session, exp: [*c]u8) c_int;
+pub extern fn tintin_regex_free(node: [*c]struct_listnode) void;
+pub extern fn tintin_regex_compile(ses: [*c]struct_session, node: [*c]struct_listnode, exp: [*c]u8, option: c_int) ?*pcre2_code_8;
 pub extern fn tintin_macro_compile(input: [*c]u8, output: [*c]u8) void;
 pub extern fn init_local(ses: [*c]struct_session) void;
 pub extern fn push_script_stack(ses: [*c]struct_session, list: c_int) [*c]struct_scriptroot;
@@ -8875,7 +8877,7 @@ pub export fn get_nest_size(arg_root: [*c]struct_listroot, arg_variable: [*c]u8)
     while ((root != null) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) != 0)) {
         if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
             if (@as(?*anyopaque, @ptrCast(@alignCast(search_node_list(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-                if (tintin_regexp_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
+                if (tintin_regex_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
                     {
                         index_1 = blk: {
                             const tmp = @as(c_int, 0);
@@ -8950,7 +8952,7 @@ pub export fn get_nest_size_index(arg_root: [*c]struct_listroot, arg_variable: [
     while ((root != null) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) != 0)) {
         if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
             if (@as(?*anyopaque, @ptrCast(@alignCast(search_node_list(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-                if (tintin_regexp_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
+                if (tintin_regex_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
                     {
                         index_1 = blk: {
                             const tmp = @as(c_int, 0);

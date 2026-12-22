@@ -1486,12 +1486,11 @@ pub extern fn do_regexp(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2
 pub extern fn substitute(ses: [*c]struct_session, string: [*c]u8, result: [*c]u8, flags: c_int) c_int;
 pub extern fn match(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, flags: c_int) c_int;
 pub extern fn find(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, sub: c_int, flag: c_int) c_int;
-pub extern fn regexp_compare(ses: [*c]struct_session, regex: ?*pcre, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
+pub extern fn tintin_regex_compare(ses: [*c]struct_session, regex: ?*pcre, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn check_one_regexp(ses: [*c]struct_session, node: [*c]struct_listnode, line: [*c]u8, original: [*c]u8, option: c_int) c_int;
-pub extern fn tintin_regexp_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
-pub extern fn tintin_regexp(ses: [*c]struct_session, pcre: ?*pcre, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
-pub extern fn regexp_compile(ses: [*c]struct_session, exp: [*c]u8, option: c_int) ?*pcre;
-pub extern fn tintin_regexp_compile(ses: [*c]struct_session, node: [*c]struct_listnode, exp: [*c]u8, option: c_int) ?*pcre;
+pub extern fn tintin_regex_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
+pub extern fn tintin_regex_match(ses: [*c]struct_session, pcre: ?*pcre, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
+pub extern fn tintin_regex_compile(ses: [*c]struct_session, node: [*c]struct_listnode, exp: [*c]u8, option: c_int) ?*pcre;
 pub extern fn tintin_macro_compile(input: [*c]u8, output: [*c]u8) void;
 pub extern fn init_local(ses: [*c]struct_session) void;
 pub extern fn push_script_stack(ses: [*c]struct_session, list: c_int) [*c]struct_scriptroot;
