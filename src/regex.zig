@@ -8043,6 +8043,7 @@ pub export fn tintin_regex_compare(arg_ses: [*c]struct_session, arg_nodepcre: ?*
     return @intFromBool(matches > @as(c_int, 0));
 }
 pub export fn tintin_regex_match(arg_ses: [*c]struct_session, arg_nodepcre: ?*pcre2_code_8, arg_str: [*c]u8, arg_exp_1: [*c]u8, arg_comp_option: c_int, arg_flag: c_int) c_int {
+    const state: *struct_tintin_data = @ptrCast(gtd);
     var ses = arg_ses;
     _ = &ses;
     var nodepcre = arg_nodepcre;
@@ -8088,13 +8089,13 @@ pub export fn tintin_regex_match(arg_ses: [*c]struct_session, arg_nodepcre: ?*pc
                 {
                     i = matches;
                     while (i < gtd.*.cmdc) : (i += 1) {
-                        gtd.*.cmds[@bitCast(@as(isize, @intCast(i)))].* = 0;
+                        state.cmds[@bitCast(@as(isize, @intCast(i)))].* = 0;
                     }
                 }
                 {
                     i = 0;
                     while (i < matches) : (i += 1) {
-                        gtd.*.cmds[@bitCast(@as(isize, @intCast(i)))] = restringf(gtd.*.cmds[@bitCast(@as(isize, @intCast(i)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), gtd.*.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
+                        state.cmds[@bitCast(@as(isize, @intCast(i)))] = restringf(state.cmds[@bitCast(@as(isize, @intCast(i)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), state.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% state.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[state.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
                     }
                 }
                 gtd.*.cmdc = matches;
@@ -8104,14 +8105,14 @@ pub export fn tintin_regex_match(arg_ses: [*c]struct_session, arg_nodepcre: ?*pc
                 {
                     i = matches;
                     while (i < gtd.*.cmdc) : (i += 1) {
-                        gtd.*.cmds[@bitCast(@as(isize, @intCast(i)))].* = 0;
+                        state.cmds[@bitCast(@as(isize, @intCast(i)))].* = 0;
                     }
                 }
                 {
                     i = 0;
                     while (i < matches) : (i += 1) {
-                        j = gtd.*.args[@bitCast(@as(isize, @intCast(i)))];
-                        gtd.*.cmds[@bitCast(@as(isize, @intCast(j)))] = restringf(gtd.*.cmds[@bitCast(@as(isize, @intCast(j)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), gtd.*.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
+                        j = state.args[@bitCast(@as(isize, @intCast(i)))];
+                        state.cmds[@bitCast(@as(isize, @intCast(j)))] = restringf(state.cmds[@bitCast(@as(isize, @intCast(j)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), state.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% state.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[state.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
                     }
                 }
                 gtd.*.cmdc = matches;
@@ -8121,13 +8122,13 @@ pub export fn tintin_regex_match(arg_ses: [*c]struct_session, arg_nodepcre: ?*pc
                 {
                     i = matches;
                     while (i < gtd.*.varc) : (i += 1) {
-                        gtd.*.vars[@bitCast(@as(isize, @intCast(i)))].* = 0;
+                        state.vars[@bitCast(@as(isize, @intCast(i)))].* = 0;
                     }
                 }
                 {
                     i = 0;
                     while (i < matches) : (i += 1) {
-                        gtd.*.vars[@bitCast(@as(isize, @intCast(i)))] = restringf(gtd.*.vars[@bitCast(@as(isize, @intCast(i)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), gtd.*.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
+                        state.vars[@bitCast(@as(isize, @intCast(i)))] = restringf(state.vars[@bitCast(@as(isize, @intCast(i)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), state.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% state.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[state.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
                     }
                 }
                 gtd.*.varc = matches;
@@ -8137,14 +8138,14 @@ pub export fn tintin_regex_match(arg_ses: [*c]struct_session, arg_nodepcre: ?*pc
                 {
                     i = matches;
                     while (i < gtd.*.varc) : (i += 1) {
-                        gtd.*.vars[@bitCast(@as(isize, @intCast(i)))].* = 0;
+                        state.vars[@bitCast(@as(isize, @intCast(i)))].* = 0;
                     }
                 }
                 {
                     i = 0;
                     while (i < matches) : (i += 1) {
-                        j = gtd.*.args[@bitCast(@as(isize, @intCast(i)))];
-                        gtd.*.vars[@bitCast(@as(isize, @intCast(j)))] = restringf(gtd.*.vars[@bitCast(@as(isize, @intCast(j)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), gtd.*.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
+                        j = state.args[@bitCast(@as(isize, @intCast(i)))];
+                        state.vars[@bitCast(@as(isize, @intCast(j)))] = restringf(state.vars[@bitCast(@as(isize, @intCast(j)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), state.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% state.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[state.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
                     }
                 }
                 gtd.*.varc = matches;
@@ -8261,6 +8262,7 @@ pub export fn tintin_regex_check(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8)
     return FALSE;
 }
 pub export fn tintin_match_data(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) c_int {
+    const state: *struct_tintin_data = @ptrCast(gtd);
     var ses = arg_ses;
     _ = &ses;
     var exp_1 = arg_exp_1;
@@ -8293,7 +8295,7 @@ pub export fn tintin_match_data(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) 
                     break :blk;
                 },
                 @as(c_int, '{') => {
-                    gtd.*.args[
+                    state.args[
                         @bitCast(@as(isize, @intCast(if (@"var" < @as(c_int, 99)) blk_1: {
                             const ref = &@"var";
                             const tmp = ref.*;
@@ -8323,7 +8325,7 @@ pub export fn tintin_match_data(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) 
                             @as(c_int, '0'), @as(c_int, '1'), @as(c_int, '2'), @as(c_int, '3'), @as(c_int, '4'), @as(c_int, '5'), @as(c_int, '6'), @as(c_int, '7'), @as(c_int, '8'), @as(c_int, '9') => {
                                 flag = @as(c_int, 1) << @intCast(@as(c_int, 0));
                                 arg = if (is_digit(pte[@as(c_int, 2)]) != 0) ((@as(c_int, pte[@as(c_int, 1)]) - @as(c_int, '0')) * @as(c_int, 10)) + (@as(c_int, pte[@as(c_int, 2)]) - @as(c_int, '0')) else @as(c_int, pte[@as(c_int, 1)]) - @as(c_int, '0');
-                                gtd.*.args[
+                                state.args[
                                     @bitCast(@as(isize, @intCast(if (@"var" < @as(c_int, 99)) blk_2: {
                                         const ref = &@"var";
                                         const tmp = ref.*;
@@ -8340,7 +8342,7 @@ pub export fn tintin_match_data(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) 
                                 break :blk_1;
                             },
                             @as(c_int, 'a'), @as(c_int, 'A'), @as(c_int, 'c'), @as(c_int, 'd'), @as(c_int, 'D'), @as(c_int, 'p'), @as(c_int, 'P'), @as(c_int, 's'), @as(c_int, 'S'), @as(c_int, 'u'), @as(c_int, 'U'), @as(c_int, 'w'), @as(c_int, 'W'), @as(c_int, '*'), @as(c_int, '+'), @as(c_int, '.'), @as(c_int, '?') => {
-                                gtd.*.args[
+                                state.args[
                                     @bitCast(@as(isize, @intCast(if (@"var" < @as(c_int, 99)) blk_2: {
                                         const ref = &@"var";
                                         const tmp = ref.*;

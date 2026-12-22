@@ -407,7 +407,7 @@ pub export fn show_error(ses: [*c]struct_session, index: c_int, format_in: [*c]c
             break :end;
         }
 
-        const root = ses.*.list[@intCast(index)];
+        const root = @as(*struct_session, @ptrCast(ses)).list[@intCast(index)];
 
         if (HAS_BIT(root.*.flags, missing.LIST_FLAG_DEBUG)) {
             tintin_puts2(ses, buffer);
@@ -438,7 +438,7 @@ pub export fn show_message(ses: [*c]struct_session, index: c_int, format_in: [*c
 
     push_call(cstr("show_message(%p,%p,%p)"), ses, index, format);
 
-    const root = ses.*.list[@intCast(index)];
+    const root = @as(*struct_session, @ptrCast(ses)).list[@intCast(index)];
 
     var display = false;
 
@@ -504,7 +504,7 @@ pub export fn show_message(ses: [*c]struct_session, index: c_int, format_in: [*c
 pub export fn show_info(ses: [*c]struct_session, index: c_int, format: [*c]const u8, ...) void {
     push_call(cstr("show_info(%p,%p,%p)"), ses, index, format);
 
-    const root = ses.*.list[@intCast(index)];
+    const root = @as(*struct_session, @ptrCast(ses)).list[@intCast(index)];
 
     if (gtd.*.level.*.info == 0 and !HAS_BIT(root.*.flags, missing.LIST_FLAG_INFO)) {
         pop_call();
@@ -530,7 +530,7 @@ pub export fn show_debug(ses: [*c]struct_session, index: c_int, node: [*c]struct
 
     push_call(cstr("show_debug(%p,%p,%p)"), ses, index, format);
 
-    const root = ses.*.list[@intCast(index)];
+    const root = @as(*struct_session, @ptrCast(ses)).list[@intCast(index)];
 
     if (node == null or !HAS_BIT(node.*.flags, missing.NODE_FLAG_DEBUG)) {
         if (gtd.*.level.*.debug == 0 and !HAS_BIT(root.*.flags, missing.LIST_FLAG_DEBUG) and !HAS_BIT(root.*.flags, missing.LIST_FLAG_LOG)) {
@@ -763,7 +763,7 @@ pub export fn check_all_events(ses: [*c]struct_session, flags_in: c_int, args: c
         return 0;
     }
 
-    if (gtd.*.level.*.info == 0 and !HAS_BIT(gtd.*.ses.*.list[LIST_EVENT].*.flags, missing.LIST_FLAG_INFO)) {
+    if (gtd.*.level.*.info == 0 and !HAS_BIT(@as(*struct_session, @ptrCast(gtd.*.ses)).list[LIST_EVENT].*.flags, missing.LIST_FLAG_INFO)) {
         if (!HAS_BIT(gtd.*.event_flags, flags)) {
             return 0;
         }
@@ -797,18 +797,18 @@ pub export fn check_all_events(ses: [*c]struct_session, flags_in: c_int, args: c
         var ses_ptr = if (ses != null) ses else gts;
 
         while (ses_ptr != null) : (ses_ptr = ses_ptr.*.next) {
-            if (!HAS_BIT(ses_ptr.*.list[LIST_EVENT].*.flags, missing.LIST_FLAG_IGNORE)) {
+            if (!HAS_BIT(@as(*struct_session, @ptrCast(ses_ptr)).list[LIST_EVENT].*.flags, missing.LIST_FLAG_IGNORE)) {
                 if (!HAS_BIT(flags, missing.EVENT_FLAG_UPDATE)) {
                     show_info(ses_ptr, LIST_EVENT, cstr("#INFO EVENT {%s} ARGUMENTS {%d}"), name, vars);
                 }
 
-                const node = search_node_list(ses_ptr.*.list[LIST_EVENT], name);
+                const node = search_node_list(@as(*struct_session, @ptrCast(ses_ptr)).list[LIST_EVENT], name);
 
                 if (node != null) {
                     // GAG and CATCH events need to use EVENT_FLAG_GAG and EVENT_FLAG_CATCH
 
-                    if (node.*.unnamed_0.val32[1] != flags) {
-                        tintin_printf2(ses, cstr("\x1b[1;31merror: check_all_events: %s: flags: %d != %d"), name, flags, node.*.unnamed_0.val32[1]);
+                    if (@as(*struct_listnode, @ptrCast(node)).unnamed_0.val32[1] != flags) {
+                        tintin_printf2(ses, cstr("\x1b[1;31merror: check_all_events: %s: flags: %d != %d"), name, flags, @as(*struct_listnode, @ptrCast(node)).unnamed_0.val32[1]);
                     }
 
                     if (vars > 0 and found == 0) {
@@ -823,7 +823,7 @@ pub export fn check_all_events(ses: [*c]struct_session, flags_in: c_int, args: c
 
                         cnt = 0;
                         while (cnt < vars) : (cnt += 1) {
-                            RESTRING(&gtd.*.vars[@intCast(cnt)], @cVaArg(&list, [*c]u8));
+                            RESTRING(&@as(*missing.struct_tintin_data, @ptrCast(gtd)).vars[@intCast(cnt)], @cVaArg(&list, [*c]u8));
                         }
                         @cVaEnd(&list);
                     }
@@ -831,7 +831,7 @@ pub export fn check_all_events(ses: [*c]struct_session, flags_in: c_int, args: c
                     _ = substitute(ses_ptr, node.*.arg2, buf, sub);
 
                     if (!HAS_BIT(flags, missing.EVENT_FLAG_UPDATE)) {
-                        if (HAS_BIT(ses_ptr.*.list[LIST_EVENT].*.flags, missing.LIST_FLAG_DEBUG) or HAS_BIT(node.*.flags, missing.NODE_FLAG_DEBUG)) {
+                        if (HAS_BIT(@as(*struct_session, @ptrCast(ses_ptr)).list[LIST_EVENT].*.flags, missing.LIST_FLAG_DEBUG) or HAS_BIT(node.*.flags, missing.NODE_FLAG_DEBUG)) {
                             show_debug(ses_ptr, LIST_EVENT, node, cstr("\x1b[38;5;037m#DEBUG EVENT \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m}"), node.*.arg1);
                         }
                     }
@@ -1043,8 +1043,8 @@ pub export fn create_exit(ses: [*c]struct_session, vnum: c_int, format: [*c]cons
     }
     newexit.*.grid = dir_to_grid(newexit.*.dir);
 
-    if (room.*.exit_grid[@intCast(newexit.*.grid)] == null) {
-        room.*.exit_grid[@intCast(newexit.*.grid)] = newexit;
+    if (@as(*missing.struct_room_data, @ptrCast(room)).exit_grid[@intCast(newexit.*.grid)] == null) {
+        @as(*missing.struct_room_data, @ptrCast(room)).exit_grid[@intCast(newexit.*.grid)] = newexit;
     }
 
     if (newexit.*.weight <= 0) {

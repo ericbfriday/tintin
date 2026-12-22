@@ -363,7 +363,7 @@ fn tab_add_word(flag: c_int, root: [*c]missing.struct_listroot, scroll_cnt: c_in
 
         const node = create_node_list(command_root(), &tab, @constCast(""), @constCast(""), @constCast(""));
 
-        node.*.unnamed_0.val32[0] = scroll_cnt;
+        @as(*missing.struct_listnode, @ptrCast(node)).unnamed_0.val32[0] = scroll_cnt;
 
         if (HAS_BIT(flag, TAB_FLAG_FORWARD)) {
             return TRUE;
@@ -383,7 +383,7 @@ fn tab_add_word(flag: c_int, root: [*c]missing.struct_listroot, scroll_cnt: c_in
 }
 
 inline fn command_root() [*c]missing.struct_listroot {
-    return gtd.*.ses.*.list[@intCast(LIST_COMMAND)];
+    return @as(*struct_session, @ptrCast(gtd.*.ses)).list[@intCast(LIST_COMMAND)];
 }
 
 pub export fn cursor_input_tab_add(flag: c_int) c_int {
@@ -394,10 +394,11 @@ pub export fn cursor_input_tab_add(flag: c_int) c_int {
 
     var scroll_cnt: c_int = undefined;
 
-    const history = gtd.*.ses.*.list[@intCast(LIST_HISTORY)];
+    const history = @as(*struct_session, @ptrCast(gtd.*.ses)).list[@intCast(LIST_HISTORY)];
 
-    if (root.*.list[@intCast(root.*.used - 1)].*.unnamed_0.val32[0] != 0) {
-        scroll_cnt = @min(root.*.list[@intCast(root.*.used - 1)].*.unnamed_0.val32[0], history.*.used - 1);
+    const last: *missing.struct_listnode = @ptrCast(root.*.list[@intCast(root.*.used - 1)]);
+    if (last.unnamed_0.val32[0] != 0) {
+        scroll_cnt = @min(last.unnamed_0.val32[0], history.*.used - 1);
     } else {
         scroll_cnt = history.*.used - 1;
     }
@@ -421,8 +422,9 @@ pub export fn cursor_scrollback_tab_add(flag: c_int) c_int {
 
     var scroll_cnt: c_int = undefined;
 
-    if (root.*.list[@intCast(root.*.used - 1)].*.unnamed_0.val32[0] != 0) {
-        scroll_cnt = @min(root.*.list[@intCast(root.*.used - 1)].*.unnamed_0.val32[0], gtd.*.ses.*.scroll.*.used - 1);
+    const last: *missing.struct_listnode = @ptrCast(root.*.list[@intCast(root.*.used - 1)]);
+    if (last.unnamed_0.val32[0] != 0) {
+        scroll_cnt = @min(last.unnamed_0.val32[0], gtd.*.ses.*.scroll.*.used - 1);
     } else {
         scroll_cnt = gtd.*.ses.*.scroll.*.used - 1;
     }

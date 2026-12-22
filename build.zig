@@ -15,14 +15,15 @@ pub fn build(b: *std.Build) void {
     exe_mod.link_libc = true;
 
     // Zig 0.16's self-hosted ELF linker rejects the R_X86_64_PC64 relocs in the
-    // .sframe sections of glibc >= 2.44 crt1.o; LLD handles them. Zig 0.17's
-    // default backend handles them itself and refuses `-flld`.
-    const use_lld: ?bool = if (@import("builtin").zig_version.order(.{ .major = 0, .minor = 17, .patch = 0 }) == .lt) true else null;
+    // .sframe sections of glibc 2.44 crt1.o. Pair LLD with LLVM for the root
+    // compilation to avoid a crash with the 0.16 self-hosted backend.
+    const use_lld: ?bool = if (target.result.os.tag == .linux and @import("builtin").zig_version.order(.{ .major = 0, .minor = 17, .patch = 0 }) == .lt) true else null;
 
     const exe = b.addExecutable(.{
         .name = "tt++",
         .root_module = exe_mod,
         .use_lld = use_lld,
+        .use_llvm = use_lld,
     });
 
     exe.root_module.addIncludePath(b.path("src"));
@@ -787,6 +788,8 @@ pub fn build(b: *std.Build) void {
     const unit_tests = b.addTest(.{
         .name = "unit_tests",
         .root_module = test_runner_mod,
+        .use_lld = use_lld,
+        .use_llvm = use_lld,
     });
 
     unit_tests.root_module.addIncludePath(b.path("src"));
