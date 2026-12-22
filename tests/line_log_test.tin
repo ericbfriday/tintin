@@ -1,0 +1,24 @@
+#nop #line log regression: a failed open (or a #log move) must not leave the
+#nop cached file name and tick behind with a NULL stream. Reusing the same
+#nop file in the same tick used to write through the NULL stream and crash.
+
+#line log {line.log} {first}
+#line log {nosuchdir/bad.log} {lost}
+#line log {line.log} {second}
+
+#line logverbatim {verb.log} {vfirst}
+#line logverbatim {nosuchdir/bad.log} {vlost}
+#line logverbatim {verb.log} {vsecond}
+
+#line log {next.log}
+#line log {nosuchdir/bad.log}
+#line log {next.log}
+#showme {NEXT MARKER}
+
+#log move {line.log} {moved.log}
+#line log {line.log} {third}
+#line log {moved.log} {fourth}
+
+#log info
+#showme {LINE LOG END}
+#end

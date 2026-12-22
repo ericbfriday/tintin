@@ -7873,7 +7873,7 @@ pub export fn line_log(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
         _ = substitute(ses, arg2, arg2, (((@as(c_int, 1) << @intCast(@as(c_int, 7))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | (@as(c_int, 1) << @intCast(@as(c_int, 9)))) | SUB_LOG);
         if ((ses.*.log.*.file != null) and !(strcmp(ses.*.log.*.name, arg1) != 0)) {
             logit(ses, arg2, ses.*.log.*.file, LOG_FLAG_NONE | LOG_FLAG_UPDATE);
-        } else if ((ses.*.log.*.line_time == gtd.*.time) and !(strcmp(ses.*.log.*.line_name, arg1) != 0)) {
+        } else if ((ses.*.log.*.line_file != null) and (ses.*.log.*.line_time == gtd.*.time) and !(strcmp(ses.*.log.*.line_name, arg1) != 0)) {
             logit(ses, arg2, ses.*.log.*.line_file, LOG_FLAG_NONE | LOG_FLAG_UPDATE);
         } else {
             if (ses.*.log.*.line_file != null) {
@@ -7896,7 +7896,7 @@ pub export fn line_log(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
             }
         }
     } else if (@as(c_int, arg1.*) != 0) {
-        if ((ses.*.log.*.next_time == gtd.*.time) and !(strcmp(ses.*.log.*.next_name, arg1) != 0)) {
+        if ((ses.*.log.*.next_file != null) and (ses.*.log.*.next_time == gtd.*.time) and !(strcmp(ses.*.log.*.next_name, arg1) != 0)) {
             ses.*.log.*.mode |= @as(c_int, 1) << @intCast(@as(c_int, 3));
         } else {
             if (ses.*.log.*.next_file != null) {
@@ -7979,7 +7979,7 @@ pub export fn line_logverbatim(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg
     if ((@as(c_int, arg1.*) != 0) and (@as(c_int, arg2.*) != 0)) {
         if ((ses.*.log.*.file != null) and !(strcmp(ses.*.log.*.name, arg1) != 0)) {
             logit(ses, arg2, ses.*.log.*.file, (@as(c_int, 1) << @intCast(@as(c_int, 0))) | LOG_FLAG_UPDATE);
-        } else if ((ses.*.log.*.line_time == gtd.*.time) and !(strcmp(ses.*.log.*.line_name, arg1) != 0)) {
+        } else if ((ses.*.log.*.line_file != null) and (ses.*.log.*.line_time == gtd.*.time) and !(strcmp(ses.*.log.*.line_name, arg1) != 0)) {
             logit(ses, arg2, ses.*.log.*.line_file, ((@as(c_int, 1) << @intCast(@as(c_int, 0))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | LOG_FLAG_UPDATE);
         } else {
             if (ses.*.log.*.line_file != null) {
@@ -8001,7 +8001,7 @@ pub export fn line_logverbatim(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg
             }
         }
     } else if (@as(c_int, arg1.*) != 0) {
-        if ((ses.*.log.*.next_time == gtd.*.time) and !(strcmp(ses.*.log.*.next_name, arg1) != 0)) {
+        if ((ses.*.log.*.next_file != null) and (ses.*.log.*.next_time == gtd.*.time) and !(strcmp(ses.*.log.*.next_name, arg1) != 0)) {
             ses.*.log.*.mode |= @as(c_int, 1) << @intCast(@as(c_int, 3));
         } else {
             if (ses.*.log.*.next_file != null) {

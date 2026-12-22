@@ -199,6 +199,14 @@ echo "map cleanup and critical diagnostics test passed!"
 echo "Running event registration and removal test..."
 bash tests/event_chunk10_test.sh || exit 1
 
+echo "Running #buffer clear range regression test..."
+bash tests/buffer_clear_test.sh || exit 1
+echo "#buffer clear range regression test passed!"
+
+echo "Running #line log regression test..."
+bash tests/line_log_test.sh || exit 1
+echo "#line log regression test passed!"
+
 echo "Running large variable round-trip test..."
 # Cross the old 50,000 byte boundary and remove terminal wrapping.
 printf -v large '%090000d' 0
