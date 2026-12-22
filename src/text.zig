@@ -7959,16 +7959,44 @@ pub export fn print_line(arg_ses: [*c]struct_session, arg_str: [*c][*c]u8, arg_p
     } else {
         _ = str_cpy(&out, str.*);
     }
-    if (prompt != 0) {
-        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), out);
-    } else {
-        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s\n"))))))), out);
-    }
+    puts_stdout(0, 0, out, prompt);
     pop_call();
     return;
 } // src/text.c:92:6: warning: TODO unable to translate variadic function, demoted to extern
 pub extern fn print_stdout(row: c_int, col: c_int, format: [*c]u8, ...) void;
-pub export fn word_wrap(arg_ses: [*c]struct_session, arg_textin: [*c]u8, arg_textout: [*c]u8, arg_flags: c_int, arg_height: [*c]c_int, arg_width: [*c]c_int) c_int {
+pub export fn puts_stdout(arg_row: c_int, arg_col: c_int, arg_str: [*c]u8, arg_prompt: c_int) void {
+    var row = arg_row;
+    _ = &row;
+    var col = arg_col;
+    _ = &col;
+    var str = arg_str;
+    _ = &str;
+    var prompt = arg_prompt;
+    _ = &prompt;
+    if (gtd.*.detach_port != 0) {
+        if (gtd.*.detach_sock != 0) {
+            var iov = [_]struct_iovec{
+                .{ .iov_base = @ptrCast(@constCast(str)), .iov_len = strlen(str) },
+                .{ .iov_base = @ptrCast(@constCast("\n")), .iov_len = @intCast(1) },
+            };
+            if (writev(gtd.*.detach_sock, &iov, if (prompt != 0) @as(c_int, 1) else @as(c_int, 2)) == -1) {
+                syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("puts_stdout: writev:"))))))), .{});
+            }
+        }
+    } else {
+        if (gtd.*.level.*.ignore == 0) { // chunk 5: IS_IGNORED(LIST_MAX)
+            gtd.*.flags |= TINTIN_FLAG_DISPLAYUPDATE;
+        }
+        if (prompt != 0) {
+            _ = fputs(str, stdout());
+        } else {
+            _ = puts(str);
+        }
+        if ((row != 0) and (col != 0)) {
+            set_line_screen(gtd.*.ses, str, row, col);
+        }
+    }
+}pub export fn word_wrap(arg_ses: [*c]struct_session, arg_textin: [*c]u8, arg_textout: [*c]u8, arg_flags: c_int, arg_height: [*c]c_int, arg_width: [*c]c_int) c_int {
     var ses = arg_ses;
     _ = &ses;
     var textin = arg_textin;
@@ -8046,34 +8074,40 @@ pub export fn word_wrap(arg_ses: [*c]struct_session, arg_textin: [*c]u8, arg_tex
     skip = 0;
     wrap = get_scroll_cols(ses);
     while ((@as(c_int, pti.*) != 0) and (@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(textout))), @sizeOf(u8)) < @as(c_long, BUFFER_SIZE))) {
-        skip = skip_vt102_codes(pti);
-        if (skip != 0) {
-            if (ses.*.color != 0) {
-                get_color_codes(@ptrCast(@alignCast(&color)), pti, @ptrCast(@alignCast(&color)), GET_ONE);
-                if ((flags & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) {
-                    _ = interpret_vt102_codes(ses, pti, TRUE);
-                }
-                {
-                    i = 0;
-                    while (i < skip) : (i += 1) {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = (blk: {
-                            const ref = &pti;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).*;
+        if ((@as(c_int, pti.*) < @as(c_int, 32)) or (@as(c_int, pti.*) == @as(c_int, 127))) {
+            skip = skip_vt102_codes(pti);
+
+            if (skip != 0) {
+                if (ses.*.color != 0) {
+                    get_color_codes(@ptrCast(@alignCast(&color)), pti, @ptrCast(@alignCast(&color)), GET_ONE);
+
+                    if ((flags & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) {
+                        _ = interpret_vt102_codes(ses, pti, TRUE);
                     }
+
+                    {
+                        i = 0;
+                        while (i < skip) : (i += 1) {
+                            (blk: {
+                                const ref = &pto;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).* = (blk: {
+                                const ref = &pti;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).*;
+                        }
+                    }
+                } else {
+                    pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
                 }
-            } else {
-                pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+                continue;
             }
-            continue;
         }
+
         if (@as(c_int, pti.*) == @as(c_int, '\n')) {
             lines += 1;
             cur_height += 1;
@@ -8286,31 +8320,36 @@ pub export fn word_wrap_split(arg_ses: [*c]struct_session, arg_textin: [*c]u8, a
             pop_call();
             return 1;
         }
-        skip = skip_vt102_codes(pti);
-        if (skip != 0) {
-            if (ses.*.color != 0) {
-                get_color_codes(@ptrCast(@alignCast(&color)), pti, @ptrCast(@alignCast(&color)), GET_ONE);
-                {
-                    i = 0;
-                    while (i < skip) : (i += 1) {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = (blk: {
-                            const ref = &pti;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).*;
+        if ((@as(c_int, pti.*) < @as(c_int, 32)) or (@as(c_int, pti.*) == @as(c_int, 127))) {
+            skip = skip_vt102_codes(pti);
+
+            if (skip != 0) {
+                if (ses.*.color != 0) {
+                    get_color_codes(@ptrCast(@alignCast(&color)), pti, @ptrCast(@alignCast(&color)), GET_ONE);
+
+                    {
+                        i = 0;
+                        while (i < skip) : (i += 1) {
+                            (blk: {
+                                const ref = &pto;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).* = (blk: {
+                                const ref = &pti;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).*;
+                        }
                     }
+                } else {
+                    pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
                 }
-            } else {
-                pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+                continue;
             }
-            continue;
         }
+
         if (@as(c_int, pti.*) == @as(c_int, '\n')) {
             if (!((flags & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) or ((cur_height >= start) and (cur_height < end))) {
                 if (cur_width > width.*) {

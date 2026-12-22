@@ -7859,8 +7859,6 @@ pub export fn readmud(arg_ses: [*c]struct_session) void {
     _ = &next_line;
     var linebuf: [100000]u8 = undefined;
     _ = &linebuf;
-    var len: c_int = undefined;
-    _ = &len;
     var cts: [*c]struct_session = undefined;
     _ = &cts;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("readmud(%p)"))))))), .{ses});
@@ -7890,6 +7888,9 @@ pub export fn readmud(arg_ses: [*c]struct_session) void {
     while ((line != null) and (@as(c_int, line.*) != 0)) : (line = next_line) {
         next_line = strchr(line, '\n');
         if (next_line != null) {
+            if (@as(c_long, @bitCast(@intFromPtr(next_line) -% @intFromPtr(line))) > @as(c_long, @divTrunc(BUFFER_SIZE, @as(c_int, 2)) - @as(c_int, 2))) {
+                next_line = &line[@bitCast(@as(isize, @intCast(@divTrunc(BUFFER_SIZE, @as(c_int, 2)) - @as(c_int, 2))))];
+            }
             (blk: {
                 const ref = &next_line;
                 const tmp = ref.*;
@@ -7901,8 +7902,7 @@ pub export fn readmud(arg_ses: [*c]struct_session) void {
                 break;
             }
             if (strlen(line) > @as(usize, @bitCast(@as(c_long, @divTrunc(BUFFER_SIZE, @as(c_int, 2)) - @as(c_int, 2))))) {
-                len = @divTrunc(BUFFER_SIZE, @as(c_int, 2)) - @as(c_int, 2);
-                next_line = &line[@bitCast(@as(isize, @intCast(len)))];
+                next_line = &line[@bitCast(@as(isize, @intCast(@divTrunc(BUFFER_SIZE, @as(c_int, 2)) - @as(c_int, 2))))];
                 (blk: {
                     const ref = &next_line;
                     const tmp = ref.*;
@@ -7979,7 +7979,13 @@ pub export fn process_more_output(arg_ses: [*c]struct_session, arg_append: [*c]u
     }
     _ = str_cpy(&ses.*.more_output, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
     ses.*.check_output = 0;
+
+    gtd.*.mud_output_line = @ptrCast(@alignCast(&line));
+
     process_one_line(ses, @ptrCast(@alignCast(&line)), prompt);
+
+    gtd.*.mud_output_line = gtd.*.mud_output_buf + @as(usize, @bitCast(@as(isize, @intCast(gtd.*.mud_output_len))));
+
     if (readmud_1 == @as(c_int, 0)) {
         ses.*.flags &= ~(@as(c_int, 1) << @intCast(@as(c_int, 7)));
         if ((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 13)))) != 0) {
@@ -8002,17 +8008,23 @@ pub export fn process_one_line(arg_ses: [*c]struct_session, arg_linebuf: [*c]u8,
     _ = &raw_len;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("process_one_line(%p,%p,%d)"))))))), .{ses, linebuf, prompt});
     raw_len = @bitCast(@as(c_uint, @truncate(strlen(linebuf))));
-    str_len_1 = strip_vt102_codes(linebuf, @ptrCast(@alignCast(&temp)));
-    _ = check_all_events(ses, (@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 9))), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RECEIVED LINE"))))))), .{linebuf, @as([*c]u8, @ptrCast(@alignCast(&temp)))});
-    if (check_all_events(ses, (@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH RECEIVED LINE"))))))), .{linebuf, @as([*c]u8, @ptrCast(@alignCast(&temp)))}) != 0) {
-        pop_call();
-        return;
-    }
-    if ((str_len_1 != 0) and (prompt != 0)) {
-        _ = check_all_events(ses, (@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 9))), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RECEIVED PROMPT"))))))), .{linebuf, @as([*c]u8, @ptrCast(@alignCast(&temp))), ntos(raw_len), ntos(str_len_1)});
-        if (check_all_events(ses, (@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH RECEIVED PROMPT"))))))), .{linebuf, @as([*c]u8, @ptrCast(@alignCast(&temp))), ntos(raw_len), ntos(str_len_1)}) != 0) {
+    if ((prompt != 0) or (gtd.*.event_flags & ((@as(c_int, 1) << @intCast(@as(c_int, 9))) | (@as(c_int, 1) << @intCast(@as(c_int, 3)))) != 0)) {
+        str_len_1 = strip_vt102_codes(linebuf, @ptrCast(@alignCast(&temp)));
+
+        _ = check_all_events(ses, (@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 9))), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RECEIVED LINE"))))))), .{linebuf, @as([*c]u8, @ptrCast(@alignCast(&temp)))});
+
+        if (check_all_events(ses, (@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH RECEIVED LINE"))))))), .{linebuf, @as([*c]u8, @ptrCast(@alignCast(&temp)))}) != 0) {
             pop_call();
             return;
+        }
+
+        if ((str_len_1 != 0) and (prompt != 0)) {
+            _ = check_all_events(ses, (@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 9))), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RECEIVED PROMPT"))))))), .{linebuf, @as([*c]u8, @ptrCast(@alignCast(&temp))), ntos(raw_len), ntos(str_len_1)});
+
+            if (check_all_events(ses, (@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH RECEIVED PROMPT"))))))), .{linebuf, @as([*c]u8, @ptrCast(@alignCast(&temp))), ntos(raw_len), ntos(str_len_1)}) != 0) {
+                pop_call();
+                return;
+            }
         }
     }
     if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) {
@@ -8024,7 +8036,7 @@ pub export fn process_one_line(arg_ses: [*c]struct_session, arg_linebuf: [*c]u8,
     if (ses.*.gagline > @as(c_int, 0)) {
         ses.*.gagline -= 1;
         strip_non_vt102_codes(linebuf, @ptrCast(@alignCast(&temp)));
-        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), @as([*c]u8, @ptrCast(@alignCast(&temp))));
+        puts_stdout(0, 0, @as([*c]u8, @ptrCast(@alignCast(&temp))), TRUE);
         _ = strip_vt102_codes(linebuf, @ptrCast(@alignCast(&temp)));
         show_debug(ses, LIST_GAG, null, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;037m#DEBUG GAG \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m} \x1b[38;5;044m[\x1b[38;5;188m%d\x1b[38;5;044m]"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&temp))), ses.*.gagline + @as(c_int, 1)});
         pop_call();
@@ -8351,6 +8363,7 @@ pub extern fn get_scroll_cols(ses: [*c]struct_session) c_int;
 pub extern fn get_charset(ses: [*c]struct_session) [*c]u8;
 pub extern fn print_line(ses: [*c]struct_session, str: [*c][*c]u8, isaprompt: c_int) void;
 pub extern fn print_stdout(row: c_int, col: c_int, format: [*c]u8, ...) void;
+pub extern fn puts_stdout(row: c_int, col: c_int, str: [*c]u8, prompt: c_int) void;
 pub extern fn word_wrap(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, display: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn word_wrap_split(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, wrap: c_int, start: c_int, end: c_int, flags: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn do_regexp(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;

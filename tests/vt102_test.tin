@@ -1,0 +1,28 @@
+#nop vt102 fast-path regression (chunk 7): strip_vt102_strlen via #format %L,
+#nop strip_vt102_codes/word_wrap via a colored #showme, skip_vt102_codes edge
+#nop cases (CSI cursor/erase, OSC with BEL, stacked SGR, truecolor).
+
+#format {l1} {%L} {\e[1;31mRed\e[0m and \e[32mGreen\e[0m}
+#showme {VT102 STRLEN: $l1}
+
+#format {l2} {%L} {Red and Green}
+#showme {VT102 PLAINLEN: $l2}
+
+#format {l3} {%L} {\e[10;20HHello\e[2J}
+#showme {VT102 CSILEN: $l3}
+
+#format {l4} {%L} {\e]0;title\aText\e]8;;http://x\aLink\e]8;;\a}
+#showme {VT102 OSCLEN: $l4}
+
+#format {l5} {%L} {\e[38;2;10;20;30mTrueColor\e[0m}
+#showme {VT102 TCLEN: $l5}
+
+#format {l6} {%L} {A\e[1m\e[31mB\e[0m\e[0mC}
+#showme {VT102 STACKLEN: $l6}
+
+#format {l7} {%L} {\e[?25l\e=\e[?1049hX}
+#showme {VT102 PRIVLEN: $l7}
+
+#showme {VT102 COLORED: \e[1;31mRed\e[0m plain \e[32mGreen\e[0m}
+#showme {VT102 END}
+#end

@@ -7527,6 +7527,25 @@ pub export fn add_line_buffer(arg_ses: [*c]struct_session, arg_line: [*c]u8, arg
         break :blk tmp;
     };
     while (@as(c_int, pti.*) != @as(c_int, 0)) {
+        if ((@as(c_int, pti.*) >= @as(c_int, 32)) and (pti.* != 127)) {
+            if (((ses.*.cur_row == @as(c_int, 0)) or ((ses.*.cur_row >= ses.*.split.*.top_row) and (ses.*.cur_row <= ses.*.split.*.bot_row))) or ((ses.*.cur_row >= ses.*.input.*.top_row) and (ses.*.cur_row <= ses.*.input.*.bot_row))) {
+                (blk: {
+                    const ref = &pto;
+                    const tmp = ref.*;
+                    ref.* += 1;
+                    break :blk tmp;
+                }).* = (blk: {
+                    const ref = &pti;
+                    const tmp = ref.*;
+                    ref.* += 1;
+                    break :blk tmp;
+                }).*;
+            } else {
+                pti += 1;
+            }
+            continue;
+        }
+
         skip = skip_vt102_codes_non_graph(pti);
         if (skip != 0) {
             _ = interpret_vt102_codes(ses, pti, FALSE);
@@ -7534,27 +7553,17 @@ pub export fn add_line_buffer(arg_ses: [*c]struct_session, arg_line: [*c]u8, arg
             continue;
         }
         skip = skip_vt102_codes(pti);
+        if (@as(c_int, 1) > skip) {
+            skip = 1;
+        }
+
         if (((ses.*.cur_row == @as(c_int, 0)) or ((ses.*.cur_row >= ses.*.split.*.top_row) and (ses.*.cur_row <= ses.*.split.*.bot_row))) or ((ses.*.cur_row >= ses.*.input.*.top_row) and (ses.*.cur_row <= ses.*.input.*.bot_row))) {
-            if (skip != 0) {
-                while ((blk: {
-                    const ref = &skip;
-                    const tmp = ref.*;
-                    ref.* -= 1;
-                    break :blk tmp;
-                }) != 0) {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
-                        const ref = &pti;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).*;
-                }
-            } else {
+            while ((blk: {
+                const ref = &skip;
+                const tmp = ref.*;
+                ref.* -= 1;
+                break :blk tmp;
+            }) != 0) {
                 (blk: {
                     const ref = &pto;
                     const tmp = ref.*;
@@ -7568,11 +7577,7 @@ pub export fn add_line_buffer(arg_ses: [*c]struct_session, arg_line: [*c]u8, arg
                 }).*;
             }
         } else {
-            if (skip != 0) {
-                pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
-            } else {
-                pti += 1;
-            }
+            pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
         }
     }
     pto.* = 0;
@@ -7654,7 +7659,7 @@ pub export fn buffer_up(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
         ses.*.scroll.*.base = 0;
     }
     if (@as(c_int, arg.*) != 0) {
-        arg = sub_arg_in_braces(ses, arg, arg1, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
+        arg = sub_arg_in_braces(ses, arg, arg1, GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     }
     if (is_math(ses, arg1) != 0) {
         scroll_size = @intFromFloat(if (get_number(ses, arg1) < @as(c_longdouble, @floatFromInt(@as(c_int, 1)))) @as(c_longdouble, @floatFromInt(@as(c_int, 1))) else if (get_number(ses, arg1) > @as(c_longdouble, @floatFromInt(get_scroll_rows(ses)))) @as(c_longdouble, @floatFromInt(get_scroll_rows(ses))) else get_number(ses, arg1));
@@ -7712,7 +7717,7 @@ pub export fn buffer_clear(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg
     if (min < @as(c_int, 0)) {
         min = ses.*.scroll.*.used + min;
     }
-    min = if (min < @as(c_int, 1)) @as(c_int, 1) else if (min > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else min;
+    min = if (min < @as(c_int, 0)) @as(c_int, 0) else if (min > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else min;
     if (@as(c_int, arg2.*) == @as(c_int, 0)) {
         max = min;
     } else {
@@ -7720,7 +7725,7 @@ pub export fn buffer_clear(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg
         if (max < @as(c_int, 0)) {
             max = ses.*.scroll.*.used + max;
         }
-        max = if (max < @as(c_int, 1)) @as(c_int, 1) else if (max > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else max;
+        max = if (max < @as(c_int, 0)) @as(c_int, 0) else if (max > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else max;
     }
     if (min > max) {
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #BUFFER CLEAR {%d} {%d}: LOWER BOUND EXCEEDS UPPER BOUND."))))))), .{min, max});
@@ -7743,6 +7748,9 @@ pub export fn buffer_clear(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg
     }
     ses.*.scroll.*.used -= range;
     ses.*.scroll.*.line = if ((ses.*.scroll.*.line - range) < -@as(c_int, 1)) -@as(c_int, 1) else if ((ses.*.scroll.*.line - range) > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else ses.*.scroll.*.line - range;
+    if (ses.*.scroll.*.used == 0) {
+        add_line_buffer(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), 0);
+    }
 }
 pub export fn buffer_down(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     var ses = arg_ses;
@@ -7760,7 +7768,7 @@ pub export fn buffer_down(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
     }
     check_buffer(ses);
     if (@as(c_int, arg.*) != 0) {
-        arg = sub_arg_in_braces(ses, arg, arg1, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
+        arg = sub_arg_in_braces(ses, arg, arg1, GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     }
     if (is_math(ses, arg1) != 0) {
         scroll_size = @intFromFloat(if (get_number(ses, arg1) < @as(c_longdouble, @floatFromInt(@as(c_int, 1)))) @as(c_longdouble, @floatFromInt(@as(c_int, 1))) else if (get_number(ses, arg1) > @as(c_longdouble, @floatFromInt(get_scroll_rows(ses)))) @as(c_longdouble, @floatFromInt(get_scroll_rows(ses))) else get_number(ses, arg1));
@@ -7810,7 +7818,7 @@ pub export fn buffer_get(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
     if (min < @as(c_int, 0)) {
         min = ses.*.scroll.*.used + min;
     }
-    min = if (min < @as(c_int, 1)) @as(c_int, 1) else if (min > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else min;
+    min = if (min < @as(c_int, 0)) @as(c_int, 0) else if (min > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else min;
     arg = sub_arg_in_braces(ses, arg, arg2, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (@as(c_int, arg2.*) == @as(c_int, 0)) {
         _ = set_nest_node_ses(ses, arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), .{ses.*.scroll.*.buffer[@bitCast(@as(isize, @intCast(min)))].*.str});
@@ -7820,7 +7828,7 @@ pub export fn buffer_get(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
     if (max < @as(c_int, 0)) {
         max = ses.*.scroll.*.used + max;
     }
-    max = if (max < @as(c_int, 1)) @as(c_int, 1) else if (max > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else max;
+    max = if (max < @as(c_int, 0)) @as(c_int, 0) else if (max > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else max;
     if (min > max) {
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #BUFFER GET {%s} {%d} {%d}: LOWER BOUND EXCEEDS UPPER BOUND."))))))), .{arg1, min, max});
         return;
@@ -7975,7 +7983,7 @@ pub export fn buffer_jump(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
     _ = &arg2;
     var line: c_int = undefined;
     _ = &line;
-    arg = sub_arg_in_braces(ses, arg, arg1, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
+    arg = sub_arg_in_braces(ses, arg, arg1, GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     line = @intFromFloat(get_number(ses, arg1));
     if (line >= @as(c_int, 0)) {
         line = if (line < @as(c_int, 0)) @as(c_int, 0) else if (line > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else line;
@@ -8808,6 +8816,7 @@ pub extern fn get_scroll_cols(ses: [*c]struct_session) c_int;
 pub extern fn get_charset(ses: [*c]struct_session) [*c]u8;
 pub extern fn print_line(ses: [*c]struct_session, str: [*c][*c]u8, isaprompt: c_int) void;
 pub extern fn print_stdout(row: c_int, col: c_int, format: [*c]u8, ...) void;
+pub extern fn puts_stdout(row: c_int, col: c_int, str: [*c]u8, prompt: c_int) void;
 pub extern fn word_wrap(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, display: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn word_wrap_split(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, wrap: c_int, start: c_int, end: c_int, flags: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn do_regexp(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
@@ -8997,7 +9006,7 @@ pub export fn buffer_print(arg_ses: [*c]struct_session, arg_index_1: c_int, arg_
         if (ses.*.cur_row != ses.*.split.*.bot_row) {
             print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[1;31m%02d\x1b[0m \x1b[1;32mmisaligned (%d)"))))))), ses.*.cur_row, ses.*.scroll.*.line);
         } else {
-            print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), @as([*c]u8, @ptrCast(@alignCast(&temp))));
+            puts_stdout(0, 0, @as([*c]u8, @ptrCast(@alignCast(&temp))), TRUE);
             add_line_screen(ses, @ptrCast(@alignCast(&temp)), ses.*.cur_row);
             erase_cols(col_len - width);
         }
@@ -9005,7 +9014,7 @@ pub export fn buffer_print(arg_ses: [*c]struct_session, arg_index_1: c_int, arg_
         buffer = ses.*.scroll.*.buffer[@bitCast(@as(isize, @intCast(index_1)))];
         if (buffer.*.height == @as(c_int, 1)) {
             _ = word_wrap_split(ses, buffer.*.str, @ptrCast(@alignCast(&temp)), ses.*.wrap, start, end, 0, &height, &width);
-            print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), @as([*c]u8, @ptrCast(@alignCast(&temp))));
+            puts_stdout(0, 0, @as([*c]u8, @ptrCast(@alignCast(&temp))), TRUE);
             add_line_screen(ses, @ptrCast(@alignCast(&temp)), ses.*.cur_row);
             erase_cols(col_len - buffer.*.width);
             goto_pos(ses, ses.*.cur_row + @as(c_int, 1), ses.*.split.*.top_col);
@@ -9018,7 +9027,7 @@ pub export fn buffer_print(arg_ses: [*c]struct_session, arg_index_1: c_int, arg_
                     swap = pti[@bitCast(@as(isize, @intCast(col)))];
                     pti[@bitCast(@as(isize, @intCast(col)))] = 0;
                     str_len_2 = strip_vt102_strlen(ses, pti);
-                    print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), pti);
+                    puts_stdout(0, 0, pti, TRUE);
                     add_line_screen(ses, pti, ses.*.cur_row);
                     erase_cols(col_len - str_len_2);
                     pti += @as(usize, @bitCast(@as(isize, @intCast(col + @as(c_int, 1)))));

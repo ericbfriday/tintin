@@ -72,5 +72,21 @@ else
     exit 1
 fi
 
+echo "Running vt102 regression test..."
+OUTPUT=$($TT_BIN -H "tests/vt102_test.tin" 2>&1)
+
+if echo "$OUTPUT" | grep -q "VT102 STRLEN: 13" \
+&& echo "$OUTPUT" | grep -q "VT102 CSILEN: 5" \
+&& echo "$OUTPUT" | grep -q "VT102 OSCLEN: 8" \
+&& echo "$OUTPUT" | grep -q "VT102 STACKLEN: 3" \
+&& echo "$OUTPUT" | grep -q "VT102 PRIVLEN: 1" \
+&& echo "$OUTPUT" | grep -q $'\e\[1;31mRed\e\[0m plain \e\[32mGreen\e\[0m'; then
+    echo "Vt102 regression test passed!"
+else
+    echo "Vt102 regression test failed. Output:"
+    echo "$OUTPUT"
+    exit 1
+fi
+
 echo "All tests completed successfully."
 exit 0

@@ -7950,7 +7950,7 @@ pub export fn dirty_screen(arg_ses: [*c]struct_session) void {
     _ = &ses;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("dirty_screen(%p)"))))), .{ses});
     refresh_session_terminal(ses);
-    print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b="))))));
+    puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b="))))), TRUE);
     if ((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 13)))) != 0) {
         init_split(ses, ses.*.split.*.sav_top_row, ses.*.split.*.sav_top_col, ses.*.split.*.sav_bot_row, ses.*.split.*.sav_bot_col);
         init_input(ses, ses.*.input.*.sav_top_row, ses.*.input.*.sav_top_col, ses.*.input.*.sav_bot_row, ses.*.input.*.sav_bot_col);
@@ -8037,7 +8037,7 @@ pub export fn split_show(arg_ses: [*c]struct_session, arg_prompt: [*c]u8, arg_ro
         if (clear != 0) {
             erase_cols(gtd.*.screen.*.cols);
         }
-        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))), @as([*c]u8, @ptrCast(@alignCast(&buf1))));
+        puts_stdout(0, 0, @as([*c]u8, @ptrCast(@alignCast(&buf1))), TRUE);
     }
     set_line_screen(ses, @ptrCast(@alignCast(&buf1)), row, col);
     restore_pos(ses);
@@ -8163,6 +8163,7 @@ pub extern fn get_scroll_cols(ses: [*c]struct_session) c_int;
 pub extern fn get_charset(ses: [*c]struct_session) [*c]u8;
 pub extern fn print_line(ses: [*c]struct_session, str: [*c][*c]u8, isaprompt: c_int) void;
 pub extern fn print_stdout(row: c_int, col: c_int, format: [*c]u8, ...) void;
+pub extern fn puts_stdout(row: c_int, col: c_int, str: [*c]u8, prompt: c_int) void;
 pub extern fn word_wrap(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, display: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn word_wrap_split(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, wrap: c_int, start: c_int, end: c_int, flags: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn do_regexp(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
