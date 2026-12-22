@@ -1,0 +1,49 @@
+#nop chunk 5 regression: #line ignore list masks, SUB_LOG and batched file flushing.
+#nop #showme feeds the trigger engine.
+
+#variable {act} {0}
+#action {^Ign line$} {#math {act} {$act + 1}}
+#alias {ignali} {#variable {ali} {1}}
+#event {VARIABLE UPDATE ign_ev} {#math {evt} {$evt + 1}}
+#variable {evt} {0}
+
+#showme {Ign line}
+#if {$act == 1} {#echo {IGN BASE OK}} {#echo {IGN BASE FAIL: $act}}
+
+#nop bare form ignores every trigger type
+#line ignore {#showme {Ign line}}
+#if {$act == 1} {#echo {IGN BARE OK}} {#echo {IGN BARE FAIL: $act}}
+
+#line ignore {action} {#showme {Ign line}}
+#if {$act == 1} {#echo {IGN ACTION OK}} {#echo {IGN ACTION FAIL: $act}}
+
+#line ignore {gag;action} {#showme {Ign line}}
+#if {$act == 1} {#echo {IGN LIST OK}} {#echo {IGN LIST FAIL: $act}}
+
+#nop masking an unrelated list must leave actions running
+#line ignore {highlight} {#showme {Ign line}}
+#if {$act == 2} {#echo {IGN OTHER OK}} {#echo {IGN OTHER FAIL: $act}}
+
+#nop the mask must not outlive the command
+#showme {Ign line}
+#if {$act == 3} {#echo {IGN RESTORE OK}} {#echo {IGN RESTORE FAIL: $act}}
+
+#line ignore {event} {#variable {ign_ev} {1}}
+#if {$evt == 0} {#echo {IGN EVENT OK}} {#echo {IGN EVENT FAIL: $evt}}
+#variable {ign_ev} {2}
+#if {$evt == 1} {#echo {IGN EVENT RESTORE OK}} {#echo {IGN EVENT RESTORE FAIL: $evt}}
+
+#line ignore {nosuchlist} {#showme {Ign line}}
+
+#nop the write is buffered until the pulse, then flushed by update_files().
+#script {logf} {mktemp}
+#line log {$logf[1]} {abX\bc flushed\n}
+#script {early} {grep -c flushed $logf[1]}
+#if {"$early[1]" == "0"} {#echo {FLUSH BATCHED OK}} {#echo {FLUSH BATCHED FAIL: $early[1]}}
+
+#delay {1} {
+	#script {late} {cat $logf[1]};
+	#if {"$late[1]" == "abc flushed"} {#echo {FLUSH PULSE OK}} {#echo {FLUSH PULSE FAIL: $late[1]}};
+	#script {gone} {rm -f $logf[1]};
+	#end
+}

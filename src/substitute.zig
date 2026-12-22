@@ -8637,7 +8637,7 @@ pub export fn substitute(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_re
                     return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(buffer))), @sizeOf(u8)));
                 },
                 @as(c_int, '@') => {
-                    if (((flags & (@as(c_int, 1) << @intCast(@as(c_int, 5)))) != 0) and !((@as(c_int, ses[0].list[LIST_FUNCTION].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) {
+                    if (((flags & (@as(c_int, 1) << @intCast(@as(c_int, 5)))) != 0) and !IS_IGNORED(LIST_FUNCTION) and !((@as(c_int, ses[0].list[LIST_FUNCTION].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) {
                         i = 1;
                         escape = FALSE;
                         sesptr = null;
@@ -8806,7 +8806,7 @@ pub export fn substitute(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_re
                     break;
                 },
                 @as(c_int, '*') => {
-                    if ((((flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) and !((@as(c_int, ses[0].list[LIST_VARIABLE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) and (is_variable(ses, pti) != 0)) {
+                    if ((((flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) and !IS_IGNORED(LIST_VARIABLE) and !((@as(c_int, ses[0].list[LIST_VARIABLE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) and (is_variable(ses, pti) != 0)) {
                         var brace: c_int = FALSE;
                         _ = &brace;
                         i = 1;
@@ -8912,7 +8912,7 @@ pub export fn substitute(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_re
                     break;
                 },
                 @as(c_int, '$') => {
-                    if ((((flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) and !((@as(c_int, ses[0].list[LIST_VARIABLE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) and (is_variable(ses, pti) != 0)) {
+                    if ((((flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) and !IS_IGNORED(LIST_VARIABLE) and !((@as(c_int, ses[0].list[LIST_VARIABLE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) and (is_variable(ses, pti) != 0)) {
                         var brace: c_int = FALSE;
                         _ = &brace;
                         i = 1;
@@ -9063,7 +9063,7 @@ pub export fn substitute(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_re
                             }
                             pti += @as(usize, @bitCast(@as(isize, @intCast(if (is_digit(pti[@as(c_int, 2)]) != 0) @as(c_int, 3) else @as(c_int, 2)))));
                         }
-                    } else if ((((flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) and !((@as(c_int, ses[0].list[LIST_VARIABLE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) and (is_variable(ses, pti) != 0)) {
+                    } else if ((((flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) and !IS_IGNORED(LIST_VARIABLE) and !((@as(c_int, ses[0].list[LIST_VARIABLE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) and (is_variable(ses, pti) != 0)) {
                         var brace: c_int = FALSE;
                         _ = &brace;
                         i = 1;
@@ -9790,12 +9790,14 @@ pub export fn substitute(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_re
                                     break;
                                 },
                                 @as(c_int, 'b') => {
-                                    (blk: {
-                                        const ref = &pto;
-                                        const tmp = ref.*;
-                                        ref.* += 1;
-                                        break :blk tmp;
-                                    }).* = '\x08';
+                                    if ((flags & SUB_LOG) != 0) {
+                                        if (pto > out) {
+                                            pto -= 1;
+                                        }
+                                    } else {
+                                        pto.* = '\x08';
+                                        pto += 1;
+                                    }
                                     break;
                                 },
                                 @as(c_int, 'c') => {
@@ -21257,6 +21259,7 @@ pub const SUB_EOL = BV09;
 pub const SUB_LNF = BV10;
 pub const SUB_SIL = BV11;
 pub const SUB_LIT = BV12;
+pub const SUB_LOG = BV13;
 pub const EVENT_FLAG_CATCH = BV04;
 pub const EVENT_FLAG_CLASS = BV05;
 pub const EVENT_FLAG_GAG = BV06;
@@ -21544,6 +21547,10 @@ pub const MAP_COLOR_MAX = @as(c_int, 11);
 pub const LINK = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:917:9
 pub const UNLINK = @compileError("unable to translate macro: undefined identifier `__FILE__`"); // src/tintin.h:967:9
 pub const RESTRING = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:999:9
+pub inline fn IS_IGNORED(listtype: c_int) bool {
+    // gtd[0], not gtd.*: Zig 0.16 mistypes array fields indexed through a [*c] deref.
+    return (gtd[0].ignore_flags[gtd.*.level.*.ignore] & (@as(c_int, 1) << @intCast(listtype))) != 0;
+}
 pub inline fn HAS_BIT(bitvector: anytype, bit: anytype) @TypeOf(bitvector & bit) {
     _ = &bitvector;
     _ = &bit;

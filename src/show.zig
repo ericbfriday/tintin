@@ -7837,11 +7837,9 @@ pub export fn tintin_puts(arg_ses: [*c]struct_session, arg_string: [*c]u8) void 
         ses = gtd.*.ses;
     }
     check_one_line(ses, string);
-    if (ses.*.gagline > @as(c_int, 0)) {
+    if (!IS_IGNORED(LIST_GAG) and (ses.*.gagline > @as(c_int, 0))) {
         ses.*.gagline -= 1;
-        gtd.*.level.*.ignore +%= 1;
         show_debug(ses, LIST_GAG, null, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;037m#DEBUG GAG \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m} \x1b[38;5;044m[\x1b[38;5;188m%d\x1b[38;5;044m]"))))))), .{string, ses.*.gagline + @as(c_int, 1)});
-        gtd.*.level.*.ignore -%= 1;
     } else {
         tintin_puts2(ses, string);
     }
@@ -17634,6 +17632,10 @@ pub const MAP_COLOR_MAX = @as(c_int, 11);
 pub const LINK = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:917:9
 pub const UNLINK = @compileError("unable to translate macro: undefined identifier `__FILE__`"); // src/tintin.h:967:9
 pub const RESTRING = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:999:9
+pub inline fn IS_IGNORED(listtype: c_int) bool {
+    // gtd[0], not gtd.*: Zig 0.16 mistypes array fields indexed through a [*c] deref.
+    return (gtd[0].ignore_flags[gtd.*.level.*.ignore] & (@as(c_int, 1) << @intCast(listtype))) != 0;
+}
 pub inline fn HAS_BIT(bitvector: anytype, bit: anytype) @TypeOf(bitvector & bit) {
     _ = &bitvector;
     _ = &bit;

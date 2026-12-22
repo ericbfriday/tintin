@@ -696,6 +696,10 @@ pub export fn syserr_printf(ses: [*c]struct_session, fmt: [*c]const u8, ...) voi
 // text.c / input.c
 // ------------------------------------------------------------------
 
+inline fn isIgnored(listtype: c_int) bool {
+    return (gtd[0].ignore_flags[gtd.*.level.*.ignore] & (@as(c_int, 1) << @intCast(listtype))) != 0;
+}
+
 pub export fn print_stdout(row: c_int, col: c_int, format: [*c]const u8, ...) void {
     var args = @cVaStart();
     var buffer: [*c]u8 = null;
@@ -709,7 +713,7 @@ pub export fn print_stdout(row: c_int, col: c_int, format: [*c]const u8, ...) vo
             }
         }
     } else {
-        if (gtd.*.level.*.ignore == 0) {
+        if (!isIgnored(missing.LIST_MAX)) {
             gtd.*.flags |= missing.TINTIN_FLAG_DISPLAYUPDATE;
         }
 
@@ -749,7 +753,11 @@ pub export fn input_printf(format: [*c]const u8, ...) void {
 pub export fn check_all_events(ses: [*c]struct_session, flags_in: c_int, args: c_int, vars: c_int, fmt: [*c]const u8, ...) c_int {
     var flags = flags_in;
 
-    if (gtd.*.level.*.ignore != 0) {
+    if (ses != null and ses[0].list[LIST_EVENT].*.used == 0) {
+        return 0;
+    }
+
+    if (isIgnored(LIST_EVENT)) {
         return 0;
     }
 

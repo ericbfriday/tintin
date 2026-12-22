@@ -9135,12 +9135,12 @@ pub export fn write_mud(arg_ses: [*c]struct_session, arg_command_1: [*c]u8, arg_
     var size: c_int = undefined;
     _ = &size;
     size = substitute(ses, command_1, @ptrCast(@alignCast(&output)), flags);
-    if ((gtd.*.level.*.ignore == @as(c_uint, 0)) and ((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
+    if ((!IS_IGNORED(LIST_PATHDIR)) and ((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
         if ((@as(?*anyopaque, @ptrCast(@alignCast(ses.*.map))) == @as(?*anyopaque, null)) or (ses.*.map.*.nofollow == @as(c_int, 0))) {
             check_append_path(ses, command_1, null, 0.0, 0, 1);
         }
     }
-    if ((((gtd.*.level.*.ignore == @as(c_uint, 0)) and (ses.*.map != null)) and (ses.*.map.*.in_room != 0)) and (ses.*.map.*.nofollow == @as(c_int, 0))) {
+    if (!IS_IGNORED(LIST_PATHDIR) and (ses.*.map != null) and (ses.*.map.*.in_room != 0) and (ses.*.map.*.nofollow == @as(c_int, 0))) {
         var quiet: c_int = undefined;
         _ = &quiet;
         var follow: c_int = undefined;
@@ -9166,17 +9166,17 @@ pub export fn check_one_line_multi(arg_ses: [*c]struct_session, arg_original: [*
     _ = &buf;
     var ttre: struct_ttre_data = @import("std").mem.zeroes(struct_ttre_data);
     _ = &ttre;
-    if ((gtd.*.level.*.ignore != 0) or (@as(c_uint, @bitCast(@as(c_int, ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))))) != 0)) {
+    if (@as(c_uint, @bitCast(@as(c_int, ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))))) != 0) {
         return;
     }
     buf = str_alloc_stack(0);
 
     init_mask(&ttre, original, stripped);
 
-    if (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_ACTION].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) {
+    if ((!IS_IGNORED(LIST_ACTION)) and (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_ACTION].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0))) {
         check_all_actions_multi(ses, &ttre, original, stripped, buf);
     }
-    if (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_SUBSTITUTE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) {
+    if ((!IS_IGNORED(LIST_SUBSTITUTE)) and (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_SUBSTITUTE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0))) {
         check_all_substitutions_multi(ses, &ttre, original, stripped);
     }
 }
@@ -9189,7 +9189,7 @@ pub export fn check_one_line(arg_ses: [*c]struct_session, arg_line: [*c]u8) void
     _ = &strip;
     var ttre: struct_ttre_data = @import("std").mem.zeroes(struct_ttre_data);
     _ = &ttre;
-    if (gtd.*.level.*.ignore != 0) {
+    if (IS_IGNORED(LIST_MAX)) {
         return;
     }
     if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) {
@@ -9202,23 +9202,23 @@ pub export fn check_one_line(arg_ses: [*c]struct_session, arg_line: [*c]u8) void
 
     init_mask(&ttre, line, strip);
 
-    if (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_ACTION].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) {
+    if ((!IS_IGNORED(LIST_ACTION)) and (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_ACTION].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0))) {
         check_all_actions(ses, &ttre, line, strip);
     }
-    if (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_PROMPT].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) {
+    if ((!IS_IGNORED(LIST_PROMPT)) and (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_PROMPT].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0))) {
         _ = check_all_prompts(ses, &ttre, line, strip);
     }
-    if (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_GAG].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) {
+    if ((!IS_IGNORED(LIST_GAG)) and (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_GAG].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0))) {
         check_all_gags(ses, &ttre, line, strip);
     }
-    if (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_SUBSTITUTE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) {
+    if ((!IS_IGNORED(LIST_SUBSTITUTE)) and (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_SUBSTITUTE].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0))) {
         check_all_substitutions(ses, &ttre, line, strip);
     }
-    if (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_HIGHLIGHT].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) {
+    if ((!IS_IGNORED(LIST_HIGHLIGHT)) and (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_HIGHLIGHT].*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0))) {
         check_all_highlights(ses, &ttre, line, strip);
     }
     if ((ses.*.log.*.mode & (@as(c_int, 1) << @intCast(@as(c_int, 3)))) != 0) {
-        logit(ses, line, ses.*.log.*.next_file, @as(c_int, 1) << @intCast(@as(c_int, 0)));
+        logit(ses, line, ses.*.log.*.next_file, (@as(c_int, 1) << @intCast(@as(c_int, 0))) | LOG_FLAG_FLUSH);
         ses.*.log.*.mode &= ~(@as(c_int, 1) << @intCast(@as(c_int, 3)));
     }
     pop_script_stack();
@@ -19036,6 +19036,7 @@ pub const TINTIN_FLAG_WINCHUPDATE = BV14;
 pub const TINTIN_FLAG_NOHUP = BV15;
 pub const TINTIN_FLAG_HIBERNATE = BV16;
 pub const TINTIN_FLAG_REPORTCSIT = BV17;
+pub const TINTIN_FLAG_FILEUPDATE = BV18;
 pub const CONFIG_FLAG_AUTOPATCH = BV01;
 pub const CONFIG_FLAG_AUTOPROMPT = BV02;
 pub const CONFIG_FLAG_COLORPATCH = BV03;
@@ -19070,6 +19071,7 @@ pub const SES_FLAG_SNOOP = BV12;
 pub const SES_FLAG_SNOOPSCROLL = BV13;
 pub const SES_FLAG_SPLIT = BV14;
 pub const SES_FLAG_UPDATEVTMAP = BV15;
+pub const SES_FLAG_FILEUPDATE = BV16;
 pub const TELOPT_FLAG_TELNET = BV01;
 pub const TELOPT_FLAG_SGA = BV02;
 pub const TELOPT_FLAG_ECHO = BV03;
@@ -19111,6 +19113,8 @@ pub const LOG_FLAG_HTML = BV06;
 pub const LOG_FLAG_PLAIN = BV07;
 pub const LOG_FLAG_RAW = BV08;
 pub const LOG_FLAG_STAMP = BV09;
+pub const LOG_FLAG_FLUSH = BV10;
+pub const LOG_FLAG_UPDATE = BV11;
 pub const ROOM_FLAG_AVOID = BV01;
 pub const ROOM_FLAG_HIDE = BV02;
 pub const ROOM_FLAG_LEAVE = BV03;
@@ -19276,6 +19280,10 @@ pub const MAP_COLOR_MAX = @as(c_int, 11);
 pub const LINK = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:917:9
 pub const UNLINK = @compileError("unable to translate macro: undefined identifier `__FILE__`"); // src/tintin.h:967:9
 pub const RESTRING = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:999:9
+pub inline fn IS_IGNORED(listtype: c_int) bool {
+    // gtd[0], not gtd.*: Zig 0.16 mistypes array fields indexed through a [*c] deref.
+    return (gtd[0].ignore_flags[gtd.*.level.*.ignore] & (@as(c_int, 1) << @intCast(listtype))) != 0;
+}
 pub inline fn HAS_BIT(bitvector: anytype, bit: anytype) @TypeOf(bitvector & bit) {
     _ = &bitvector;
     _ = &bit;

@@ -8494,6 +8494,25 @@ pub export fn update_input() void {
     }
     return;
 }
+pub export fn update_files() void {
+    var ses: [*c]struct_session = undefined;
+    _ = &ses;
+    gtd.*.flags &= ~TINTIN_FLAG_FILEUPDATE;
+    ses = gts;
+    while (ses != null) : (ses = gtd.*.update) {
+        gtd.*.update = ses.*.next;
+        if ((ses.*.flags & SES_FLAG_FILEUPDATE) != 0) {
+            ses.*.flags &= ~SES_FLAG_FILEUPDATE;
+            if (ses.*.log.*.file != null) {
+                _ = fflush(ses.*.log.*.file);
+            }
+            if (ses.*.log.*.line_file != null) {
+                _ = fflush(ses.*.log.*.line_file);
+            }
+        }
+    }
+    return;
+}
 pub export fn update_sessions() void {
     var read_fd: fd_set = undefined;
     _ = &read_fd;
@@ -8610,6 +8629,10 @@ pub export fn update_sessions() void {
         _ = check_all_events(gtd.*.ses, @as(c_int, 1) << @intCast(@as(c_int, 17)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("DISPLAY UPDATE"))))))), .{});
         gtd.*.flags &= ~(@as(c_int, 1) << @intCast(@as(c_int, 8)));
         _ = fflush(__stdoutp);
+    }
+
+    if ((gtd.*.flags & TINTIN_FLAG_FILEUPDATE) != 0) {
+        update_files();
     }
 }
 pub export fn update_daemon() void {
@@ -18364,6 +18387,7 @@ pub const TINTIN_FLAG_WINCHUPDATE = BV14;
 pub const TINTIN_FLAG_NOHUP = BV15;
 pub const TINTIN_FLAG_HIBERNATE = BV16;
 pub const TINTIN_FLAG_REPORTCSIT = BV17;
+pub const TINTIN_FLAG_FILEUPDATE = BV18;
 pub const CONFIG_FLAG_AUTOPATCH = BV01;
 pub const CONFIG_FLAG_AUTOPROMPT = BV02;
 pub const CONFIG_FLAG_COLORPATCH = BV03;
@@ -18398,6 +18422,7 @@ pub const SES_FLAG_SNOOP = BV12;
 pub const SES_FLAG_SNOOPSCROLL = BV13;
 pub const SES_FLAG_SPLIT = BV14;
 pub const SES_FLAG_UPDATEVTMAP = BV15;
+pub const SES_FLAG_FILEUPDATE = BV16;
 pub const TELOPT_FLAG_TELNET = BV01;
 pub const TELOPT_FLAG_SGA = BV02;
 pub const TELOPT_FLAG_ECHO = BV03;

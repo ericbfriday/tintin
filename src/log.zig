@@ -7627,7 +7627,13 @@ pub export fn logit(arg_ses: [*c]struct_session, arg_txt: [*c]u8, arg_file: [*c]
         _ = strcat(@ptrCast(@alignCast(&out)), "\n");
     }
     _ = fputs(@ptrCast(@alignCast(&out)), file);
-    _ = fflush(file);
+    if ((flags & LOG_FLAG_FLUSH) != 0) {
+        _ = fflush(file);
+    }
+    if ((flags & LOG_FLAG_UPDATE) != 0) {
+        gtd.*.flags |= TINTIN_FLAG_FILEUPDATE;
+        ses.*.flags |= SES_FLAG_FILEUPDATE;
+    }
     pop_call();
     return;
 }
@@ -8616,8 +8622,18 @@ pub export fn log_move(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
     _ = &result;
     arg3 = str_alloc_stack(0);
     arg = sub_arg_in_braces(ses, arg, arg3, GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
+    if ((ses.*.log.*.line_file != null) and (strcmp(ses.*.log.*.line_name, arg2) == 0)) {
+        _ = fclose(ses.*.log.*.line_file);
+
+        ses.*.log.*.line_file = null;
+    }
+
     result = rename(arg2, arg3);
     if (result == @as(c_int, 0)) {
+        if ((ses.*.log.*.file != null) and (strcmp(ses.*.log.*.name, arg2) == 0)) {
+            free(@ptrCast(@alignCast(ses.*.log.*.name)));
+            ses.*.log.*.name = strdup(arg3);
+        }
         show_message(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#LOG MOVE: FILE {%s} MOVED TO {%s}."))))))), .{arg2, arg3});
     } else {
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#LOG MOVE: COULDN'T MOVE FILE {%s} TO {%s}."))))))), .{arg2, arg3});
@@ -17938,6 +17954,7 @@ pub const TINTIN_FLAG_WINCHUPDATE = BV14;
 pub const TINTIN_FLAG_NOHUP = BV15;
 pub const TINTIN_FLAG_HIBERNATE = BV16;
 pub const TINTIN_FLAG_REPORTCSIT = BV17;
+pub const TINTIN_FLAG_FILEUPDATE = BV18;
 pub const CONFIG_FLAG_AUTOPATCH = BV01;
 pub const CONFIG_FLAG_AUTOPROMPT = BV02;
 pub const CONFIG_FLAG_COLORPATCH = BV03;
@@ -17972,6 +17989,7 @@ pub const SES_FLAG_SNOOP = BV12;
 pub const SES_FLAG_SNOOPSCROLL = BV13;
 pub const SES_FLAG_SPLIT = BV14;
 pub const SES_FLAG_UPDATEVTMAP = BV15;
+pub const SES_FLAG_FILEUPDATE = BV16;
 pub const TELOPT_FLAG_TELNET = BV01;
 pub const TELOPT_FLAG_SGA = BV02;
 pub const TELOPT_FLAG_ECHO = BV03;
@@ -18013,6 +18031,8 @@ pub const LOG_FLAG_HTML = BV06;
 pub const LOG_FLAG_PLAIN = BV07;
 pub const LOG_FLAG_RAW = BV08;
 pub const LOG_FLAG_STAMP = BV09;
+pub const LOG_FLAG_FLUSH = BV10;
+pub const LOG_FLAG_UPDATE = BV11;
 pub const ROOM_FLAG_AVOID = BV01;
 pub const ROOM_FLAG_HIDE = BV02;
 pub const ROOM_FLAG_LEAVE = BV03;
