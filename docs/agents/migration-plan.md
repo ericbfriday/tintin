@@ -184,8 +184,15 @@ re-run the offsetof audit described in the manifest.
   Run `python3 tests/telopt_packets_test.py` separately after building.
   All 14 local packet tests passed alongside the unit, script and TLS tests.
 
+* `c666bf3` fixes scrollback compaction and requires a live stream before
+  reusing a cached log filename. This prevents a crash after a failed open
+  or log move, including a case still present upstream. The tests check
+  surviving lines and the contents of immediate and next-line logs in both
+  normal and verbatim modes. All 17 script suites, 14 unit tests, 14 packet
+  tests and IPv4, IPv6 and TLS checks passed on Linux with Zig 0.16.0.
+
 ### Open work
 
-The review identified remaining scrollback, log reopening, list and
-variable changes against `f640973`. Interactive terminal
+The review identified remaining list and variable changes against
+`f640973`. Interactive terminal
 behavior, chat transfers, keepalive timing and macOS remain unverified.

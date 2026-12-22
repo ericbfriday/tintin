@@ -22,3 +22,4 @@ diff <(printf 'third\n') line.log
 diff <(printf 'first\nsecond\nfourth\n') moved.log
 diff <(printf 'NEXT MARKER\n') next.log
 diff <(printf 'vfirst\nvsecond\n') verb.log
+diff <(printf 'VERBATIM MARKER\n') nextverb.log

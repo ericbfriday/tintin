@@ -14,6 +14,10 @@
 #line log {nosuchdir/bad.log}
 #line log {next.log}
 #showme {NEXT MARKER}
+#line logverbatim {nextverb.log}
+#line logverbatim {nosuchdir/bad.log}
+#line logverbatim {nextverb.log}
+#showme {VERBATIM MARKER}
 
 #log move {line.log} {moved.log}
 #line log {line.log} {third}
