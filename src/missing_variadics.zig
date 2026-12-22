@@ -818,7 +818,7 @@ pub export fn check_all_events(ses: [*c]struct_session, flags_in: c_int, args: c
                     // GAG and CATCH events need to use EVENT_FLAG_GAG and EVENT_FLAG_CATCH
 
                     if (@as(*struct_listnode, @ptrCast(node)).unnamed_0.val32[1] != flags) {
-                        tintin_printf2(ses, cstr("\x1b[1;31merror: check_all_events: %s: flags: %d != %d"), name, flags, @as(*struct_listnode, @ptrCast(node)).unnamed_0.val32[1]);
+                        tintin_printf2(ses_ptr, cstr("\x1b[1;31merror: check_all_events: %s: flags: %d != %d"), name, flags, @as(*struct_listnode, @ptrCast(node)).unnamed_0.val32[1]);
                     }
 
                     if (vars > 0 and found == 0) {

@@ -1,0 +1,5 @@
+#event {RECEIVED INPUT} {#showme {EVENT FIRED}}
+#event {INPUT}
+#unevent {RECEIVED INPUT}
+#event {INPUT}
+#end

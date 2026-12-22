@@ -8347,6 +8347,7 @@ pub extern fn strip_color_strlen(ses: [*c]struct_session, str: [*c]u8) c_int;
 pub extern fn strip_vt102_strstr(str: [*c]u8, buf: [*c]u8, len: [*c]c_int) [*c]u8;
 pub extern fn interpret_vt102_codes(ses: [*c]struct_session, str: [*c]u8, real: c_int) c_int;
 pub extern fn catch_vt102_codes(ses: [*c]struct_session, str: [*c]u8, cplen: c_int) c_int;
+extern fn bsearch_event_table([*c]u8) c_int;
 pub export fn do_event(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
     var ses = arg_ses;
     _ = &ses;
@@ -8380,36 +8381,9 @@ pub export fn do_event(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
             cnt = 0;
             while (@as(c_int, event_table[@bitCast(@as(isize, @intCast(cnt)))].name.*) != @as(c_int, 0)) : (cnt += 1) {
                 symbol = ' ';
-                if (event_table[@bitCast(@as(isize, @intCast(cnt)))].level != 0) {
-                    symbol = '-';
-                    if ((ses.*.event_flags & event_table[@bitCast(@as(isize, @intCast(cnt)))].flags) != 0) {
-                        found = 0;
-                        {
-                            index_1 = 0;
-                            while (index_1 < root.*.used) : (index_1 += 1) {
-                                node = root.*.list[@bitCast(@as(isize, @intCast(index_1)))];
-                                if (!(strncmp(event_table[@bitCast(@as(isize, @intCast(cnt)))].name, node.*.arg1, strlen(event_table[@bitCast(@as(isize, @intCast(cnt)))].name)) != 0)) {
-                                    found += 1;
-                                }
-                            }
-                        }
-                        while (true) {
-                            switch (found) {
-                                @as(c_int, 0) => {
-                                    break;
-                                },
-                                @as(c_int, 1) => {
-                                    symbol = '+';
-                                    break;
-                                },
-                                else => {
-                                    symbol = '*';
-                                    break;
-                                },
-                            }
-                            break;
-                        }
-                    }
+                if ((ses.*.event_flags & event_table[@intCast(cnt)].flags) != 0) {
+                    const level = event_table[@intCast(cnt)].level;
+                    symbol = if (level > 1) '*' else if (level == 1) '+' else '-';
                 }
                 tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c [%-26s] [%-8s] %s"))))), .{symbol, event_table[@bitCast(@as(isize, @intCast(cnt)))].name, event_table[@bitCast(@as(isize, @intCast(cnt)))].group, event_table[@bitCast(@as(isize, @intCast(cnt)))].desc});
             }
@@ -8423,36 +8397,9 @@ pub export fn do_event(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
                 while (@as(c_int, event_table[@bitCast(@as(isize, @intCast(cnt)))].name.*) != @as(c_int, 0)) : (cnt += 1) {
                     if (!(strcasecmp(event_table[@bitCast(@as(isize, @intCast(cnt)))].group, arg1) != 0)) {
                         symbol = ' ';
-                        if (event_table[@bitCast(@as(isize, @intCast(cnt)))].level != 0) {
-                            symbol = '-';
-                            if ((ses.*.event_flags & event_table[@bitCast(@as(isize, @intCast(cnt)))].flags) != 0) {
-                                found = 0;
-                                {
-                                    index_1 = 0;
-                                    while (index_1 < root.*.used) : (index_1 += 1) {
-                                        node = root.*.list[@bitCast(@as(isize, @intCast(index_1)))];
-                                        if (!(strncmp(event_table[@bitCast(@as(isize, @intCast(cnt)))].name, node.*.arg1, @bitCast(@as(c_long, str_len(node.*.arg1)))) != 0)) {
-                                            found += 1;
-                                        }
-                                    }
-                                }
-                                while (true) {
-                                    switch (found) {
-                                        @as(c_int, 0) => {
-                                            break;
-                                        },
-                                        @as(c_int, 1) => {
-                                            symbol = '+';
-                                            break;
-                                        },
-                                        else => {
-                                            symbol = '*';
-                                            break;
-                                        },
-                                    }
-                                    break;
-                                }
-                            }
+                        if ((ses.*.event_flags & event_table[@intCast(cnt)].flags) != 0) {
+                            const level = event_table[@intCast(cnt)].level;
+                            symbol = if (level > 1) '*' else if (level == 1) '+' else '-';
                         }
                         tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c [%-26s] [%-8s] %s"))))), .{symbol, event_table[@bitCast(@as(isize, @intCast(cnt)))].name, event_table[@bitCast(@as(isize, @intCast(cnt)))].group, event_table[@bitCast(@as(isize, @intCast(cnt)))].desc});
                     }
@@ -8463,10 +8410,8 @@ pub export fn do_event(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
             }
         }
     } else {
-        {
-            index_1 = 0;
-            while (@as(c_int, event_table[@bitCast(@as(isize, @intCast(index_1)))].name.*) != @as(c_int, 0)) : (index_1 += 1) {
-                if (!(strncmp(event_table[@bitCast(@as(isize, @intCast(index_1)))].name, arg1, strlen(event_table[@bitCast(@as(isize, @intCast(index_1)))].name)) != 0)) {
+        index_1 = bsearch_event_table(arg1);
+        if (index_1 >= 0) {
                     show_message(ses, LIST_EVENT, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#EVENT {%s} HAS BEEN SET TO {%s}."))))), .{arg1, arg2});
                     ses.*.event_flags |= event_table[@bitCast(@as(isize, @intCast(index_1)))].flags;
                     gtd.*.event_flags |= event_table[@bitCast(@as(isize, @intCast(index_1)))].flags;
@@ -8478,8 +8423,6 @@ pub export fn do_event(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
                     }
                     event_table[@bitCast(@as(isize, @intCast(index_1)))].level += 1;
                     return ses;
-                }
-            }
         }
         show_error(ses, LIST_EVENT, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #EVENT {%s} IS NOT AN EXISTING EVENT."))))), .{arg1});
     }

@@ -1019,6 +1019,7 @@ pub export fn do_system(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
         save_pos(tintin_c.gtd.*.ses);
         goto_pos(tintin_c.gtd.*.ses, tintin_c.gtd.*.ses.*.split.*.bot_row, 1);
     }
+    _ = fflush(null);
     if (system(arg1) == -@as(c_int, 1)) {
         syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("do_system: system:"))))))), .{});
     }
