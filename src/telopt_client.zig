@@ -8003,7 +8003,7 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
         ses.*.mccp2.*.avail_in = @bitCast(@as(c_int, cplen));
         ses.*.mccp2.*.next_out = gtd.*.mccp_buf;
         ses.*.mccp2.*.avail_out = @bitCast(@as(c_int, gtd.*.mccp_len));
-        while (true) {
+        inflate_loop: while (true) {
             retval = inflate(ses.*.mccp2, Z_SYNC_FLUSH);
             while (true) {
                 switch (retval) {
@@ -8013,7 +8013,7 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                             gtd.*.mccp_buf = @ptrCast(@alignCast(realloc(@ptrCast(@alignCast(gtd.*.mccp_buf)), @bitCast(@as(c_long, gtd.*.mccp_len)))));
                             ses.*.mccp2.*.avail_out = @bitCast(@as(c_int, @divTrunc(gtd.*.mccp_len, @as(c_int, 2))));
                             ses.*.mccp2.*.next_out = gtd.*.mccp_buf + @as(usize, @bitCast(@as(isize, @intCast(@divTrunc(gtd.*.mccp_len, @as(c_int, 2))))));
-                            continue;
+                            continue :inflate_loop;
                         } else {
                             tintin_puts2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
                             tintin_puts2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#COMPRESSION ERROR, Z_BUF_ERROR, DISABLING MCCP2."))))))));
@@ -8032,7 +8032,7 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                             gtd.*.mccp_buf = @ptrCast(@alignCast(realloc(@ptrCast(@alignCast(gtd.*.mccp_buf)), @bitCast(@as(c_long, gtd.*.mccp_len)))));
                             ses.*.mccp2.*.avail_out = @bitCast(@as(c_int, @divTrunc(gtd.*.mccp_len, @as(c_int, 2))));
                             ses.*.mccp2.*.next_out = gtd.*.mccp_buf + @as(usize, @bitCast(@as(isize, @intCast(@divTrunc(gtd.*.mccp_len, @as(c_int, 2))))));
-                            continue;
+                            continue :inflate_loop;
                         }
                         cplen = @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(ses.*.mccp2.*.next_out) -% @intFromPtr(gtd.*.mccp_buf))), @sizeOf(Bytef)));
                         cpsrc = gtd.*.mccp_buf;
@@ -8128,7 +8128,7 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
         gtd.*.mud_output_strip_buf = @ptrCast(@alignCast(realloc(@ptrCast(@alignCast(gtd.*.mud_output_strip_buf)), @bitCast(@as(c_long, gtd.*.mud_output_max)))));
     }
     cpdst = @as([*c]u8, @ptrCast(@alignCast(gtd.*.mud_output_buf))) + @as(usize, @bitCast(@as(isize, @intCast(gtd.*.mud_output_len))));
-    while (cplen > @as(c_int, 0)) {
+    input: while (cplen > @as(c_int, 0)) {
         if (((@as(c_int, cpsrc.*) == IAC) and ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 15)))) != 0)) and !((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 8)))) != 0)) {
             skip = 2;
             if ((ses.*.telopts & (@as(c_int, 1) << @intCast(@as(c_int, 5)))) != 0) {
@@ -8277,13 +8277,13 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                     ASCII_NUL => {
                         cpsrc += 1;
                         cplen -= 1;
-                        continue;
+                        continue :input;
                     },
                     ASCII_CR => {
                         if ((cplen > @as(c_int, 1)) and (@as(c_int, cpsrc[@as(c_int, 1)]) == ASCII_LF)) {
                             cpsrc += 1;
                             cplen -= 1;
-                            continue;
+                            continue :input;
                         }
                         break;
                     },
@@ -8306,13 +8306,13 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                             cpsrc += 1;
                             cplen -= 1;
                         }
-                        continue;
+                        continue :input;
                     },
                     ASCII_ENQ => {
                         if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH VT100 ENQ"))))))), .{gtd.*.system.*.term}) != 0) {
                             cpsrc += 1;
                             cplen -= 1;
-                            continue;
+                            continue :input;
                         }
                         break;
                     },
@@ -8321,7 +8321,7 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                         if (skip != 0) {
                             cpsrc += @as(usize, @bitCast(@as(isize, @intCast(skip))));
                             cplen -= skip;
-                            continue;
+                            continue :input;
                         }
                         break;
                     },
@@ -8927,9 +8927,6 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
     _ = &state;
     var last: c_int = undefined;
     _ = &last;
-    if (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) >= BUFFER_SIZE - @as(c_int, 5000)) {
-        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: RCVD IAC SB MSDP: DATA EXCEEDS %d BYTES."))))))), .{@as(c_int, @truncate(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv)))))});
-    }
     @"var"[@as(c_int, 0)] = blk: {
         const tmp = @as(u8, @bitCast(@as(i8, @truncate(blk_1: {
             const tmp_2 = blk_2: {
@@ -9195,6 +9192,9 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
             _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB MSDP"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@alignCast(&val))), @as([*c]u8, @ptrCast(@alignCast(&plain))), ntos(nest)});
         }
         i += 1;
+    }
+    if (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) >= BUFFER_SIZE - @as(c_int, 5000)) {
+        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: RCVD IAC SB MSDP: DATA EXCEEDS %d BYTES."))))))), .{@as(c_int, @truncate(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv)))))});
     }
     @"var"[@as(c_int, 0)] = blk: {
         const tmp = @as(u8, @bitCast(@as(i8, @truncate(blk_1: {
@@ -10194,8 +10194,8 @@ pub export fn client_recv_sb_new_environ(arg_ses: [*c]struct_session, arg_cplen:
         _ = strcpy(@ptrCast(@alignCast(&sub2)), "VAR");
         do_shortcut = 1;
     }
-    if (!(do_shortcut != 0)) {
-        while ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
+    while ((do_shortcut != 0) or ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC))) {
+        if (!(do_shortcut != 0)) {
             while (true) {
                 switch (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))])) {
                     ENV_VAR => {
@@ -10257,53 +10257,53 @@ pub export fn client_recv_sb_new_environ(arg_ses: [*c]struct_session, arg_cplen:
                 }
                 break;
             }
-            if (do_shortcut != 0) break;
         }
-    }
-    if (do_shortcut != 0) {
-        pto = @ptrCast(@alignCast(&buf));
-        while (((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) >= @as(c_int, 4))) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @truncate(src[
-                @bitCast(@as(isize, @intCast(blk: {
-                    const ref = &i;
+        if (do_shortcut != 0) {
+            do_shortcut = 0;
+            pto = @ptrCast(@alignCast(&buf));
+            while (((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) >= @as(c_int, 4))) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
+                (blk: {
+                    const ref = &pto;
                     const tmp = ref.*;
                     ref.* += 1;
                     break :blk tmp;
-                })))
-            ]);
-        }
-        pto.* = 0;
-        _ = substitute(ses, @ptrCast(@alignCast(&buf)), @ptrCast(@alignCast(&@"var")), @as(c_int, 1) << @intCast(@as(c_int, 1)));
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RCVD IAC SB NEW-ENVIRON %s %s %s"))))))), @as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))));
-        _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB NEW-ENVIRON"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))), if (@as(c_int, src[@as(c_int, 4)]) == IAC) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("USERVAR"))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))});
-        if ((@as(c_int, src[@as(c_int, 3)]) == ENV_SEND) and !(strcmp(@ptrCast(@alignCast(&sub2)), "VAR") != 0)) {
-            if (!(check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC SB NEW-ENVIRON"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))}) != 0)) {
-                _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 1, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB NEW-ENVIRON SEND %s"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))});
-                if (!(check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 1, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC SB NEW-ENVIRON SEND %s"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))}) != 0)) {
-                    if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "CHARSET") != 0)) {
-                        telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CHARSET"))))))), ENV_VAL, get_charset_mnes(ses), IAC, SE);
-                        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR %s VAL %s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CHARSET"))))))), get_charset(ses));
-                    }
-                    if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "CLIENT_NAME") != 0)) {
-                        telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_NAME"))))))), ENV_VAL, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TinTin++"))))))), IAC, SE);
-                        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR %s VAL %s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_NAME"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TinTin++"))))))));
-                    }
-                    if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "CLIENT_VERSION") != 0)) {
-                        telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_VERSION"))))))), ENV_VAL, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION))))))), IAC, SE);
-                        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR %s VAL %s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_VERSION"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION))))))));
-                    }
-                    if (((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "MTTS") != 0)) or (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0))) {
-                        telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%d%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MTTS"))))))), ENV_VAL, get_mtts_val(ses), IAC, SE);
-                        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR MTTS VAL %d"))))))), get_mtts_val(ses));
-                    }
-                    if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "TERMINAL_TYPE") != 0)) {
-                        telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TERMINAL_TYPE"))))))), ENV_VAL, gtd.*.system.*.term, IAC, SE);
-                        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR TERMINAL_TYPE VAL %s"))))))), gtd.*.system.*.term);
+                }).* = @truncate(src[
+                    @bitCast(@as(isize, @intCast(blk: {
+                        const ref = &i;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk tmp;
+                    })))
+                ]);
+            }
+            pto.* = 0;
+            _ = substitute(ses, @ptrCast(@alignCast(&buf)), @ptrCast(@alignCast(&@"var")), @as(c_int, 1) << @intCast(@as(c_int, 1)));
+            client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RCVD IAC SB NEW-ENVIRON %s %s %s"))))))), @as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))));
+            _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB NEW-ENVIRON"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))), if (@as(c_int, src[@as(c_int, 4)]) == IAC) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("USERVAR"))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))});
+            if ((@as(c_int, src[@as(c_int, 3)]) == ENV_SEND) and !(strcmp(@ptrCast(@alignCast(&sub2)), "VAR") != 0)) {
+                if (!(check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC SB NEW-ENVIRON"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))}) != 0)) {
+                    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 1, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB NEW-ENVIRON SEND %s"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))});
+                    if (!(check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 1, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC SB NEW-ENVIRON SEND %s"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@alignCast(&sub1))), @as([*c]u8, @ptrCast(@alignCast(&sub2))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))}) != 0)) {
+                        if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "CHARSET") != 0)) {
+                            telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CHARSET"))))))), ENV_VAL, get_charset_mnes(ses), IAC, SE);
+                            client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR %s VAL %s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CHARSET"))))))), get_charset(ses));
+                        }
+                        if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "CLIENT_NAME") != 0)) {
+                            telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_NAME"))))))), ENV_VAL, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TinTin++"))))))), IAC, SE);
+                            client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR %s VAL %s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_NAME"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TinTin++"))))))));
+                        }
+                        if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "CLIENT_VERSION") != 0)) {
+                            telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_VERSION"))))))), ENV_VAL, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION))))))), IAC, SE);
+                            client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR %s VAL %s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLIENT_VERSION"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(CLIENT_VERSION))))))));
+                        }
+                        if (((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "MTTS") != 0)) or (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0))) {
+                            telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%d%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MTTS"))))))), ENV_VAL, get_mtts_val(ses), IAC, SE);
+                            client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR MTTS VAL %d"))))))), get_mtts_val(ses));
+                        }
+                        if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&@"var"))).*) == @as(c_int, 0)) or !(strcmp(@ptrCast(@alignCast(&@"var")), "TERMINAL_TYPE") != 0)) {
+                            telnet_printf(ses, -@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%s%c%s%c%c"))))))), IAC, SB, TELOPT_NEW_ENVIRON, ENV_IS, ENV_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TERMINAL_TYPE"))))))), ENV_VAL, gtd.*.system.*.term, IAC, SE);
+                            client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB NEW-ENVIRON IS VAR TERMINAL_TYPE VAL %s"))))))), gtd.*.system.*.term);
+                        }
                     }
                 }
             }

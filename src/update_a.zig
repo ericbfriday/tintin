@@ -8575,7 +8575,12 @@ pub export fn update_sessions() void {
                         }
                         if (__darwin_fd_isset(ses.*.socket, &read_fd) != 0) {
                             if (read_buffer_mud(ses) == FALSE) {
-                                readmud(ses);
+                                if (gtd.*.mud_output_len != 0) {
+                                    readmud(ses);
+                                }
+                                if (ses.*.check_output != 0) {
+                                    process_more_output(ses, @constCast(""), FALSE);
+                                }
                                 ses.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 3));
                                 cleanup_session(ses);
                                 gtd.*.mud_output_len = 0;
