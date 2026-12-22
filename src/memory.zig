@@ -560,16 +560,17 @@ pub export fn str_alloc_free(arg_str_ptr: [*c]struct_str_data) void {
 // restringf — format string into new duplicated memory
 // ---------------------------------------------------------------------------
 pub export fn restringf(arg_point: [*c]u8, arg_fmt: [*c]const u8, ...) [*c]u8 {
-    var string: [8192]u8 = undefined;
+    var string: [*c]u8 = null;
     var args = @cVaStart();
     defer @cVaEnd(&args);
 
-    _ = tintin_c.vsprintf(&string, arg_fmt, @ptrCast(&args));
+    // Format before freeing, arg_point may be one of the arguments.
+    _ = tintin_c.vasprintf(&string, arg_fmt, @ptrCast(&args));
 
     if (arg_point != null) {
         free(arg_point);
     }
-    return strdup(&string);
+    return string;
 }
 
 // ---------------------------------------------------------------------------
