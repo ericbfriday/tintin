@@ -152,3 +152,34 @@ test {
     _ = &missing_phase8.tintin2msdp;
     _ = &missing_phase8.threaded_chat_call;
 }
+
+pub const missing_phase5 = @import("missing_phase5.zig");
+pub const tintin_c = @import("tintin_c.zig");
+
+// The frozen Darwin termios and the padded Linux header must agree on
+// every subsequent offset, including in modules with private type copies.
+const header = @cImport({
+    @cInclude("tintin.h");
+});
+
+test "shared struct layouts agree with tintin.h" {
+    if (@import("builtin").os.tag != .linux) return;
+    comptime {
+        @setEvalBranchQuota(1000000);
+        for (std.meta.declarations(@This())) |decl| {
+            const mirror = @field(@This(), decl.name);
+            if (@TypeOf(mirror) != type) continue;
+            for (.{ "tintin_data", "session", "listnode", "port_data", "map_data", "room_data", "search_data", "event_type", "ttre_data" }) |name| {
+                if (!@hasDecl(mirror, "struct_" ++ name)) continue;
+                const Zig = @field(mirror, "struct_" ++ name);
+                const C = @field(header, "struct_" ++ name);
+                if (@sizeOf(Zig) != @sizeOf(C) or @alignOf(Zig) != @alignOf(C))
+                    @compileError("ABI size or alignment mismatch for " ++ @typeName(Zig));
+                for (std.meta.fields(Zig)) |field| {
+                    if (@offsetOf(Zig, field.name) != @offsetOf(C, field.name))
+                        @compileError("ABI offset mismatch for " ++ @typeName(Zig) ++ "." ++ field.name);
+                }
+            }
+        }
+    }
+}

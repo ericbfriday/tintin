@@ -207,5 +207,15 @@ echo "show_critical regression test passed!"
 echo "Running event registration and removal test..."
 bash tests/event_chunk10_test.sh || exit 1
 
+echo "Running large variable round-trip test..."
+# Cross the old 50,000 byte boundary and remove terminal wrapping.
+printf -v large '%090000d' 0
+output=$("$TT_BIN" -H -e "#var {big} {$large};#showme {BEGIN\$big END};#end" </dev/null) || exit 1
+clean=$(printf '%s' "$output" | sed $'s/\033\\[[0-9;]*m//g' | tr -d '\r\n')
+if [[ $clean != *"BEGIN$large END"* ]]; then
+    echo "Large variable did not round-trip intact"
+    exit 1
+fi
+
 echo "All tests completed successfully."
 exit 0
