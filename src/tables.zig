@@ -5884,6 +5884,14 @@ pub const struct_search_data = extern struct {
     id: [*c]u8 = null,
     distance: f64 = 0,
 };
+pub const struct_ttre_data = extern struct {
+    raw: [*c]u8 = null,
+    raw_len: c_uint = 0,
+    raw_mask: c_longlong = 0,
+    txt: [*c]u8 = null,
+    txt_len: c_uint = 0,
+    txt_mask: c_longlong = 0,
+};
 pub const struct_map_data = extern struct {
     room_list: [*c][*c]struct_room_data = null,
     grid_rooms: [*c][*c]struct_room_data = null,
@@ -7454,7 +7462,7 @@ pub extern fn remove_index_list(root: [*c]struct_listroot, index: c_int) void;
 pub extern fn dispose_node(node: [*c]struct_listnode) void;
 pub extern fn delete_node(ses: [*c]struct_session, @"type": c_int, node: [*c]struct_listnode) void;
 pub extern fn delete_node_list(ses: [*c]struct_session, @"type": c_int, node: [*c]struct_listnode) void;
-pub extern fn delete_node_with_wild(ses: [*c]struct_session, index: c_int, string: [*c]u8) c_int;
+pub extern fn delete_node_with_wild(ses: [*c]struct_session, index: c_int, string: [*c]u8, command: [*c]u8) c_int;
 pub extern fn delete_index_list(root: [*c]struct_listroot, index: c_int) void;
 pub extern fn search_index_list(root: [*c]struct_listroot, text: [*c]u8, priority: [*c]u8) c_int;
 pub extern fn locate_index_list(root: [*c]struct_listroot, text: [*c]u8, priority: [*c]u8) c_int;
@@ -7870,7 +7878,7 @@ pub extern fn match(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, flags: c_
 pub extern fn find(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, sub: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_match(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
-pub extern fn check_one_regexp(ses: [*c]struct_session, node: [*c]struct_listnode, line: [*c]u8, original: [*c]u8, option: c_int) c_int;
+pub extern fn check_one_regex(ses: [*c]struct_session, node: [*c]struct_listnode, ttre: [*c]struct_ttre_data, txt: [*c]u8, raw: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
 pub extern fn tintin_match_data(ses: [*c]struct_session, exp: [*c]u8) c_int;
 pub extern fn tintin_regex_free(node: [*c]struct_listnode) void;
@@ -7886,15 +7894,15 @@ pub extern fn script_writer(ses: [*c]struct_session, str: [*c]u8) [*c]u8;
 pub extern fn script_viewer(ses: [*c]struct_session, str: [*c]u8) [*c]u8;
 pub extern fn do_delay(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn do_function(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
-pub extern fn check_all_actions(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
-pub extern fn check_all_actions_multi(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
+pub extern fn check_all_actions(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_actions_multi(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
 pub extern fn check_all_aliases(ses: [*c]struct_session, input: [*c]u8) [*c]struct_listnode;
 pub extern fn check_all_buttons(ses: [*c]struct_session, row: c_short, col: c_short, arg1: [*c]u8, arg2: [*c]u8, word: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_gags(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_highlights(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_prompts(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) c_int;
-pub extern fn check_all_substitutions(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_gags(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_highlights(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_prompts(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) c_int;
+pub extern fn check_all_substitutions(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
 pub extern fn mainloop() void;
 pub extern fn init_cpu() void;
 pub extern fn show_cpu(ses: [*c]struct_session) void;
@@ -8433,6 +8441,16 @@ pub export var charset_table: [19]struct_charset_type = [19]struct_charset_type{
         .mnes = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
         .flags = 0,
     },
+};
+pub export var mask_table: [256]c_longlong = [256]c_longlong{
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (@as(c_longlong, 1) << @as(c_int, 62)), 0, (@as(c_longlong, 1) << @as(c_int, 63)), 0, 0, (@as(c_longlong, 1) << @as(c_int, 0)), (@as(c_longlong, 1) << @as(c_int, 1)), (@as(c_longlong, 1) << @as(c_int, 2)), (@as(c_longlong, 1) << @as(c_int, 3)), (@as(c_longlong, 1) << @as(c_int, 4)), (@as(c_longlong, 1) << @as(c_int, 5)), (@as(c_longlong, 1) << @as(c_int, 6)), (@as(c_longlong, 1) << @as(c_int, 7)), (@as(c_longlong, 1) << @as(c_int, 8)), (@as(c_longlong, 1) << @as(c_int, 9)), 0, 0, 0, 0, 0, 0,
+	0, (@as(c_longlong, 1) << @as(c_int, 10)), (@as(c_longlong, 1) << @as(c_int, 11)), (@as(c_longlong, 1) << @as(c_int, 12)), (@as(c_longlong, 1) << @as(c_int, 13)), (@as(c_longlong, 1) << @as(c_int, 14)), (@as(c_longlong, 1) << @as(c_int, 15)), (@as(c_longlong, 1) << @as(c_int, 16)), (@as(c_longlong, 1) << @as(c_int, 17)), (@as(c_longlong, 1) << @as(c_int, 18)), (@as(c_longlong, 1) << @as(c_int, 19)), (@as(c_longlong, 1) << @as(c_int, 20)), (@as(c_longlong, 1) << @as(c_int, 21)), (@as(c_longlong, 1) << @as(c_int, 22)), (@as(c_longlong, 1) << @as(c_int, 23)), (@as(c_longlong, 1) << @as(c_int, 24)), (@as(c_longlong, 1) << @as(c_int, 25)), (@as(c_longlong, 1) << @as(c_int, 26)), (@as(c_longlong, 1) << @as(c_int, 27)), (@as(c_longlong, 1) << @as(c_int, 28)), (@as(c_longlong, 1) << @as(c_int, 29)), (@as(c_longlong, 1) << @as(c_int, 30)), (@as(c_longlong, 1) << @as(c_int, 31)), (@as(c_longlong, 1) << @as(c_int, 32)), (@as(c_longlong, 1) << @as(c_int, 33)), (@as(c_longlong, 1) << @as(c_int, 34)), (@as(c_longlong, 1) << @as(c_int, 35)), 0, 0, 0, 0, 0,
+	0, (@as(c_longlong, 1) << @as(c_int, 36)), (@as(c_longlong, 1) << @as(c_int, 37)), (@as(c_longlong, 1) << @as(c_int, 38)), (@as(c_longlong, 1) << @as(c_int, 39)), (@as(c_longlong, 1) << @as(c_int, 40)), (@as(c_longlong, 1) << @as(c_int, 41)), (@as(c_longlong, 1) << @as(c_int, 42)), (@as(c_longlong, 1) << @as(c_int, 43)), (@as(c_longlong, 1) << @as(c_int, 44)), (@as(c_longlong, 1) << @as(c_int, 45)), (@as(c_longlong, 1) << @as(c_int, 46)), (@as(c_longlong, 1) << @as(c_int, 47)), (@as(c_longlong, 1) << @as(c_int, 48)), (@as(c_longlong, 1) << @as(c_int, 49)), (@as(c_longlong, 1) << @as(c_int, 50)), (@as(c_longlong, 1) << @as(c_int, 51)), (@as(c_longlong, 1) << @as(c_int, 52)), (@as(c_longlong, 1) << @as(c_int, 53)), (@as(c_longlong, 1) << @as(c_int, 54)), (@as(c_longlong, 1) << @as(c_int, 55)), (@as(c_longlong, 1) << @as(c_int, 56)), (@as(c_longlong, 1) << @as(c_int, 57)), (@as(c_longlong, 1) << @as(c_int, 58)), (@as(c_longlong, 1) << @as(c_int, 59)), (@as(c_longlong, 1) << @as(c_int, 60)), (@as(c_longlong, 1) << @as(c_int, 61)), 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 pub export var character_table: [256]u8 = [256]u8{
     0,

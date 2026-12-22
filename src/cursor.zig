@@ -8199,6 +8199,8 @@ pub export fn cursor_history_find(arg_ses: [*c]struct_session, arg_arg: [*c]u8) 
     _ = &arg;
     var root: [*c]struct_listroot = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_HISTORY];
     _ = &root;
+    var node: [*c]struct_listnode = undefined;
+    _ = &node;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("cursor_history_find(%s)"))))))), .{gtd.*.ses.*.input.*.buf});
     if ((gtd.*.ses.*.event_flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) {
         _ = check_all_events(gtd.*.ses, @as(c_int, 1) << @intCast(@as(c_int, 6)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MODIFIED INPUT"))))))), .{});
@@ -8214,16 +8216,21 @@ pub export fn cursor_history_find(arg_ses: [*c]struct_session, arg_arg: [*c]u8) 
     if (@as(c_int, gtd.*.ses.*.input.*.buf.*) == @as(c_int, 0)) {
         root.*.update = -@as(c_int, 1);
     } else {
+        node = create_regex_node(gtd.*.ses, gtd.*.ses.*.input.*.buf, @as([*c]u8, @ptrCast(@constCast(""))), @as([*c]u8, @ptrCast(@constCast(""))), @as([*c]u8, @ptrCast(@constCast(""))));
         gtd.*.level.*.quiet +%= 1;
         {
             root.*.update = root.*.used - @as(c_int, 1);
             while (root.*.update >= @as(c_int, 0)) : (root.*.update -= 1) {
-                if (find(ses, root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1, gtd.*.ses.*.input.*.buf, @as(c_int, 0) << @intCast(@as(c_int, 0)), REGEX_FLAG_NONE) != 0) {
+                if ((root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.mask & node.*.mask) != node.*.mask) {
+                    continue;
+                }
+                if (pcre2_match_8(node.*.unnamed_0.regex, @ptrCast(root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1), @bitCast(@as(c_long, str_len(root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1))), 0, 0, gtd.*.match_data, gtd.*.match_context) > 0) {
                     break;
                 }
             }
         }
         gtd.*.level.*.quiet -%= 1;
+        delete_regex_node(node);
     }
     if (root.*.update >= @as(c_int, 0)) {
         if (false and (gtd.*.ses.*.input.*.str_hid != 0)) {
@@ -8245,18 +8252,30 @@ pub export fn cursor_history_next(arg_ses: [*c]struct_session, arg_arg: [*c]u8) 
     _ = &arg;
     var root: [*c]struct_listroot = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_HISTORY];
     _ = &root;
+    var node: [*c]struct_listnode = undefined;
+    _ = &node;
+    var mask: c_longlong = undefined;
+    _ = &mask;
     if ((gtd.*.ses.*.input.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) {
         if (root.*.update == root.*.used) {
             return;
         }
+        if (@as(c_int, gtd.*.ses.*.input.*.buf.*) == 0) {
+            return;
+        }
+        node = create_regex_node(gtd.*.ses, gtd.*.ses.*.input.*.buf, @as([*c]u8, @ptrCast(@constCast(""))), @as([*c]u8, @ptrCast(@constCast(""))), @as([*c]u8, @ptrCast(@constCast(""))));
         {
             root.*.update += 1;
             while (root.*.update < root.*.used) : (root.*.update += 1) {
-                if ((@as(c_int, gtd.*.ses.*.input.*.buf.*) != 0) and (find(ses, root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1, gtd.*.ses.*.input.*.buf, @as(c_int, 0) << @intCast(@as(c_int, 0)), REGEX_FLAG_NONE) != 0)) {
+                if ((root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.mask & node.*.mask) != node.*.mask) {
+                    continue;
+                }
+                if (pcre2_match_8(node.*.unnamed_0.regex, @ptrCast(root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1), @bitCast(@as(c_long, str_len(root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1))), 0, 0, gtd.*.match_data, gtd.*.match_context) > 0) {
                     break;
                 }
             }
         }
+        delete_regex_node(node);
         if (root.*.update < root.*.used) {
             input_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[%dG\x1b[%dX ]  %.*s"))))))), .{inputline_cur_off() + inputline_cur_str_len(), (inputline_max_str_len() - inputline_cur_off()) - inputline_cur_str_len(), if (@as(c_int, 0) > (((inputline_max_str_len() - inputline_cur_off()) - inputline_cur_str_len()) - @as(c_int, 4))) @as(c_int, 0) else ((inputline_max_str_len() - inputline_cur_off()) - inputline_cur_str_len()) - @as(c_int, 4), root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1});
             goto_pos(gtd.*.ses, inputline_cur_row(), inputline_cur_col());
@@ -8266,10 +8285,14 @@ pub export fn cursor_history_next(arg_ses: [*c]struct_session, arg_arg: [*c]u8) 
     if (!((gtd.*.ses.*.input.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0)) {
         return;
     }
+    mask = string_mask(gtd.*.ses.*.input.*.tmp);
     if (root.*.update < root.*.used) {
         {
             root.*.update += 1;
             while (root.*.update < root.*.used) : (root.*.update += 1) {
+                if ((root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.mask & mask) != mask) {
+                    continue;
+                }
                 if (!(strncmp(gtd.*.ses.*.input.*.tmp, root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1, @bitCast(@as(c_long, str_len(gtd.*.ses.*.input.*.tmp)))) != 0)) {
                     break;
                 }
@@ -8295,6 +8318,10 @@ pub export fn cursor_history_prev(arg_ses: [*c]struct_session, arg_arg: [*c]u8) 
     _ = &arg;
     var root: [*c]struct_listroot = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_HISTORY];
     _ = &root;
+    var node: [*c]struct_listnode = undefined;
+    _ = &node;
+    var mask: c_longlong = undefined;
+    _ = &mask;
     if ((gtd.*.ses.*.input.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) {
         if (root.*.update <= @as(c_int, 0)) {
             return;
@@ -8303,14 +8330,22 @@ pub export fn cursor_history_prev(arg_ses: [*c]struct_session, arg_arg: [*c]u8) 
             tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("debug: cursor_history_prev %d > %d"))))))), .{root.*.update, root.*.used});
             return;
         }
+        if (@as(c_int, gtd.*.ses.*.input.*.buf.*) == 0) {
+            return;
+        }
+        node = create_regex_node(gtd.*.ses, gtd.*.ses.*.input.*.buf, @as([*c]u8, @ptrCast(@constCast(""))), @as([*c]u8, @ptrCast(@constCast(""))), @as([*c]u8, @ptrCast(@constCast(""))));
         {
             root.*.update -= 1;
             while (root.*.update >= @as(c_int, 0)) : (root.*.update -= 1) {
-                if ((@as(c_int, gtd.*.ses.*.input.*.buf.*) != 0) and (find(ses, root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1, gtd.*.ses.*.input.*.buf, @as(c_int, 0) << @intCast(@as(c_int, 0)), REGEX_FLAG_NONE) != 0)) {
+                if ((root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.mask & node.*.mask) != node.*.mask) {
+                    continue;
+                }
+                if (pcre2_match_8(node.*.unnamed_0.regex, @ptrCast(root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1), @bitCast(@as(c_long, str_len(root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1))), 0, 0, gtd.*.match_data, gtd.*.match_context) > 0) {
                     break;
                 }
             }
         }
+        delete_regex_node(node);
         if (root.*.update >= @as(c_int, 0)) {
             input_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[%dG\x1b[%dX ]  %.*s"))))))), .{inputline_cur_off() + inputline_cur_str_len(), (inputline_max_str_len() - inputline_cur_off()) - inputline_cur_str_len(), if (@as(c_int, 0) > (((inputline_max_str_len() - inputline_cur_off()) - inputline_cur_str_len()) - @as(c_int, 4))) @as(c_int, 0) else ((inputline_max_str_len() - inputline_cur_off()) - inputline_cur_str_len()) - @as(c_int, 4), root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1});
             goto_pos(gtd.*.ses, inputline_cur_row(), inputline_cur_col());
@@ -8324,10 +8359,13 @@ pub export fn cursor_history_prev(arg_ses: [*c]struct_session, arg_arg: [*c]u8) 
     } else if (root.*.update >= @as(c_int, 0)) {
         root.*.update -= 1;
     }
+    mask = string_mask(gtd.*.ses.*.input.*.tmp);
     while (root.*.update >= @as(c_int, 0)) {
-        if (!(strncmp(gtd.*.ses.*.input.*.tmp, root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1, @bitCast(@as(c_long, str_len(gtd.*.ses.*.input.*.tmp)))) != 0)) {
-            break;
-        }
+        if ((root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.mask & mask) == mask) {
+            if (!(strncmp(gtd.*.ses.*.input.*.tmp, root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))].*.arg1, @bitCast(@as(c_long, str_len(gtd.*.ses.*.input.*.tmp)))) != 0)) {
+                break;
+            }
+            }
         root.*.update -= 1;
     }
     if (root.*.update < @as(c_int, 0)) {
@@ -9203,7 +9241,7 @@ pub extern fn remove_index_list(root: [*c]struct_listroot, index: c_int) void;
 pub extern fn dispose_node(node: [*c]struct_listnode) void;
 pub extern fn delete_node(ses: [*c]struct_session, @"type": c_int, node: [*c]struct_listnode) void;
 pub extern fn delete_node_list(ses: [*c]struct_session, @"type": c_int, node: [*c]struct_listnode) void;
-pub extern fn delete_node_with_wild(ses: [*c]struct_session, index: c_int, string: [*c]u8) c_int;
+pub extern fn delete_node_with_wild(ses: [*c]struct_session, index: c_int, string: [*c]u8, command: [*c]u8) c_int;
 pub extern fn delete_index_list(root: [*c]struct_listroot, index: c_int) void;
 pub extern fn search_index_list(root: [*c]struct_listroot, text: [*c]u8, priority: [*c]u8) c_int;
 pub extern fn locate_index_list(root: [*c]struct_listroot, text: [*c]u8, priority: [*c]u8) c_int;
@@ -9398,6 +9436,9 @@ pub extern fn is_abbrev(str1: [*c]u8, str2: [*c]u8) c_int;
 pub extern fn is_abbrev_cmp(str1: [*c]u8, str2: [*c]u8) c_int;
 pub extern fn is_member(str1: [*c]u8, str2: [*c]u8) c_int;
 pub extern fn is_vowel(str: [*c]u8) c_int;
+pub extern fn create_regex_node(ses: [*c]struct_session, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_listnode;
+pub extern fn delete_regex_node(node: [*c]struct_listnode) void;
+pub extern fn string_mask(exp: [*c]u8) c_longlong;
 pub extern fn filename_string(input: [*c]u8, output: [*c]u8) void;
 pub fn execute(arg0: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_session { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").execute(arg0, arg_format, args))))); }
 pub fn command(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_session { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").command(arg0, arg1, arg_format, args))))); }
@@ -9686,7 +9727,7 @@ pub extern fn match(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, flags: c_
 pub extern fn find(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, sub: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_match(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
-pub extern fn check_one_regexp(ses: [*c]struct_session, node: [*c]struct_listnode, line: [*c]u8, original: [*c]u8, option: c_int) c_int;
+pub extern fn check_one_regex(ses: [*c]struct_session, node: [*c]struct_listnode, ttre: [*c]struct_ttre_data, txt: [*c]u8, raw: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
 pub extern fn tintin_match_data(ses: [*c]struct_session, exp: [*c]u8) c_int;
 pub extern fn tintin_regex_free(node: [*c]struct_listnode) void;
@@ -9702,15 +9743,15 @@ pub extern fn script_writer(ses: [*c]struct_session, str: [*c]u8) [*c]u8;
 pub extern fn script_viewer(ses: [*c]struct_session, str: [*c]u8) [*c]u8;
 pub extern fn do_delay(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn do_function(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
-pub extern fn check_all_actions(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
-pub extern fn check_all_actions_multi(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
+pub extern fn check_all_actions(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_actions_multi(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
 pub extern fn check_all_aliases(ses: [*c]struct_session, input: [*c]u8) [*c]struct_listnode;
 pub extern fn check_all_buttons(ses: [*c]struct_session, row: c_short, col: c_short, arg1: [*c]u8, arg2: [*c]u8, word: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_gags(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_highlights(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_prompts(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) c_int;
-pub extern fn check_all_substitutions(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_gags(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_highlights(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_prompts(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) c_int;
+pub extern fn check_all_substitutions(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
 pub extern fn mainloop() void;
 pub extern fn init_cpu() void;
 pub extern fn show_cpu(ses: [*c]struct_session) void;

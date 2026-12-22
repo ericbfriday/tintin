@@ -3106,15 +3106,15 @@ extern char *script_viewer(struct session *ses, char *str);
 extern DO_COMMAND(do_delay);
 extern DO_COMMAND(do_function);
 
-extern void check_all_actions(struct session *ses, struct ttre_data ttre, char *original, char *stripped);
-extern void check_all_actions_multi(struct session *ses, struct ttre_data ttre, char *original, char *line, char *buf);
+extern void check_all_actions(struct session *ses, struct ttre_data *ttre, char *original, char *stripped);
+extern void check_all_actions_multi(struct session *ses, struct ttre_data *ttre, char *original, char *line, char *buf);
 extern struct listnode *check_all_aliases(struct session *ses, char *input);
 extern void check_all_buttons(struct session *ses, short row, short col, char *arg1, char *arg2, char *word, char *line);
-extern void check_all_gags(struct session *ses, struct ttre_data ttre, char *original, char *line);
-extern void check_all_highlights(struct session *ses, struct ttre_data ttre, char *original, char *line);
-extern  int check_all_prompts(struct session *ses, struct ttre_data ttre, char *original, char *line);
-extern void check_all_substitutions(struct session *ses, struct ttre_data ttre, char *original, char *line);
-extern void check_all_substitutions_multi(struct session *ses, struct ttre_data ttre, char *original, char *line);
+extern void check_all_gags(struct session *ses, struct ttre_data *ttre, char *original, char *line);
+extern void check_all_highlights(struct session *ses, struct ttre_data *ttre, char *original, char *line);
+extern  int check_all_prompts(struct session *ses, struct ttre_data *ttre, char *original, char *line);
+extern void check_all_substitutions(struct session *ses, struct ttre_data *ttre, char *original, char *line);
+extern void check_all_substitutions_multi(struct session *ses, struct ttre_data *ttre, char *original, char *line);
 
 #endif
 

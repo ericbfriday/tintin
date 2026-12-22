@@ -107,5 +107,26 @@ else
     exit 1
 fi
 
+echo "Running trigger mask pre-filter test..."
+OUTPUT=$(timeout 15 $TT_BIN -H "tests/trigger_mask_test.tin" 2>&1)
+
+if echo "$OUTPUT" | grep -q "MASK ACTION PLAIN OK" \
+&& echo "$OUTPUT" | grep -q "MASK ACTION BRACE OK" \
+&& echo "$OUTPUT" | grep -q "MASK ACTION RAW OK" \
+&& echo "$OUTPUT" | grep -q "MASK ACTION CASELESS OK" \
+&& echo "$OUTPUT" | grep -q "MASK ACTION CAPTURE OK" \
+&& echo "$OUTPUT" | grep -q "MASK ACTION REJECT OK" \
+&& echo "$OUTPUT" | grep -q "MASK ACTION MULTI OK" \
+&& echo "$OUTPUT" | grep -q '38;5;124mMask highlighted' \
+&& ! echo "$OUTPUT" | grep -q "Mask gagged" \
+&& echo "$OUTPUT" | grep -q "MASK GAG DONE" \
+&& echo "$OUTPUT" | grep -q "SUBBED word"; then
+    echo "Trigger mask test passed!"
+else
+    echo "Trigger mask test failed. Output:"
+    echo "$OUTPUT"
+    exit 1
+fi
+
 echo "All tests completed successfully."
 exit 0

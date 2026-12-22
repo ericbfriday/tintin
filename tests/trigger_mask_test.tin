@@ -1,0 +1,51 @@
+#nop trigger mask pre-filter regression (chunk 3, ttre_data): actions, highlights,
+#nop gags and substitutions with plain, brace-group, raw-line (~) and caseless (%i)
+#nop patterns, plus a multi-line action. #showme feeds check_one_line()/multi.
+
+#variable {a1} {0}
+#action {^Mask plain$} {#variable {a1} {1}}
+#showme {Mask plain}
+#if {$a1 == 1} {#echo {MASK ACTION PLAIN OK}} {#echo {MASK ACTION PLAIN FAIL: $a1}}
+
+#variable {a2} {0}
+#action {^Mask {braced}} {#variable {a2} {1}}
+#showme {Mask braced}
+#if {$a2 == 1} {#echo {MASK ACTION BRACE OK}} {#echo {MASK ACTION BRACE FAIL: $a2}}
+
+#variable {a3} {0}
+#action {~^Mask tilde$} {#variable {a3} {1}}
+#showme {Mask tilde}
+#if {$a3 == 1} {#echo {MASK ACTION RAW OK}} {#echo {MASK ACTION RAW FAIL: $a3}}
+
+#variable {a4} {0}
+#action {^%imask caseless$} {#variable {a4} {1}}
+#showme {MASK CASELESS}
+#if {$a4 == 1} {#echo {MASK ACTION CASELESS OK}} {#echo {MASK ACTION CASELESS FAIL: $a4}}
+
+#variable {a5} {0}
+#action {^Mask %1 captured$} {#variable {a5} {%1}}
+#showme {Mask word captured}
+#if {"$a5" == "word"} {#echo {MASK ACTION CAPTURE OK}} {#echo {MASK ACTION CAPTURE FAIL: $a5}}
+
+#nop letters missing from the line must be rejected by the mask pre-filter
+#variable {a6} {0}
+#action {^Mask zebra$} {#variable {a6} {1}}
+#showme {Mask plain}
+#if {$a6 == 0} {#echo {MASK ACTION REJECT OK}} {#echo {MASK ACTION REJECT FAIL: $a6}}
+
+#variable {m1} {0}
+#action {Line one\nLine two} {#variable {m1} {1}}
+#showme {Line one\nLine two}
+#if {$m1 == 1} {#echo {MASK ACTION MULTI OK}} {#echo {MASK ACTION MULTI FAIL: $m1}}
+
+#highlight {Mask highlighted} {red}
+#showme {Mask highlighted}
+
+#gag {^Mask gagged$}
+#showme {Mask gagged}
+#showme {MASK GAG DONE}
+
+#substitute {^Mask sub %w here$} {SUBBED %1}
+#showme {Mask sub word here}
+#showme {MASK TEST END}
+#end
