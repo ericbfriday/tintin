@@ -1,0 +1,27 @@
+#nop #buffer clear range regression: deleting a range used to compact the
+#nop scrollback into the wrong slot, leaving freed entries behind.
+#nop Seed six lines, then delete a middle range, the last line, the first
+#nop two lines and finally everything, dumping what is left each time.
+
+#buffer clear
+
+#showme {L0}
+#showme {L1}
+#showme {L2}
+#showme {L3}
+#showme {L4}
+#showme {L5}
+
+#buffer get {b} {1} {6}
+#buffer clear {3} {4}
+#buffer get {m} {1} {4}
+#buffer clear {4}
+#buffer get {t} {1} {3}
+#buffer clear {1} {2}
+#buffer get {r} {1} {1}
+#buffer clear {1}
+#buffer get {e} {0} {0}
+
+#showme {CLEAR1: b=$b[1]$b[2]$b[3]$b[4]$b[5]$b[6] m=$m[1]$m[2]$m[3]$m[4]}
+#showme {CLEAR2: t=$t[1]$t[2]$t[3] r=$r[1] e=[$e[1]]}
+#end

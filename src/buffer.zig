@@ -7748,12 +7748,12 @@ pub export fn buffer_clear(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg
             free(@ptrCast(@alignCast(ses.*.scroll.*.buffer[@bitCast(@as(isize, @intCast(cnt)))])));
         }
     }
-    {
-        max += 1;
+    max += 1;
+    while (max < ses.*.scroll.*.used) : ({
         min += 1;
-        while (max < ses.*.scroll.*.used) : (max += 1) {
-            ses.*.scroll.*.buffer[@bitCast(@as(isize, @intCast(min)))] = ses.*.scroll.*.buffer[@bitCast(@as(isize, @intCast(max)))];
-        }
+        max += 1;
+    }) {
+        ses.*.scroll.*.buffer[@bitCast(@as(isize, @intCast(min)))] = ses.*.scroll.*.buffer[@bitCast(@as(isize, @intCast(max)))];
     }
     ses.*.scroll.*.used -= range;
     ses.*.scroll.*.line = if ((ses.*.scroll.*.line - range) < -@as(c_int, 1)) -@as(c_int, 1) else if ((ses.*.scroll.*.line - range) > (ses.*.scroll.*.used - @as(c_int, 1))) ses.*.scroll.*.used - @as(c_int, 1) else ses.*.scroll.*.line - range;
