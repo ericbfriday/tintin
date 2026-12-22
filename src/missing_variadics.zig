@@ -401,6 +401,7 @@ pub export fn show_critical(ses: [*c]struct_session, format_in: [*c]const u8, ..
     var args = @cVaStart();
     var buffer: [*c]u8 = null;
     if (vasprintf(&buffer, format_str, &args) == -1) {
+        @cVaEnd(&args);
         syserr_printf(ses, cstr("show_critical: vasprintf:"));
 
         pop_call();
@@ -706,7 +707,7 @@ comptime {
 
 fn format_static(fmt: [*c]const u8, ...) callconv(.c) [*c]u8 {
     const S = struct {
-        var out: [100000]u8 = undefined; // STRING_SIZE
+        var out: [missing.STRING_SIZE]u8 = undefined;
     };
 
     var args = @cVaStart();

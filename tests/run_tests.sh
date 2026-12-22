@@ -204,5 +204,8 @@ if ! grep -aq 'MAP CREATE_ROOM 500: INVALID VNUM' <<<"$OUTPUT"; then
 fi
 echo "show_critical regression test passed!"
 
+echo "Running event registration and removal test..."
+bash tests/event_chunk10_test.sh || exit 1
+
 echo "All tests completed successfully."
 exit 0
