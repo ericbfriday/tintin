@@ -8521,6 +8521,7 @@ pub export fn scan_json(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_arg: 
     src = @ptrCast(@alignCast(malloc(@bitCast(@as(c_long, size + @as(c_int, 1))))));
     if (fread(@ptrCast(@alignCast(src)), 1, @bitCast(@as(c_long, size)), fp) < @as(usize, @bitCast(@as(c_long, size)))) {
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SCAN JSON {%s}: ERROR READING FILE."))))))), .{arg1});
+        free(@ptrCast(@alignCast(src)));
         return ses;
     }
     src[@bitCast(@as(isize, @intCast(size)))] = 0;
