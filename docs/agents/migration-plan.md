@@ -209,3 +209,33 @@ libraries.
 The test results do not establish exhaustive behavioral parity. Interactive
 terminal behavior, chat transfers, keepalive timing and macOS remain
 unverified.
+
+### Validation checklist
+
+From the repository root, put Zig 0.16.x on PATH and install the native
+dependencies in AGENTS.md. The full run also needs Python 3, OpenSSL,
+GNU timeout and access to IPv4 and IPv6 loopback. The runner generates
+src/config.h if missing. It forwards the job limit to both Zig builds.
+
+```bash
+git status --short --branch
+git rev-parse HEAD
+tests/validate_migration.sh -j4
+```
+
+Record the commit, host OS, architecture, compiler version and any failing
+test output. Compare behavior against upstream commit `f640973` using the
+same inputs. The packet handling and log recovery fixes documented above
+intentionally differ from upstream.
+
+- [ ] In a real terminal, compare the regex demo width, resize the window
+  and check input redraw and history search. Verify that quitting restores
+  normal echo and cursor behavior.
+- [ ] Use two local chat clients with separate temporary directories.
+  Transfer a file, compare the bytes, then interrupt a second transfer
+  and verify that both clients can still process commands.
+- [ ] On a controlled idle connection, check for the first TCP keepalive
+  after 300 seconds. With replies suppressed in an isolated test network,
+  check the configured five probes at 10-second intervals.
+- [ ] On macOS, run the automated checks and interactive smoke test.
+  GNU coreutils provides timeout. The automated ABI comparison is Linux-only.

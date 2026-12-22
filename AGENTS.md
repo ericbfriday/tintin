@@ -48,6 +48,7 @@ sudo apt-get install libpcre2-dev zlib1g-dev libzstd-dev libgnutls28-dev
 ### Running & Testing
 
 ```bash
+tests/validate_migration.sh -j4           # build and run all automated checks
 ./zig-out/bin/tt++                       # interactive
 ./zig-out/bin/tt++ -H tests/smoke_test.tin < /dev/null   # headless script
 bash tests/run_tests.sh                  # black-box suite (smoke, list, string, variadic)
