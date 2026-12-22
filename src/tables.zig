@@ -12364,8 +12364,8 @@ pub export var telopt_table: [256]struct_telopt_type = [256]struct_telopt_type{
         .flags = ANNOUNCE_WILL,
     },
     struct_telopt_type{
-        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("88"))))))),
-        .want = TEL_N,
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP4"))))))),
+        .want = TEL_Y,
         .flags = 0,
     },
     struct_telopt_type{

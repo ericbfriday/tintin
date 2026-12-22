@@ -8056,17 +8056,61 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
             }
             break;
         }
+    } else if (ses.*.mccp4 != null) {
+        var input: ZSTD_inBuffer = .{ .src = @ptrCast(src), .size = @bitCast(@as(c_long, cplen)), .pos = 0 };
+        var output: ZSTD_outBuffer = .{ .dst = @ptrCast(gtd.*.mccp_buf), .size = @bitCast(@as(c_long, gtd.*.mccp_len)), .pos = 0 };
+        var zretval: usize = undefined;
+        _ = &zretval;
+        decompress: while (true) {
+            zretval = ZSTD_decompressStream(ses.*.mccp4, &output, &input);
+            if (ZSTD_isError(zretval) != 0) {
+                tintin_puts2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
+                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#COMPRESSION ERROR, ZSTD: %s, DISABLING MCCP4."))))))), .{ZSTD_getErrorName(zretval)});
+                _ = client_send_dont_mccp4(ses, 0, null);
+                _ = ZSTD_freeDStream(ses.*.mccp4);
+                ses.*.mccp4 = null;
+                cpsrc = src;
+                cplen = 0;
+            } else if (output.pos == output.size) {
+                gtd.*.mccp_len *= 2;
+                gtd.*.mccp_buf = @ptrCast(@alignCast(realloc(@ptrCast(@alignCast(gtd.*.mccp_buf)), @bitCast(@as(c_long, gtd.*.mccp_len)))));
+                output.dst = @ptrCast(gtd.*.mccp_buf);
+                output.size = @bitCast(@as(c_long, gtd.*.mccp_len));
+                continue :decompress;
+            } else if (zretval == 0) { // Z_STREAM_END equivalent
+                client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#COMPRESSION END, DISABLING MCCP4."))))))));
+                cnt = @truncate(@divExact(@as(c_long, @bitCast(output.pos)), @sizeOf(u8)));
+                cpsrc = src + input.pos;
+                cplen = cplen - @as(c_int, @intCast(input.pos));
+                _ = ZSTD_freeDStream(ses.*.mccp4);
+                ses.*.mccp4 = null;
+                _ = client_translate_telopts(ses, gtd.*.mccp_buf, cnt);
+            } else { // Z_OK equivalent
+                ses.*.mccp4_in +%= @bitCast(cplen);
+                ses.*.mccp4_out +%= @intCast(output.pos);
+                cplen = @intCast(output.pos);
+                cpsrc = gtd.*.mccp_buf;
+            }
+            break;
+        }
     } else {
         cpsrc = src;
     }
     if (((ses.*.log.*.mode & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) and (ses.*.log.*.file != null)) {
         _ = fwrite(@ptrCast(@alignCast(cpsrc)), 1, @bitCast(@as(c_long, cplen)), ses.*.log.*.file);
     }
+    if (ses.*.read_len + cplen > BUFFER_SIZE - @as(c_int, 1000)) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[1;31m#ERROR: TRANSLATE_TELOPTS: READ_LEN (%d) + CPLEN (%d) EXCEED MAXIMUM SIZE (%d)."))))))), .{ ses.*.read_len, cplen, BUFFER_SIZE - @as(c_int, 1000) });
+        gtd.*.mud_output_len = 0;
+        gtd.*.mud_output_buf[@bitCast(@as(isize, @intCast(gtd.*.mud_output_len)))] = 0;
+        pop_call();
+        return 0;
+    }
     if ((ses.*.read_len + cplen) >= ses.*.read_max) {
         ses.*.read_max = (ses.*.read_len + cplen) + @as(c_int, 1000);
         ses.*.read_buf = @ptrCast(@alignCast(realloc(@ptrCast(@alignCast(ses.*.read_buf)), @bitCast(@as(c_long, ses.*.read_max)))));
     }
-    _ = memcpy(@ptrCast(@alignCast(ses.*.read_buf + @as(usize, @bitCast(@as(isize, @intCast(ses.*.read_len)))))), @ptrCast(@alignCast(cpsrc)), @bitCast(@as(c_long, cplen)));
+    _ = memmove(@ptrCast(@alignCast(ses.*.read_buf + @as(usize, @bitCast(@as(isize, @intCast(ses.*.read_len)))))), @ptrCast(@alignCast(cpsrc)), @bitCast(@as(c_long, cplen)));
     cpsrc = ses.*.read_buf;
     cplen = ses.*.read_len + cplen;
     if ((gtd.*.mud_output_len + cplen) >= gtd.*.mud_output_max) {
@@ -8121,6 +8165,16 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                     if ((cplen >= iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].size) and !(memcmp(@ptrCast(@alignCast(cpsrc)), @ptrCast(@alignCast(iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].code)), @bitCast(@as(c_long, iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].size))) != 0)) {
                         skip = iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].func.?(ses, cplen, cpsrc);
                         if (iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].func == client_init_mccp2) {
+                            if ((ses.*.mccp2 != null) or (ses.*.mccp4 != null)) {
+                                client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("ERROR: MCCP %d IS ALREADY ENABLED"))))))), @as(c_int, if (ses.*.mccp2 != null) 2 else 4));
+                            }
+                            pop_call();
+                            return client_translate_telopts(ses, cpsrc + @as(usize, @bitCast(@as(isize, @intCast(skip)))), cplen - skip);
+                        }
+                        if (iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].func == client_init_mccp4) {
+                            if ((ses.*.mccp2 != null) or (ses.*.mccp4 != null)) {
+                                client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("ERROR: MCCP %d IS ALREADY ENABLED"))))))), @as(c_int, if (ses.*.mccp2 != null) 2 else 4));
+                            }
                             pop_call();
                             return client_translate_telopts(ses, cpsrc + @as(usize, @bitCast(@as(isize, @intCast(skip)))), cplen - skip);
                         }
@@ -8253,33 +8307,34 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                         }
                         break;
                     },
+                    ASCII_ESC => {
+                        skip = catch_vt102_codes(ses, cpsrc, cplen);
+                        if (skip != 0) {
+                            cpsrc += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+                            cplen -= skip;
+                            continue;
+                        }
+                        break;
+                    },
                     else => {
-                        if ((ses.*.telopts & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) {
-                            ses.*.telopts &= ~(@as(c_int, 1) << @intCast(@as(c_int, 4)));
-                            if (((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 13)))) != 0) or !(gtd.*.screen.*.rows != ses.*.split.*.bot_row)) {
-                                if (!((ses.*.telopts & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0)) {
-                                    (blk: {
-                                        const ref = &cpdst;
-                                        const tmp = ref.*;
-                                        ref.* += 1;
-                                        break :blk tmp;
-                                    }).* = '\n';
-                                    gtd.*.mud_output_len += 1;
-                                }
-                            }
-                        }
-                        if (@as(c_int, cpsrc.*) == ASCII_ESC) {
-                            skip = catch_vt102_codes(ses, cpsrc, cplen);
-                            if (skip != 0) {
-                                cpsrc += @as(usize, @bitCast(@as(isize, @intCast(skip))));
-                                cplen -= skip;
-                                continue;
-                            }
-                        }
                         break;
                     },
                 }
                 break;
+            }
+            if ((ses.*.telopts & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) {
+                ses.*.telopts &= ~(@as(c_int, 1) << @intCast(@as(c_int, 4)));
+                if (((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 13)))) != 0) or !(gtd.*.screen.*.rows != ses.*.split.*.bot_row)) {
+                    if (((ses.*.telopts & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) or !((ses.*.telopts & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0)) {
+                        (blk: {
+                            const ref = &cpdst;
+                            const tmp = ref.*;
+                            ref.* += 1;
+                            break :blk tmp;
+                        }).* = '\n';
+                        gtd.*.mud_output_len += 1;
+                    }
+                }
             }
             (blk: {
                 const ref = &cpdst;
@@ -8299,38 +8354,6 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
     gtd.*.mud_output_buf[@bitCast(@as(isize, @intCast(gtd.*.mud_output_len)))] = 0;
     pop_call();
     return 0;
-}
-pub export fn client_write_compressed(arg_ses: [*c]struct_session, arg_txt: [*c]u8, arg_length: c_int) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var txt = arg_txt;
-    _ = &txt;
-    var length = arg_length;
-    _ = &length;
-    var result: c_int = undefined;
-    _ = &result;
-    ses.*.mccp3.*.next_in = @ptrCast(@alignCast(txt));
-    ses.*.mccp3.*.avail_in = @bitCast(@as(c_int, length));
-    ses.*.mccp3.*.next_out = gtd.*.mccp_buf;
-    ses.*.mccp3.*.avail_out = @bitCast(@as(c_int, gtd.*.mccp_len));
-    if (deflate(ses.*.mccp3, Z_SYNC_FLUSH) != Z_OK) {
-        syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("client_write_compressed: deflate"))))))), .{});
-        return 0;
-    }
-    if (ses.*.ssl != null) {
-        result = @truncate(gnutls_record_send(ses.*.ssl, @ptrCast(@alignCast(gtd.*.mccp_buf)), @as(uInt, @bitCast(@as(c_int, gtd.*.mccp_len))) -% ses.*.mccp3.*.avail_out));
-        while ((result == -@as(c_int, 52)) or (result == -@as(c_int, 28))) {
-            result = @truncate(gnutls_record_send(ses.*.ssl, null, 0));
-        }
-        return result;
-    } else {
-        result = @truncate(write(ses.*.socket, @ptrCast(@alignCast(gtd.*.mccp_buf)), @as(uInt, @bitCast(@as(c_int, gtd.*.mccp_len))) -% ses.*.mccp3.*.avail_out));
-    }
-    if (result == -@as(c_int, 1)) {
-        syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("client_write_compressed: write"))))))), .{});
-        return -@as(c_int, 1);
-    }
-    return result;
 }
 pub export fn client_send_sb_naws(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
     var ses = arg_ses;
@@ -8363,43 +8386,22 @@ pub export fn client_send_sb_naws(arg_ses: [*c]struct_session, arg_cplen: c_int,
 }
 pub extern fn announce_support(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
 pub extern fn server_translate_telopts(ses: [*c]struct_session, buddy: [*c]struct_port_data, src: [*c]u8, srclen: c_int, out: [*c]u8, outlen: c_int) c_int;
+pub extern fn client_recv_will_mccp2(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
+pub extern fn client_send_dont_mccp2(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
+pub extern fn client_init_mccp2(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
+pub extern fn client_end_mccp2(ses: [*c]struct_session) void;
+pub extern fn client_recv_will_mccp3(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
+pub extern fn client_recv_dont_mccp3(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
+pub extern fn client_recv_wont_mccp3(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
+pub extern fn client_init_mccp3(ses: [*c]struct_session) c_int;
+pub extern fn client_end_mccp3(ses: [*c]struct_session) void;
+pub extern fn client_recv_will_mccp4(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
+pub extern fn client_send_dont_mccp4(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
+pub extern fn client_init_mccp4(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
+pub extern fn client_end_mccp4(ses: [*c]struct_session) void;
+pub extern fn client_write_compressed(ses: [*c]struct_session, txt: [*c]u8, length: c_int) c_int;
 pub extern fn write_mccp2(ses: [*c]struct_session, buddy: [*c]struct_port_data, txt: [*c]u8, length: c_int) void;
-pub export fn client_end_mccp2(arg_ses: [*c]struct_session) void {
-    var ses = arg_ses;
-    _ = &ses;
-    if (@as(?*anyopaque, @ptrCast(@alignCast(ses.*.mccp2))) == @as(?*anyopaque, null)) {
-        return;
-    }
-    if (inflateEnd(ses.*.mccp2) == -@as(c_int, 2)) {
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP2: inflateEnd failed:"))))))));
-    }
-    free(@ptrCast(@alignCast(ses.*.mccp2)));
-    ses.*.mccp2 = null;
-    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP2: COMPRESSION END, DISABLING MCCP2"))))))));
-    return;
-}
 pub extern fn end_mccp2(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
-pub export fn client_end_mccp3(arg_ses: [*c]struct_session) void {
-    var ses = arg_ses;
-    _ = &ses;
-    if (@as(?*anyopaque, @ptrCast(@alignCast(ses.*.mccp3))) == @as(?*anyopaque, null)) {
-        return;
-    }
-    ses.*.mccp3.*.next_in = null;
-    ses.*.mccp3.*.avail_in = 0;
-    ses.*.mccp3.*.next_out = gtd.*.mccp_buf;
-    ses.*.mccp3.*.avail_out = @bitCast(@as(c_int, gtd.*.mccp_len));
-    if (deflate(ses.*.mccp3, Z_FINISH) != Z_STREAM_END) {
-        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP3: FAILED TO DEFLATE"))))))), .{});
-    }
-    if (deflateEnd(ses.*.mccp3) != Z_OK) {
-        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP3: FAILED TO DEFLATE_END"))))))), .{});
-    }
-    free(@ptrCast(@alignCast(ses.*.mccp3)));
-    ses.*.mccp3 = null;
-    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP3: COMPRESSION END, DISABLING MCCP3"))))))));
-    return;
-}
 pub extern fn end_mccp3(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
 pub extern fn init_terminal(ses: [*c]struct_session) void;
 pub extern fn reset_terminal(ses: [*c]struct_session) void;
@@ -8897,13 +8899,15 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
     _ = &cplen;
     var src = arg_src;
     _ = &src;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
-    var plain: [50000]u8 = undefined;
+    var plain: [BUFFER_SIZE]u8 = undefined;
     _ = &plain;
     var pto: [*c]u8 = undefined;
+    var ptv: [*c]u8 = undefined;
+    _ = &ptv;
     _ = &pto;
     var i: c_int = undefined;
     _ = &i;
@@ -8913,6 +8917,9 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
     _ = &state;
     var last: c_int = undefined;
     _ = &last;
+    if (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) >= BUFFER_SIZE - @as(c_int, 5000)) {
+        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: RCVD IAC SB MSDP: DATA EXCEEDS %d BYTES."))))))), .{@as(c_int, @truncate(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv)))))});
+    }
     @"var"[@as(c_int, 0)] = blk: {
         const tmp = @as(u8, @bitCast(@as(i8, @truncate(blk_1: {
             const tmp_2 = blk_2: {
@@ -8935,7 +8942,8 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
     }
     i = 3;
     pto = @ptrCast(@alignCast(&@"var"));
-    while ((i < cplen) and (nest < @as(c_int, 99))) {
+    ptv = pto;
+    while ((i < cplen) and (nest < @as(c_int, 99)) and (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) < BUFFER_SIZE - @as(c_int, 5000))) {
         if ((@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == IAC) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i + @as(c_int, 1))))]) == SE)) {
             break;
         }
@@ -9024,6 +9032,7 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
                             _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB MSDP"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@alignCast(&val))), @as([*c]u8, @ptrCast(@alignCast(&plain)))});
                         }
                         pto = @ptrCast(@alignCast(&@"var"));
+                        ptv = pto;
                     }
                     last = MSDP_VAR;
                     break;
@@ -9061,6 +9070,7 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
                             _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB MSDP"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@alignCast(&val))), @as([*c]u8, @ptrCast(@alignCast(&plain)))});
                         }
                         pto = @ptrCast(@alignCast(&val));
+                        ptv = pto;
                     }
                     last = MSDP_VAL;
                     break;
@@ -9187,7 +9197,8 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
     };
     i = 3;
     pto = @ptrCast(@alignCast(&@"var"));
-    while ((i < cplen) and (nest < @as(c_int, 99))) {
+    ptv = pto;
+    while ((i < cplen) and (nest < @as(c_int, 99)) and (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) < BUFFER_SIZE - @as(c_int, 5000))) {
         if ((@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == IAC) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i + @as(c_int, 1))))]) == SE)) {
             break;
         }
@@ -9291,6 +9302,7 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
                             _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB MSDP2JSON"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@alignCast(&plain)))});
                         }
                         pto = @ptrCast(@alignCast(&@"var"));
+                        ptv = pto;
                     }
                     last = MSDP_VAR;
                     break;
@@ -9341,6 +9353,7 @@ pub export fn client_recv_sb_msdp(arg_ses: [*c]struct_session, arg_cplen: c_int,
                             _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB MSDP2JSON"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&@"var"))), @as([*c]u8, @ptrCast(@alignCast(&plain)))});
                         }
                         pto = @ptrCast(@alignCast(&val));
+                        ptv = pto;
                     }
                     last = MSDP_VAL;
                     break;
@@ -9463,13 +9476,15 @@ pub export fn client_recv_sb_gmcp(arg_ses: [*c]struct_session, arg_cplen: c_int,
     _ = &cplen;
     var src = arg_src;
     _ = &src;
-    var mod: [50000]u8 = undefined;
+    var mod: [BUFFER_SIZE]u8 = undefined;
     _ = &mod;
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
-    var json: [50000]u8 = undefined;
+    var json: [BUFFER_SIZE]u8 = undefined;
     _ = &json;
     var pto: [*c]u8 = undefined;
+    var ptv: [*c]u8 = undefined;
+    _ = &ptv;
     _ = &pto;
     var i: c_int = undefined;
     _ = &i;
@@ -9503,10 +9518,11 @@ pub export fn client_recv_sb_gmcp(arg_ses: [*c]struct_session, arg_cplen: c_int,
     };
     i = 3;
     pto = @ptrCast(@alignCast(&mod));
+    ptv = pto;
     while ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, ' '))) {
         i += 1;
     }
-    while ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
+    while ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC) and (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) < BUFFER_SIZE - @as(c_int, 5000))) {
         if (((@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, ' ')) or (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, '{'))) or (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, '['))) {
             break;
         }
@@ -9526,7 +9542,8 @@ pub export fn client_recv_sb_gmcp(arg_ses: [*c]struct_session, arg_cplen: c_int,
     }
     pto.* = 0;
     pto = @ptrCast(@alignCast(&val));
-    while (((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) and (nest < @as(c_int, 99))) {
+    ptv = pto;
+    while (((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) and (nest < @as(c_int, 99)) and (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) < BUFFER_SIZE - @as(c_int, 5000))) {
         while (true) {
             switch (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))])) {
                 @as(c_int, ' ') => {
@@ -9561,7 +9578,9 @@ pub export fn client_recv_sb_gmcp(arg_ses: [*c]struct_session, arg_cplen: c_int,
                     break;
                 },
                 @as(c_int, '}') => {
+                    if (nest != @as(c_int, 0)) {
                     nest -= 1;
+                    }
                     i += 1;
                     if (nest != @as(c_int, 0)) {
                         (blk: {
@@ -9593,7 +9612,9 @@ pub export fn client_recv_sb_gmcp(arg_ses: [*c]struct_session, arg_cplen: c_int,
                     break;
                 },
                 @as(c_int, ']') => {
+                    if (nest != @as(c_int, 0)) {
                     nest -= 1;
+                    }
                     i += 1;
                     if (nest != @as(c_int, 0)) {
                         (blk: {
@@ -9637,7 +9658,7 @@ pub export fn client_recv_sb_gmcp(arg_ses: [*c]struct_session, arg_cplen: c_int,
                             switch (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))])) {
                                 @as(c_int, '\\') => {
                                     i += 1;
-                                    if ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, '"'))) {
+                                    if ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, '"')) or (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, '/'))) {
                                         (blk: {
                                             const ref = &pto;
                                             const tmp = ref.*;
@@ -9651,7 +9672,29 @@ pub export fn client_recv_sb_gmcp(arg_ses: [*c]struct_session, arg_cplen: c_int,
                                                 break :blk tmp;
                                             })))
                                         ]);
-                                    } else {
+                                    }
+                                    else if ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, '\\'))) {
+                                            (blk: {
+                                                const ref = &pto;
+                                                const tmp = ref.*;
+                                                ref.* += 1;
+                                                break :blk tmp;
+                                            }).* = '\\';
+                                            (blk: {
+                                                const ref = &pto;
+                                                const tmp = ref.*;
+                                                ref.* += 1;
+                                                break :blk tmp;
+                                            }).* = @truncate(src[
+                                                @bitCast(@as(isize, @intCast(blk: {
+                                                    const ref = &i;
+                                                    const tmp = ref.*;
+                                                    ref.* += 1;
+                                                    break :blk tmp;
+                                                })))
+                                            ]);
+                                    }
+                                    else {
                                         (blk: {
                                             const ref = &pto;
                                             const tmp = ref.*;
@@ -9832,9 +9875,13 @@ pub export fn client_recv_sb_gmcp(arg_ses: [*c]struct_session, arg_cplen: c_int,
         }
     }
     pto.* = 0;
+    if (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) >= BUFFER_SIZE - @as(c_int, 5000)) {
+        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: RCVD IAC SB GMCP: DATA EXCEEDS %d BYTES."))))))), .{@as(c_int, @truncate(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv)))))});
+    }
     pto = @ptrCast(@alignCast(&json));
+    ptv = pto;
     i = 3;
-    while ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
+    while ((i < cplen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC) and (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) < BUFFER_SIZE - @as(c_int, 5000))) {
         while (true) {
             switch (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))])) {
                 @as(c_int, '\\') => {
@@ -10355,145 +10402,7 @@ pub export fn client_recv_will_mssp(arg_ses: [*c]struct_session, arg_cplen: c_in
     }
     return 3;
 }
-pub export fn client_recv_will_mccp2(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var cplen = arg_cplen;
-    _ = &cplen;
-    var cpsrc = arg_cpsrc;
-    _ = &cpsrc;
-    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC WILL MCCP2"))))))), .{});
-    if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC WILL MCCP2"))))))), .{}) != 0) {
-        return 3;
-    }
-    if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) {
-        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DO, TELOPT_MCCP2);
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DO MCCP2"))))))));
-    } else {
-        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DONT, TELOPT_MCCP2);
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DONT MCCP2 (#CONFIG MCCP HAS BEEN DISABLED)"))))))));
-    }
-    return 3;
-}
-pub export fn client_send_dont_mccp2(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var cplen = arg_cplen;
-    _ = &cplen;
-    var cpsrc = arg_cpsrc;
-    _ = &cpsrc;
-    telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DONT, TELOPT_MCCP2);
-    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT DONT MCCP2"))))))));
-    return 3;
-}
-pub export fn client_init_mccp2(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var cplen = arg_cplen;
-    _ = &cplen;
-    var cpsrc = arg_cpsrc;
-    _ = &cpsrc;
-    if (ses.*.mccp2 != null) {
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP2 ALREADY INITIALIZED"))))))));
-        return 5;
-    }
-    ses.*.mccp2 = @ptrCast(@alignCast(calloc(1, @sizeOf(z_stream))));
-    ses.*.mccp2.*.data_type = Z_TEXT;
-    ses.*.mccp2.*.zalloc = zlib_alloc;
-    ses.*.mccp2.*.zfree = zlib_free;
-    ses.*.mccp2.*.@"opaque" = null;
-    if (inflateInit_(ses.*.mccp2, "1.2.12", @bitCast(@as(c_uint, @truncate(@sizeOf(z_stream))))) != Z_OK) {
-        tintin_puts2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP2: FAILED TO INITIALIZE"))))))));
-        _ = client_send_dont_mccp2(ses, 0, null);
-        free(@ptrCast(@alignCast(ses.*.mccp2)));
-        ses.*.mccp2 = null;
-    } else {
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP2 INITIALIZED"))))))));
-    }
-    return 5;
-}
-pub export fn client_recv_will_mccp3(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var cplen = arg_cplen;
-    _ = &cplen;
-    var cpsrc = arg_cpsrc;
-    _ = &cpsrc;
-    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC WILL MCCP3"))))))), .{});
-    if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC WILL MCCP3"))))))), .{}) != 0) {
-        return 3;
-    }
-    if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) {
-        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DO, TELOPT_MCCP3);
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DO MCCP3"))))))));
-        _ = client_init_mccp3(ses);
-    } else {
-        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DONT, TELOPT_MCCP3);
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DONT MCCP3 (#CONFIG MCCP HAS BEEN DISABLED)"))))))));
-    }
-    return 3;
-}
-pub export fn client_recv_dont_mccp3(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var cplen = arg_cplen;
-    _ = &cplen;
-    var cpsrc = arg_cpsrc;
-    _ = &cpsrc;
-    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC DONT MCCP3"))))))), .{});
-    if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC DONT MCCP3"))))))), .{}) != 0) {
-        return 3;
-    }
-    if (ses.*.mccp3 != null) {
-        client_end_mccp3(ses);
-    }
-    return 3;
-}
-pub export fn client_recv_wont_mccp3(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var cplen = arg_cplen;
-    _ = &cplen;
-    var cpsrc = arg_cpsrc;
-    _ = &cpsrc;
-    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC WONT MCCP3"))))))), .{});
-    if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC WONT MCCP3"))))))), .{}) != 0) {
-        return 3;
-    }
-    if (ses.*.mccp3 != null) {
-        client_end_mccp3(ses);
-    }
-    return 3;
-}
-pub export fn client_init_mccp3(arg_ses: [*c]struct_session) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var stream: [*c]z_stream = undefined;
-    _ = &stream;
-    if (ses.*.mccp3 != null) {
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP3 ALREADY INITIALIZED"))))))));
-        return TRUE;
-    }
-    stream = @ptrCast(@alignCast(calloc(1, @sizeOf(z_stream))));
-    stream.*.next_in = null;
-    stream.*.avail_in = 0;
-    stream.*.next_out = gtd.*.mccp_buf;
-    stream.*.avail_out = @bitCast(@as(c_int, gtd.*.mccp_len));
-    stream.*.data_type = Z_TEXT;
-    stream.*.zalloc = zlib_alloc;
-    stream.*.zfree = zlib_free;
-    stream.*.@"opaque" = null;
-    if (deflateInit_(stream, Z_BEST_COMPRESSION, "1.2.12", @bitCast(@as(c_uint, @truncate(@sizeOf(z_stream))))) != Z_OK) {
-        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP3 FAILED TO INITIALIZE"))))))));
-        free(@ptrCast(@alignCast(stream)));
-        return FALSE;
-    }
-    telnet_printf(ses, 5, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c"))))))), IAC, SB, TELOPT_MCCP3, IAC, SE);
-    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB MCCP3 IAC SE"))))))));
-    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP3 INITIALIZED"))))))));
-    ses.*.mccp3 = stream;
-    return TRUE;
-}
+// Checks if a telnet subnegotiation is valid
 pub export fn client_skip_sb(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
     var ses = arg_ses;
     _ = &ses;
@@ -10503,8 +10412,11 @@ pub export fn client_skip_sb(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_
     _ = &cpsrc;
     var i: c_int = undefined;
     _ = &i;
+    if ((@as(c_int, cpsrc[@bitCast(@as(isize, @intCast(cplen - @as(c_int, 1))))]) == SE) and (@as(c_int, cpsrc[@bitCast(@as(isize, @intCast(cplen - @as(c_int, 2))))]) == IAC)) {
+        return cplen;
+    }
     {
-        i = 1;
+        i = 3;
         while (i < cplen) : (i += 1) {
             if ((@as(c_int, cpsrc[@bitCast(@as(isize, @intCast(i)))]) == SE) and (@as(c_int, cpsrc[@bitCast(@as(isize, @intCast(i - @as(c_int, 1))))]) == IAC)) {
                 return i + @as(c_int, 1);
@@ -10521,41 +10433,34 @@ pub export fn client_recv_sb(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_
     _ = &cplen;
     var cpsrc = arg_cpsrc;
     _ = &cpsrc;
-    var pt1: [*c]u8 = undefined;
-    _ = &pt1;
-    var pt2: [*c]u8 = undefined;
-    _ = &pt2;
-    var var1: [50000]u8 = undefined;
-    _ = &var1;
-    var var2: [50000]u8 = undefined;
-    _ = &var2;
+    var pto: [*c]u8 = undefined;
+    _ = &pto;
+    var ptv: [*c]u8 = undefined;
+    _ = &ptv;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
+    _ = &@"var";
     var i: c_int = undefined;
     _ = &i;
     if (client_skip_sb(ses, cplen, cpsrc) > cplen) {
         return cplen + @as(c_int, 1);
     }
-    pt1 = @ptrCast(@alignCast(&var1));
-    pt2 = @ptrCast(@alignCast(&var2));
-    {
-        i = 3;
-        while (i < cplen) : (i += 1) {
-            if (((@as(c_int, cpsrc[@bitCast(@as(isize, @intCast(i)))]) == IAC) and ((i + @as(c_int, 1)) < cplen)) and (@as(c_int, cpsrc[@bitCast(@as(isize, @intCast(i + @as(c_int, 1))))]) == SE)) {
-                break;
-            } else {
-                (blk: {
-                    const ref = &pt1;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @truncate(cpsrc[@bitCast(@as(isize, @intCast(i)))]);
-                _ = sprintf(pt2, "%03d ", cpsrc[@bitCast(@as(isize, @intCast(i)))]);
-                pt2 += @as(usize, @bitCast(@as(isize, @intCast(4))));
-            }
+    i = 3;
+    pto = @ptrCast(@alignCast(&@"var"));
+    ptv = pto;
+    while ((i < cplen) and (@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(ptv))) < BUFFER_SIZE - @as(c_int, 5000))) {
+        if (((@as(c_int, cpsrc[@bitCast(@as(isize, @intCast(i)))]) == IAC) and ((i + @as(c_int, 1)) < cplen)) and (@as(c_int, cpsrc[@bitCast(@as(isize, @intCast(i + @as(c_int, 1))))]) == SE)) {
+            break;
         }
+        (blk: {
+            const ref = &pto;
+            const tmp = ref.*;
+            ref.* += 1;
+            break :blk tmp;
+        }).* = cpsrc[@bitCast(@as(isize, @intCast(i)))];
+        i += 1;
     }
-    pt1.* = 0;
-    pt2.* = 0;
-    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 1, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB %s"))))))), .{telopt_table[cpsrc[@as(c_int, 2)]].name, @as([*c]u8, @ptrCast(@alignCast(&var1))), @as([*c]u8, @ptrCast(@alignCast(&var2)))});
+    pto.* = 0;
+    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 1, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC SB %s"))))))), .{telopt_table[cpsrc[@as(c_int, 2)]].name, @as([*c]u8, @ptrCast(@alignCast(&@"var")))});
     return i + @as(c_int, 2);
 }
 pub const struct_iac_type = extern struct {
@@ -10563,7 +10468,7 @@ pub const struct_iac_type = extern struct {
     code: [*c]u8 = null,
     func: ?*const fn (ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) callconv(.c) c_int = null,
 };
-pub export var iac_client_table: [25]struct_iac_type = [25]struct_iac_type{
+pub export var iac_client_table: [26]struct_iac_type = [26]struct_iac_type{
     struct_iac_type{
         .size = 3,
         .code = @ptrCast(@constCast(&@as([3]u8, [3]u8{
@@ -10649,10 +10554,10 @@ pub export var iac_client_table: [25]struct_iac_type = [25]struct_iac_type{
         .size = 3,
         .code = @ptrCast(@constCast(&@as([3]u8, [3]u8{
             IAC,
-            WONT,
-            TELOPT_MCCP3,
+            WILL,
+            TELOPT_MCCP4,
         }))),
-        .func = &client_recv_wont_mccp3,
+        .func = &client_recv_will_mccp4,
     },
     struct_iac_type{
         .size = 3,
@@ -10771,6 +10676,22 @@ pub export var iac_client_table: [25]struct_iac_type = [25]struct_iac_type{
             SE,
         }))),
         .func = &client_init_mccp2,
+    },
+    struct_iac_type{
+        .size = 10,
+        .code = @ptrCast(@constCast(&@as([10]u8, [10]u8{
+            IAC,
+            SB,
+            TELOPT_MCCP4,
+            MCCP4_BEGIN_ENCODING,
+            'z',
+            's',
+            't',
+            'd',
+            IAC,
+            SE,
+        }))),
+        .func = &client_init_mccp4,
     },
     struct_iac_type{
         .size = 2,
@@ -20350,6 +20271,27 @@ pub const TELOPT_MSSP = @as(c_int, 70);
 pub const TELOPT_MCCP1 = @as(c_int, 85);
 pub const TELOPT_MCCP2 = @as(c_int, 86);
 pub const TELOPT_MCCP3 = @as(c_int, 87);
+pub const TELOPT_MCCP4 = @as(c_int, 88);
+pub const MCCP4_ACCEPT_ENCODING = @as(c_int, 1);
+pub const MCCP4_BEGIN_ENCODING = @as(c_int, 2);
+pub const MCCP4_WONT = @as(c_int, 252);
+// zstd.h
+pub const ZSTD_inBuffer = extern struct {
+    src: ?*const anyopaque = null,
+    size: usize = 0,
+    pos: usize = 0,
+};
+pub const ZSTD_outBuffer = extern struct {
+    dst: ?*anyopaque = null,
+    size: usize = 0,
+    pos: usize = 0,
+};
+pub extern fn ZSTD_createDStream() ?*anyopaque;
+pub extern fn ZSTD_initDStream(zds: ?*anyopaque) usize;
+pub extern fn ZSTD_freeDStream(zds: ?*anyopaque) usize;
+pub extern fn ZSTD_decompressStream(zds: ?*anyopaque, output: [*c]ZSTD_outBuffer, input: [*c]ZSTD_inBuffer) usize;
+pub extern fn ZSTD_isError(code: usize) c_uint;
+pub extern fn ZSTD_getErrorName(code: usize) [*c]const u8;
 pub const TELOPT_MSP = @as(c_int, 90);
 pub const TELOPT_MXP = @as(c_int, 91);
 pub const TELOPT_ZMP = @as(c_int, 93);

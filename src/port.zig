@@ -7615,6 +7615,7 @@ pub extern fn do_end(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [
 pub extern fn do_nop(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn do_test(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn init_msdp_table() void;
+pub extern fn uninit_msdp_data(buddy: [*c]struct_port_data) void;
 pub extern fn msdp_find(@"var": [*c]u8) c_int;
 pub fn arachnos_devel(arg0: anytype, arg_format: [*c]const u8, args: anytype) void { @import("variadics.zig").arachnos_devel(arg0, arg_format, args); }
 pub fn arachnos_mudlist(arg0: anytype, arg_format: [*c]const u8, args: anytype) void { @import("variadics.zig").arachnos_mudlist(arg0, arg_format, args); }
@@ -8417,11 +8418,15 @@ pub export fn close_port(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port
     }
     end_mccp2(ses, buddy);
     end_mccp3(ses, buddy);
+    end_mccp4(ses, buddy);
+    uninit_msdp_data(buddy);
     free(@ptrCast(@alignCast(buddy.*.group)));
     free(@ptrCast(@alignCast(buddy.*.ip)));
     free(@ptrCast(@alignCast(buddy.*.name)));
     free(@ptrCast(@alignCast(buddy.*.prefix)));
     free(@ptrCast(@alignCast(buddy.*.color)));
+    free(@ptrCast(@alignCast(buddy.*.proxyip)));
+    free(@ptrCast(@alignCast(buddy.*.ttype)));
     free(@ptrCast(@alignCast(buddy)));
     pop_call();
     return;
@@ -8851,6 +8856,8 @@ pub extern fn client_end_mccp2(ses: [*c]struct_session) void;
 pub extern fn end_mccp2(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
 pub extern fn client_end_mccp3(ses: [*c]struct_session) void;
 pub extern fn end_mccp3(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
+pub extern fn end_mccp4(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
+pub extern fn write_mccp4(ses: [*c]struct_session, buddy: [*c]struct_port_data, txt: [*c]u8, length: c_int) void;
 pub extern fn init_terminal(ses: [*c]struct_session) void;
 pub extern fn reset_terminal(ses: [*c]struct_session) void;
 pub extern fn save_session_terminal(ses: [*c]struct_session) void;
@@ -9342,6 +9349,8 @@ pub export fn port_socket_write(arg_ses: [*c]struct_session, arg_buddy: [*c]stru
     if (!((buddy.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 8)))) != 0)) {
         if (buddy.*.mccp2 != null) {
             write_mccp2(ses, buddy, str, len);
+        } else if (buddy.*.mccp4 != null) {
+            write_mccp4(ses, buddy, str, len);
         } else {
             if (write(buddy.*.fd, @ptrCast(@alignCast(str)), @bitCast(@as(c_long, len))) < @as(isize, 0)) {
                 port_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Lost link to socket '%s'."))))))), .{buddy.*.name});
