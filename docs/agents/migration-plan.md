@@ -168,7 +168,17 @@ re-run the offsetof audit described in the manifest.
   All 15 black-box suites and the IPv4, IPv6 and TLS checks passed on Linux
   with Zig 0.16.0.
 
+* `cb8773f` centralizes the client version and fixes two stale runtime
+  strings in the startup banner and Telnet NEW-ENVIRON. The unit tests
+  check the version against tintin.h.
+* `62b8ce8` fixes the audit findings for broken loop cleanup, ROOMFLAG PATH
+  and adjacent stale map exits. The malformed map test exposed a second
+  issue in the variadic bridge. It now preserves null results. The test
+  requires both diagnostics, the next script command and a successful exit.
+  All 14 unit tests, 15 black-box suites and loopback checks pass on Linux.
+
 ### Open work
 
-Review remaining semantic differences against `f640973`. Interactive terminal
+The independent review identified remaining Telnet, MCCP2, EOF, scrollback,
+log reopening, list and variable changes against `f640973`. Interactive terminal
 behavior, chat transfers, keepalive timing and macOS remain unverified.
