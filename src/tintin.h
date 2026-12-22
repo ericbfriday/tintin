@@ -2311,6 +2311,7 @@ extern void winch_daemon(void);
 #define __DATA_H__
 
 extern DO_COMMAND(do_kill);
+extern struct session *array_tabulate(struct session *ses, struct listnode *list, char *arg, char *variable, char *arg1, char *arg2);
 
 extern void kill_list(struct listroot *root);
 extern void free_list(struct listroot *root);

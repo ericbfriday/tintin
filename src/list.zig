@@ -979,44 +979,28 @@ pub export fn array_sort(arg_ses: [*c]struct_session, arg_list: [*c]struct_listn
 // ---------------------------------------------------------------------------
 // array_tabulate
 // ---------------------------------------------------------------------------
-pub export fn array_tabulate(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
-    const ses = arg_ses;
-    const list = arg_list;
-
-    if (list.*.root == null) {
-        show_error(ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#LIST {%s} TABULATE: VARIABLE IS NOT A TABLE."))))))))), .{arg_var});
+pub export fn array_tabulate(ses: [*c]struct_session, list: [*c]struct_listnode, arg: [*c]u8, variable: [*c]u8, arg1: [*c]u8, arg2: [*c]u8) [*c]struct_session {
+    const root = list.*.root;
+    if (root == null) {
+        show_error(ses, LIST_VARIABLE, "#LIST {%s} TABULATE: VARIABLE IS NOT A TABLE.", .{variable});
         return ses;
     }
+    if (root.*.used == 0) return ses;
 
-    const list_arr: [*c][*c]struct_listnode = list.*.root.*.list;
-
-    if (list.*.root.*.used == 0 or list_arr[0].*.root == null) {
-        arg_arg.* = 0;
-
-        _ = array_order(ses, list, arg_arg, arg_var, arg_arg1, arg_arg2);
-
-        var index: usize = 0;
-        while (index < @as(usize, @intCast(list.*.root.*.used))) : (index += 1) {
-            _ = str_cpy(&list_arr[index].*.arg1, list_arr[index].*.arg2);
-        }
-
-        return ses;
-    }
-
-    if (list.*.root.*.used != 0) {
-        _ = array_indexate(ses, list, arg_arg, arg_var, arg_arg1, arg_arg2);
-
-        if (list_arr[0].*.root != null and list_arr[0].*.arg2.* == 0) {
-            show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #LIST {%s} TABULATE: LIST IS NOT INDEXED."))))))))), .{arg_var});
+    const rows = root.*.list[0..@intCast(root.*.used)];
+    if (rows[0].*.root == null) {
+        arg.* = 0;
+        _ = array_order(ses, list, arg, variable, arg1, arg2);
+    } else {
+        _ = array_indexate(ses, list, arg, variable, arg1, arg2);
+        if (rows[0].*.arg2.* == 0) {
+            show_error(ses, LIST_COMMAND, "#ERROR: #LIST {%s} TABULATE: LIST IS NOT INDEXED.", .{variable});
             return ses;
         }
-
-        quadsort(@ptrCast(list_arr), @as(usize, @intCast(list.*.root.*.used)), @sizeOf(usize), @ptrCast(&cmp_list_num));
-
-        var index: usize = 0;
-        while (index < @as(usize, @intCast(list.*.root.*.used))) : (index += 1) {
-            _ = str_cpy(&list_arr[index].*.arg1, list_arr[index].*.arg2);
-        }
+        quadsort(@ptrCast(rows.ptr), rows.len, @sizeOf([*c]struct_listnode), @ptrCast(&cmp_list_num));
+    }
+    for (rows) |row| {
+        _ = str_cpy(&row.*.arg1, row.*.arg2);
     }
     return ses;
 }

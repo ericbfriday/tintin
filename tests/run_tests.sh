@@ -217,6 +217,8 @@ for expected in 'TAB SIMPLE: {a}{b}{c} {a}{b}{c} 3' 'TAB NEST: {1}{2} {{v}{a}}{{
     '#ERROR: #LIST {bad} TABULATE: LIST IS NOT INDEXED.' '#LIST {nv} TABULATE: VARIABLE IS NOT A TABLE.' \
     'ADD NOVALUE: {x}{y} 2' '#ERROR: #LIST {l} ADD: INVALID LIST. INDEX 1 IS SET TO {x}.' 'ADD REJECTED: {x}{y} 2' \
     'ADD NUMERIC: {a}{b} 2' 'VAR SINGLE: [a%sb] MULTI: [a%sbc%d] SP: [ x ]' 'VAR TABLE: 1 1' \
+    '#OK: VARIABLE {distinct} HAS BEEN SET TO {{z}{1}{a}{2}}.' \
+    '#OK: VARIABLE {many} HAS BEEN SET TO {{a}{2}{z}{1}}.' \
     '#VARIABLE {p[a]}' '#WARNING: VARIABLE {1x}: VARIABLES SHOULD NOT START WITH A NUMBER.'; do
     if [[ "$CLEAN" != *"$expected"* ]]; then
         echo "Missing list/variable result $expected"
@@ -224,6 +226,10 @@ for expected in 'TAB SIMPLE: {a}{b}{c} {a}{b}{c} 3' 'TAB NEST: {1}{2} {{v}{a}}{{
         exit 1
     fi
 done
+if [[ $(grep -Fc '#ERROR: #LIST {l} ADD: INVALID LIST.' <<<"$CLEAN") != 1 ]]; then
+    echo "Only ADD with a value should reject a non-numeric index"
+    exit 1
+fi
 if [[ "$CLEAN" == *"INVALID LIST OPTION"* || "$CLEAN" == *"VALIDATE {"* ]]; then
     echo "List/variable regression produced a stale diagnostic"
     echo "$OUTPUT"

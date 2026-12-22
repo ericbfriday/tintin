@@ -191,8 +191,21 @@ re-run the offsetof audit described in the manifest.
   normal and verbatim modes. All 17 script suites, 14 unit tests, 14 packet
   tests and IPv4, IPv6 and TLS checks passed on Linux with Zig 0.16.0.
 
-### Open work
+* `a02575e` integrates LIST TABULATE, ADD without a value, and variable
+  display and parsing changes. The tests use LINE VERBOSE to check that
+  a single argument preserves its original key order in the confirmation
+  and multiple arguments display the merged table. The OSC R handling in
+  vt102_a.zig already matches both upstream branches of the parser.
 
-The review identified remaining list and variable changes against
-`f640973`. Interactive terminal
-behavior, chat transfers, keepalive timing and macOS remain unverified.
+### Verification status
+
+All issues identified by the independent review against `f640973` have
+been addressed. On Linux with Zig 0.16.0 the build, 14 unit tests including
+the ABI check, 18 script suites including upstream validation, 14 packet
+tests, and IPv4, IPv6 and TLS loopback checks passed. No C implementation
+files remain under src. The Zig modules still use the C ABI and system
+libraries.
+
+The test results do not establish exhaustive behavioral parity. Interactive
+terminal behavior, chat transfers, keepalive timing and macOS remain
+unverified.

@@ -51,7 +51,9 @@ sudo apt-get install libpcre2-dev zlib1g-dev libzstd-dev libgnutls28-dev
 ./zig-out/bin/tt++                       # interactive
 ./zig-out/bin/tt++ -H tests/smoke_test.tin < /dev/null   # headless script
 bash tests/run_tests.sh                  # black-box suite (smoke, list, string, variadic)
-zig build test                           # compile/link test of all modules
+zig build test                           # unit tests and Linux ABI checks
+python3 tests/network_loopback.py        # IPv4, IPv6 and TLS (requires OpenSSL)
+python3 tests/telopt_packets_test.py     # Telnet, MCCP2, MCCP4 and EOF
 ```
 
 ## Zig Conversion Progress

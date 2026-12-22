@@ -40,6 +40,11 @@
 #variable tbl {{a}{1}}
 #showme {VAR TABLE: $tbl[a] &tbl[]}
 
+#nop A single argument preserves the supplied key order in its confirmation.
+#nop Multiple arguments display the merged table in stored order.
+#line verbose {#variable distinct {{z}{1}{a}{2}}}
+#line verbose {#variable many {{z}{1}} {{a}{2}}}
+
 #nop #VARIABLE without a value prints the full path.
 #var p {{a}{{b}{c}}}
 #variable p
