@@ -5884,6 +5884,14 @@ pub const struct_search_data = extern struct {
     id: [*c]u8 = null,
     distance: f64 = 0,
 };
+pub const struct_ttre_data = extern struct {
+    raw: [*c]u8 = null,
+    raw_len: c_uint = 0,
+    raw_mask: c_longlong = 0,
+    txt: [*c]u8 = null,
+    txt_len: c_uint = 0,
+    txt_mask: c_longlong = 0,
+};
 pub const struct_map_data = extern struct {
     room_list: [*c][*c]struct_room_data = null,
     grid_rooms: [*c][*c]struct_room_data = null,
@@ -7484,7 +7492,7 @@ pub export fn do_kill(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
                 kill_list(@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(index_1)))]);
                 show_message(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: #%s LIST CLEARED."))))))))))))), .{list_table[@bitCast(@as(isize, @intCast(index_1)))].name});
             } else {
-                _ = delete_node_with_wild(ses, index_1, arg);
+                _ = delete_node_with_wild(ses, index_1, arg, @as([*c]u8, @ptrCast(@constCast("KILL"))));
             }
             break;
         }
@@ -7729,6 +7737,12 @@ pub export fn delete_node(arg_ses: [*c]struct_session, arg_type: c_int, arg_node
         }
     }
 }
+pub export fn delete_regex_node(arg_node: [*c]struct_listnode) void {
+    var node = arg_node;
+    _ = &node;
+    tintin_regex_free(node);
+    _ = insert_index_list(gtd.*.dispose_list, node, gtd.*.dispose_list.*.used);
+}
 pub export fn delete_node_list(arg_ses: [*c]struct_session, arg_type: c_int, arg_node: [*c]struct_listnode) void {
     var ses = arg_ses;
     _ = &ses;
@@ -7740,13 +7754,15 @@ pub export fn delete_node_list(arg_ses: [*c]struct_session, arg_type: c_int, arg
     _ = &index_1;
     delete_index_list(@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(@"type")))], index_1);
 }
-pub export fn delete_node_with_wild(arg_ses: [*c]struct_session, arg_type: c_int, arg_text: [*c]u8) c_int {
+pub export fn delete_node_with_wild(arg_ses: [*c]struct_session, arg_type: c_int, arg_text: [*c]u8, arg_command: [*c]u8) c_int {
     var ses = arg_ses;
     _ = &ses;
     var @"type" = arg_type;
     _ = &@"type";
     var text = arg_text;
     _ = &text;
+    var command_1 = arg_command;
+    _ = &command_1;
     var root: [*c]struct_listroot = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(@"type")))];
     _ = &root;
     var node: [*c]struct_listnode = undefined;
@@ -7777,7 +7793,7 @@ pub export fn delete_node_with_wild(arg_ses: [*c]struct_session, arg_type: c_int
     }
     if (index_1 != -@as(c_int, 1)) {
         node = root.*.list[@bitCast(@as(isize, @intCast(index_1)))];
-        show_message(ses, @"type", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: {%s} IS NO LONGER %s %s."))))))))))))), .{node.*.arg1, if ((@as(c_int, list_table[@bitCast(@as(isize, @intCast(@"type")))].name.*) == @as(c_int, 'A')) or (@as(c_int, list_table[@bitCast(@as(isize, @intCast(@"type")))].name.*) == @as(c_int, 'E'))) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("AN"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("A"))))))))))))), list_table[@bitCast(@as(isize, @intCast(@"type")))].name});
+        show_message(ses, @"type", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: {%s} IS NO LONGER %s %s."))))))))))))), .{node.*.arg1, if (is_vowel(list_table[@bitCast(@as(isize, @intCast(@"type")))].name) != 0) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("AN"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("A"))))))))))))), list_table[@bitCast(@as(isize, @intCast(@"type")))].name});
         delete_index_list(root, index_1);
         return TRUE;
     }
@@ -7792,7 +7808,7 @@ pub export fn delete_node_with_wild(arg_ses: [*c]struct_session, arg_type: c_int
         }
     }
     if (found == @as(c_int, 0)) {
-        show_message(ses, @"type", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#KILL: NO MATCHES FOUND FOR %s {%s}."))))))))))))), .{list_table[@bitCast(@as(isize, @intCast(@"type")))].name, @as([*c]u8, @ptrCast(@alignCast(&arg1)))});
+        show_message(ses, @"type", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#%s: NO MATCHES FOUND FOR %s {%s}."))))))))))))), .{command_1, list_table[@bitCast(@as(isize, @intCast(@"type")))].name, @as([*c]u8, @ptrCast(@alignCast(&arg1)))});
         return FALSE;
     }
     return TRUE;
@@ -8059,12 +8075,30 @@ pub export fn nsearch_list(arg_root: [*c]struct_listroot, arg_text: [*c]u8) c_in
     _ = &root;
     var text = arg_text;
     _ = &text;
+    var node: [*c]struct_listnode = undefined;
+    _ = &node;
+    var text_mask: c_longlong = undefined;
+    _ = &text_mask;
     var i: c_int = undefined;
     _ = &i;
-    {
+    if ((list_table[@bitCast(@as(isize, @intCast(root.*.type)))].flags & LIST_FLAG_REGEX) != 0) {
         i = 0;
         while (i < root.*.used) : (i += 1) {
             if (!(strcmp(text, root.*.list[@bitCast(@as(isize, @intCast(i)))].*.arg1) != 0)) {
+                return i;
+            }
+        }
+        return -@as(c_int, 1);
+    }
+    text_mask = string_mask(text);
+    {
+        i = 0;
+        while (i < root.*.used) : (i += 1) {
+            node = root.*.list[@bitCast(@as(isize, @intCast(i)))];
+            if (text_mask != node.*.mask) {
+                continue;
+            }
+            if (!(strcmp(text, node.*.arg1) != 0)) {
                 return i;
             }
         }
@@ -8117,6 +8151,7 @@ pub export fn copy_list(arg_ses: [*c]struct_session, arg_sourcelist: [*c]struct_
                 node.*.arg3 = str_dup_clone(sourcelist.*.list[@bitCast(@as(isize, @intCast(i)))].*.arg3);
                 node.*.arg4 = str_dup_clone(sourcelist.*.list[@bitCast(@as(isize, @intCast(i)))].*.arg4);
                 node.*.shots = sourcelist.*.list[@bitCast(@as(isize, @intCast(i)))].*.shots;
+                node.*.mask = sourcelist.*.list[@bitCast(@as(isize, @intCast(i)))].*.mask;
                 node.*.group = strdup(sourcelist.*.list[@bitCast(@as(isize, @intCast(i)))].*.group);
                 while (true) {
                     switch (@"type") {
@@ -8186,6 +8221,28 @@ pub export fn create_node(arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, 
     node.*.arg4 = str_dup(arg4);
     return node;
 }
+pub export fn create_regex_node(arg_ses: [*c]struct_session, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_listnode {
+    var ses = arg_ses;
+    _ = &ses;
+    var arg1 = arg_arg1;
+    _ = &arg1;
+    var arg2 = arg_arg2;
+    _ = &arg2;
+    var arg3 = arg_arg3;
+    _ = &arg3;
+    var arg4 = arg_arg4;
+    _ = &arg4;
+    var node: [*c]struct_listnode = undefined;
+    _ = &node;
+    node = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_listnode))));
+    node.*.arg1 = str_dup(arg1);
+    node.*.arg2 = str_dup(arg2);
+    node.*.arg3 = str_dup(arg3);
+    node.*.arg4 = str_dup(arg4);
+    node.*.flags = @as(c_int, 1) << @intCast(@as(c_int, 4));
+    node.*.unnamed_0.regex = tintin_regex_compile(ses, node, node.*.arg1, 0);
+    return node;
+}
 pub export fn create_node_list(arg_root: [*c]struct_listroot, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_listnode {
     var root = arg_root;
     _ = &root;
@@ -8228,6 +8285,10 @@ pub export fn create_node_list(arg_root: [*c]struct_listroot, arg_arg1: [*c]u8, 
                 if (@as(c_ulonglong, @bitCast(@as(c_longlong, node.*.unnamed_0.val64))) < gtd.*.utime_next_delay) {
                     gtd.*.utime_next_delay = @bitCast(@as(c_longlong, node.*.unnamed_0.val64));
                 }
+                break;
+            },
+            LIST_BUTTON, LIST_CLASS, LIST_COMMAND, LIST_HISTORY => {
+                node.*.mask = string_mask(node.*.arg1);
                 break;
             },
             LIST_TICKER => {
@@ -8561,6 +8622,7 @@ pub extern fn is_abbrev(str1: [*c]u8, str2: [*c]u8) c_int;
 pub extern fn is_abbrev_cmp(str1: [*c]u8, str2: [*c]u8) c_int;
 pub extern fn is_member(str1: [*c]u8, str2: [*c]u8) c_int;
 pub extern fn is_vowel(str: [*c]u8) c_int;
+pub extern fn string_mask(exp: [*c]u8) c_longlong;
 pub extern fn filename_string(input: [*c]u8, output: [*c]u8) void;
 pub fn execute(arg0: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_session { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").execute(arg0, arg_format, args))))); }
 pub fn command(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_session { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").command(arg0, arg1, arg_format, args))))); }
@@ -8849,7 +8911,7 @@ pub extern fn match(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, flags: c_
 pub extern fn find(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, sub: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_match(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
-pub extern fn check_one_regexp(ses: [*c]struct_session, node: [*c]struct_listnode, line: [*c]u8, original: [*c]u8, option: c_int) c_int;
+pub extern fn check_one_regex(ses: [*c]struct_session, node: [*c]struct_listnode, ttre: [*c]struct_ttre_data, txt: [*c]u8, raw: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
 pub extern fn tintin_match_data(ses: [*c]struct_session, exp: [*c]u8) c_int;
 pub extern fn tintin_regex_free(node: [*c]struct_listnode) void;
@@ -8865,15 +8927,15 @@ pub extern fn script_writer(ses: [*c]struct_session, str: [*c]u8) [*c]u8;
 pub extern fn script_viewer(ses: [*c]struct_session, str: [*c]u8) [*c]u8;
 pub extern fn do_delay(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn do_function(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
-pub extern fn check_all_actions(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
-pub extern fn check_all_actions_multi(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
+pub extern fn check_all_actions(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_actions_multi(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
 pub extern fn check_all_aliases(ses: [*c]struct_session, input: [*c]u8) [*c]struct_listnode;
 pub extern fn check_all_buttons(ses: [*c]struct_session, row: c_short, col: c_short, arg1: [*c]u8, arg2: [*c]u8, word: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_gags(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_highlights(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_prompts(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) c_int;
-pub extern fn check_all_substitutions(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_gags(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_highlights(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_prompts(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) c_int;
+pub extern fn check_all_substitutions(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
 pub extern fn mainloop() void;
 pub extern fn init_cpu() void;
 pub extern fn show_cpu(ses: [*c]struct_session) void;

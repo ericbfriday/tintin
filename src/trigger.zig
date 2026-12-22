@@ -5884,6 +5884,14 @@ pub const struct_search_data = extern struct {
     id: [*c]u8 = null,
     distance: f64 = 0,
 };
+pub const struct_ttre_data = extern struct {
+    raw: [*c]u8 = null,
+    raw_len: c_uint = 0,
+    raw_mask: c_longlong = 0,
+    txt: [*c]u8 = null,
+    txt_len: c_uint = 0,
+    txt_mask: c_longlong = 0,
+};
 pub const struct_map_data = extern struct {
     room_list: [*c][*c]struct_room_data = null,
     grid_rooms: [*c][*c]struct_room_data = null,
@@ -7488,7 +7496,7 @@ pub extern fn remove_index_list(root: [*c]struct_listroot, index: c_int) void;
 pub extern fn dispose_node(node: [*c]struct_listnode) void;
 pub extern fn delete_node(ses: [*c]struct_session, @"type": c_int, node: [*c]struct_listnode) void;
 pub extern fn delete_node_list(ses: [*c]struct_session, @"type": c_int, node: [*c]struct_listnode) void;
-pub extern fn delete_node_with_wild(ses: [*c]struct_session, index: c_int, string: [*c]u8) c_int;
+pub extern fn delete_node_with_wild(ses: [*c]struct_session, index: c_int, string: [*c]u8, command: [*c]u8) c_int;
 pub extern fn delete_index_list(root: [*c]struct_listroot, index: c_int) void;
 pub extern fn search_index_list(root: [*c]struct_listroot, text: [*c]u8, priority: [*c]u8) c_int;
 pub extern fn locate_index_list(root: [*c]struct_listroot, text: [*c]u8, priority: [*c]u8) c_int;
@@ -7971,7 +7979,8 @@ pub extern fn match(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, flags: c_
 pub extern fn find(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, sub: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn tintin_regex_match(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
-pub extern fn check_one_regexp(ses: [*c]struct_session, node: [*c]struct_listnode, line: [*c]u8, original: [*c]u8, option: c_int) c_int;
+pub extern fn check_one_regex(ses: [*c]struct_session, node: [*c]struct_listnode, ttre: [*c]struct_ttre_data, txt: [*c]u8, raw: [*c]u8, option: c_int, flag: c_int) c_int;
+pub extern fn init_mask(ttre: [*c]struct_ttre_data, raw: [*c]u8, txt: [*c]u8) void;
 pub extern fn tintin_regex_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
 pub extern fn tintin_match_data(ses: [*c]struct_session, exp: [*c]u8) c_int;
 pub extern fn tintin_regex_free(node: [*c]struct_listnode) void;
@@ -8057,19 +8066,22 @@ pub export fn do_function(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
     }
     return ses;
 }
-pub export fn check_all_actions(arg_ses: [*c]struct_session, arg_original: [*c]u8, arg_line: [*c]u8, arg_buf: [*c]u8) void {
+pub export fn check_all_actions(arg_ses: [*c]struct_session, arg_ttre: [*c]struct_ttre_data, arg_original: [*c]u8, arg_line: [*c]u8) void {
     var ses = arg_ses;
     _ = &ses;
+    var ttre = arg_ttre;
+    _ = &ttre;
     var original = arg_original;
     _ = &original;
     var line = arg_line;
     _ = &line;
-    var buf = arg_buf;
-    _ = &buf;
     var root: [*c]struct_listroot = ses[0].list[LIST_ACTION];
     _ = &root;
     var node: [*c]struct_listnode = undefined;
     _ = &node;
+    var buf: [*c]u8 = undefined;
+    _ = &buf;
+    buf = str_alloc_stack(0);
     {
         root.*.update = 0;
         while (root.*.update < root.*.used) : (root.*.update += 1) {
@@ -8077,7 +8089,7 @@ pub export fn check_all_actions(arg_ses: [*c]struct_session, arg_original: [*c]u
             if ((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0) {
                 continue;
             }
-            if (check_one_regexp(ses, node, line, original, 0) != 0) {
+            if (check_one_regex(ses, node, ttre, line, original, 0, REGEX_FLAG_ARG) != 0) {
                 show_debug(ses, LIST_ACTION, node, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;037m#DEBUG ACTION \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m}"))))), .{node.*.arg1});
                 _ = substitute(ses, node.*.arg2, buf, (@as(c_int, 1) << @intCast(@as(c_int, 0))) | (@as(c_int, 1) << @intCast(@as(c_int, 1))));
                 if ((node.*.shots != 0) and (@as(c_uint, @bitCast(@as(c_int, @intFromBool((blk: {
@@ -8093,9 +8105,11 @@ pub export fn check_all_actions(arg_ses: [*c]struct_session, arg_original: [*c]u
         }
     }
 }
-pub export fn check_all_actions_multi(arg_ses: [*c]struct_session, arg_original: [*c]u8, arg_stripped: [*c]u8, arg_buf: [*c]u8) void {
+pub export fn check_all_actions_multi(arg_ses: [*c]struct_session, arg_ttre: [*c]struct_ttre_data, arg_original: [*c]u8, arg_stripped: [*c]u8, arg_buf: [*c]u8) void {
     var ses = arg_ses;
     _ = &ses;
+    var ttre = arg_ttre;
+    _ = &ttre;
     var original = arg_original;
     _ = &original;
     var stripped = arg_stripped;
@@ -8122,7 +8136,7 @@ pub export fn check_all_actions_multi(arg_ses: [*c]struct_session, arg_original:
             pto = original;
             pts = stripped;
             while ((pto != null) and (pts != null)) {
-                if (!(check_one_regexp(ses, node, pts, pto, 0) != 0)) {
+                if (!(check_one_regex(ses, node, ttre, pts, pto, 0, REGEX_FLAG_ARG) != 0)) {
                     break;
                 }
                 show_debug(ses, LIST_ACTION, node, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;037m#DEBUG MULTI ACTION \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m}"))))), .{node.*.arg1});
@@ -8186,6 +8200,8 @@ pub export fn check_all_aliases(arg_ses: [*c]struct_session, arg_input: [*c]u8) 
     _ = &arg;
     var i: c_int = undefined;
     _ = &i;
+    var ttre: struct_ttre_data = @import("std").mem.zeroes(struct_ttre_data);
+    _ = &ttre;
     root = ses[0].list[LIST_ALIAS];
     if ((gtd.*.level.*.ignore != 0) or (@as(c_uint, @bitCast(@as(c_int, @as(c_int, root.*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))))) != 0)) {
         return null;
@@ -8197,11 +8213,12 @@ pub export fn check_all_aliases(arg_ses: [*c]struct_session, arg_input: [*c]u8) 
     buf = str_alloc_stack(0);
     line = str_alloc_stack(0);
     _ = substitute(ses, input, line, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
+    init_mask(&ttre, line, line);
     {
         root.*.update = 0;
         while (root.*.update < root.*.used) : (root.*.update += 1) {
             node = root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))];
-            if (check_one_regexp(ses, node, line, line, @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED)))) != 0) {
+            if (check_one_regex(ses, node, &ttre, line, line, @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))), REGEX_FLAG_ARG) != 0) {
                 i = @bitCast(@as(c_uint, @truncate(strlen(node.*.arg1))));
                 if (!(strncmp(node.*.arg1, line, @bitCast(@as(c_long, i))) != 0)) {
                     if (@as(c_int, line[@bitCast(@as(isize, @intCast(i)))]) != 0) {
@@ -8370,9 +8387,11 @@ pub export fn check_all_buttons(arg_ses: [*c]struct_session, arg_row: c_short, a
     pop_call();
     return;
 }
-pub export fn check_all_gags(arg_ses: [*c]struct_session, arg_original: [*c]u8, arg_line: [*c]u8) void {
+pub export fn check_all_gags(arg_ses: [*c]struct_session, arg_ttre: [*c]struct_ttre_data, arg_original: [*c]u8, arg_line: [*c]u8) void {
     var ses = arg_ses;
     _ = &ses;
+    var ttre = arg_ttre;
+    _ = &ttre;
     var original = arg_original;
     _ = &original;
     var line = arg_line;
@@ -8385,7 +8404,7 @@ pub export fn check_all_gags(arg_ses: [*c]struct_session, arg_original: [*c]u8, 
         root.*.update = 0;
         while (root.*.update < root.*.used) : (root.*.update += 1) {
             node = root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))];
-            if (check_one_regexp(ses, node, line, original, 0) != 0) {
+            if (check_one_regex(ses, node, ttre, line, original, 0, REGEX_FLAG_NONE) != 0) {
                 if ((node.*.shots != 0) and (@as(c_uint, @bitCast(@as(c_int, @intFromBool((blk: {
                     const ref = &node.*.shots;
                     ref.* -%= 1;
@@ -8401,9 +8420,11 @@ pub export fn check_all_gags(arg_ses: [*c]struct_session, arg_original: [*c]u8, 
         }
     }
 }
-pub export fn check_all_highlights(arg_ses: [*c]struct_session, arg_original: [*c]u8, arg_line: [*c]u8) void {
+pub export fn check_all_highlights(arg_ses: [*c]struct_session, arg_ttre: [*c]struct_ttre_data, arg_original: [*c]u8, arg_line: [*c]u8) void {
     var ses = arg_ses;
     _ = &ses;
+    var ttre = arg_ttre;
+    _ = &ttre;
     var original = arg_original;
     _ = &original;
     var line = arg_line;
@@ -8437,7 +8458,7 @@ pub export fn check_all_highlights(arg_ses: [*c]struct_session, arg_original: [*
         root.*.update = 0;
         while (root.*.update < root.*.used) : (root.*.update += 1) {
             node = root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))];
-            if (check_one_regexp(ses, node, line, original, 0) != 0) {
+            if (check_one_regex(ses, node, ttre, line, original, 0, REGEX_FLAG_ARG) != 0) {
                 _ = get_color_names(ses, node.*.arg2, color);
                 output.* = blk: {
                     const tmp = @as(u8, 0);
@@ -8464,7 +8485,7 @@ pub export fn check_all_highlights(arg_ses: [*c]struct_session, arg_original: [*
                     _ = cat_sprintf(output, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s\x1b[0m%s"))))), pto, color, plain, @as([*c]u8, @ptrCast(@alignCast(&gtd.*.color_reset))));
                     pto = ptm + @as(usize, @bitCast(@as(isize, @intCast(len))));
                     show_debug(ses, LIST_HIGHLIGHT, node, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;037m#DEBUG HIGHLIGHT \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m}"))))), .{node.*.arg1});
-                    if (!(check_one_regexp(ses, node, ptl, pto, 0) != 0)) break;
+                    if (!(check_one_regex(ses, node, null, ptl, pto, 0, REGEX_FLAG_ARG) != 0)) break;
                 }
                 if ((node.*.shots != 0) and (@as(c_uint, @bitCast(@as(c_int, @intFromBool((blk: {
                     const ref = &node.*.shots;
@@ -8475,15 +8496,19 @@ pub export fn check_all_highlights(arg_ses: [*c]struct_session, arg_original: [*
                 }
                 _ = strcat(output, pto);
                 _ = strcpy(original, output);
+
+                init_mask(ttre, original, null);
             }
         }
     }
     pop_call();
     return;
 }
-pub export fn check_all_prompts(arg_ses: [*c]struct_session, arg_original: [*c]u8, arg_line: [*c]u8) c_int {
+pub export fn check_all_prompts(arg_ses: [*c]struct_session, arg_ttre: [*c]struct_ttre_data, arg_original: [*c]u8, arg_line: [*c]u8) c_int {
     var ses = arg_ses;
     _ = &ses;
+    var ttre = arg_ttre;
+    _ = &ttre;
     var original = arg_original;
     _ = &original;
     var line = arg_line;
@@ -8499,11 +8524,13 @@ pub export fn check_all_prompts(arg_ses: [*c]struct_session, arg_original: [*c]u
         root.*.update = 0;
         while (root.*.update < root.*.used) : (root.*.update += 1) {
             node = root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))];
-            if (check_one_regexp(ses, node, line, original, 0) != 0) {
+            if (check_one_regex(ses, node, ttre, line, original, 0, REGEX_FLAG_ARG) != 0) {
                 if (@as(c_int, node.*.arg2.*) != 0) {
                     _ = substitute(ses, node.*.arg2, line, @as(c_int, 1) << @intCast(@as(c_int, 0)));
                     _ = substitute(ses, line, original, (((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | (@as(c_int, 1) << @intCast(@as(c_int, 7))));
                     _ = strip_vt102_codes(original, line);
+
+                    init_mask(ttre, original, line);
                 }
                 show_debug(ses, LIST_PROMPT, node, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;037m#DEBUG PROMPT \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m}"))))), .{node.*.arg1});
                 if (strcmp(node.*.arg3, "0") != 0) {
@@ -8524,9 +8551,11 @@ pub export fn check_all_prompts(arg_ses: [*c]struct_session, arg_original: [*c]u
     }
     return 0;
 }
-pub export fn check_all_substitutions(arg_ses: [*c]struct_session, arg_original: [*c]u8, arg_line: [*c]u8) void {
+pub export fn check_all_substitutions(arg_ses: [*c]struct_session, arg_ttre: [*c]struct_ttre_data, arg_original: [*c]u8, arg_line: [*c]u8) void {
     var ses = arg_ses;
     _ = &ses;
+    var ttre = arg_ttre;
+    _ = &ttre;
     var original = arg_original;
     _ = &original;
     var line = arg_line;
@@ -8565,7 +8594,7 @@ pub export fn check_all_substitutions(arg_ses: [*c]struct_session, arg_original:
             if ((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0) {
                 continue;
             }
-            if (check_one_regexp(ses, node, line, original, 0) != 0) {
+            if (check_one_regex(ses, node, ttre, line, original, 0, REGEX_FLAG_ARG) != 0) {
                 pto = original;
                 ptl = line;
                 ptr = result;
@@ -8597,7 +8626,7 @@ pub export fn check_all_substitutions(arg_ses: [*c]struct_session, arg_original:
                     if ((@as(c_int, ptm[@as(c_int, 0)]) == @as(c_int, '\\')) and (@as(c_int, ptm[@as(c_int, 1)]) == @as(c_int, 'A'))) {
                         break;
                     }
-                    if (!((@as(c_int, pto.*) != 0) and (check_one_regexp(ses, node, ptl, pto, PCRE2_NOTBOL) != 0))) break;
+                    if (!((@as(c_int, pto.*) != 0) and (check_one_regex(ses, node, null, ptl, pto, PCRE2_NOTBOL, REGEX_FLAG_ARG) != 0))) break;
                 }
                 if ((node.*.shots != 0) and (@as(c_uint, @bitCast(@as(c_int, @intFromBool((blk: {
                     const ref = &node.*.shots;
@@ -8609,15 +8638,19 @@ pub export fn check_all_substitutions(arg_ses: [*c]struct_session, arg_original:
                 _ = strcpy(ptr, pto);
                 _ = strcpy(original, result);
                 _ = strip_vt102_codes(original, line);
+
+                init_mask(ttre, original, line);
             }
         }
     }
     pop_call();
     return;
 }
-pub export fn check_all_substitutions_multi(arg_ses: [*c]struct_session, arg_original: [*c]u8, arg_line: [*c]u8) void {
+pub export fn check_all_substitutions_multi(arg_ses: [*c]struct_session, arg_ttre: [*c]struct_ttre_data, arg_original: [*c]u8, arg_line: [*c]u8) void {
     var ses = arg_ses;
     _ = &ses;
+    var ttre = arg_ttre;
+    _ = &ttre;
     var original = arg_original;
     _ = &original;
     var line = arg_line;
@@ -8656,7 +8689,7 @@ pub export fn check_all_substitutions_multi(arg_ses: [*c]struct_session, arg_ori
             if (!((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0)) {
                 continue;
             }
-            if (check_one_regexp(ses, node, line, original, 0) != 0) {
+            if (check_one_regex(ses, node, ttre, line, original, 0, REGEX_FLAG_ARG) != 0) {
                 pto = original;
                 ptl = line;
                 ptr = result;
@@ -8688,7 +8721,7 @@ pub export fn check_all_substitutions_multi(arg_ses: [*c]struct_session, arg_ori
                     if ((@as(c_int, ptm[@as(c_int, 0)]) == @as(c_int, '\\')) and (@as(c_int, ptm[@as(c_int, 1)]) == @as(c_int, 'A'))) {
                         break;
                     }
-                    if (!((@as(c_int, pto.*) != 0) and (check_one_regexp(ses, node, ptl, pto, PCRE2_NOTBOL) != 0))) break;
+                    if (!((@as(c_int, pto.*) != 0) and (check_one_regex(ses, node, null, ptl, pto, PCRE2_NOTBOL, REGEX_FLAG_ARG) != 0))) break;
                 }
                 if ((node.*.shots != 0) and (@as(c_uint, @bitCast(@as(c_int, @intFromBool((blk: {
                     const ref = &node.*.shots;
@@ -8700,6 +8733,8 @@ pub export fn check_all_substitutions_multi(arg_ses: [*c]struct_session, arg_ori
                 _ = strcpy(ptr, pto);
                 _ = strcpy(original, result);
                 _ = strip_vt102_codes(original, line);
+
+                init_mask(ttre, original, line);
             }
         }
     }
@@ -8832,8 +8867,8 @@ pub export fn do_action(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
             show_message(ses, LIST_ACTION, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ACTION: NO MATCHES FOUND FOR {%s}."))))), .{arg1});
         }
     } else {
-        if ((@as(c_int, arg3.*) != 0) and ((atof(arg3) < @as(f64, @floatFromInt(@as(c_int, 1)))) or (atof(arg3) >= @as(f64, @floatFromInt(@as(c_int, 10)))))) {
-            show_error(ses, LIST_ACTION, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: #ACTION {%s} {..} {%s} SHOULD HAVE A PRIORITY BETWEEN 1.000 and 9.999."))))), .{arg1, arg3});
+        if ((@as(c_int, arg3.*) != 0) and ((atof(arg3) < @as(f64, @floatFromInt(@as(c_int, 1)))) or (atof(arg3) > @as(f64, @floatFromInt(@as(c_int, 9)))))) {
+            show_error(ses, LIST_ACTION, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: #ACTION {%s} {..} {%s} SHOULD HAVE A PRIORITY BETWEEN 1.000 and 9.000."))))), .{arg1, arg3});
         }
         _ = update_node_list(ses[0].list[LIST_ACTION], arg1, arg2, arg3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))));
         show_message(ses, LIST_ACTION, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: #ACTION {%s} NOW TRIGGERS {%s} @ {%s}."))))), .{arg1, arg2, arg3});
@@ -8853,7 +8888,7 @@ pub export fn do_unaction(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_ACTION, arg);
+    _ = delete_node_with_wild(ses, LIST_ACTION, arg, @as([*c]u8, @ptrCast(@constCast("UNACTION"))));
     return ses;
 }
 pub export fn do_alias(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -8897,7 +8932,7 @@ pub export fn do_unalias(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_ALIAS, arg);
+    _ = delete_node_with_wild(ses, LIST_ALIAS, arg, @as([*c]u8, @ptrCast(@constCast("UNALIAS"))));
     return ses;
 }
 pub export fn do_button(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -8969,7 +9004,7 @@ pub export fn do_unbutton(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_BUTTON, arg);
+    _ = delete_node_with_wild(ses, LIST_BUTTON, arg, @as([*c]u8, @ptrCast(@constCast("UNBUTTON"))));
     return ses;
 }
 pub export fn do_undelay(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -8987,9 +9022,9 @@ pub export fn do_undelay(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
     _ = &arg4;
     _ = sub_arg_in_braces(ses, arg, arg1, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (@as(c_int, is_alpha(arg1.*)) != 0) {
-        _ = delete_node_with_wild(ses, LIST_TICKER, arg);
+        _ = delete_node_with_wild(ses, LIST_TICKER, arg, @as([*c]u8, @ptrCast(@constCast("UNDELAY"))));
     } else {
-        _ = delete_node_with_wild(ses, LIST_DELAY, arg);
+        _ = delete_node_with_wild(ses, LIST_DELAY, arg, @as([*c]u8, @ptrCast(@constCast("UNDELAY"))));
     }
     return ses;
 }
@@ -9006,7 +9041,7 @@ pub export fn do_unfunction(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_ar
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_FUNCTION, arg);
+    _ = delete_node_with_wild(ses, LIST_FUNCTION, arg, @as([*c]u8, @ptrCast(@constCast("UNFUNCTION"))));
     return ses;
 }
 pub export fn do_gag(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -9044,7 +9079,7 @@ pub export fn do_ungag(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_GAG, arg);
+    _ = delete_node_with_wild(ses, LIST_GAG, arg, @as([*c]u8, @ptrCast(@constCast("UNGAG"))));
     return ses;
 }
 pub export fn do_highlight(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -9093,7 +9128,7 @@ pub export fn do_unhighlight(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_a
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_HIGHLIGHT, arg);
+    _ = delete_node_with_wild(ses, LIST_HIGHLIGHT, arg, @as([*c]u8, @ptrCast(@constCast("UNHIGHLIGHT"))));
     return ses;
 }
 pub export fn do_macro(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -9137,7 +9172,7 @@ pub export fn do_unmacro(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_MACRO, arg);
+    _ = delete_node_with_wild(ses, LIST_MACRO, arg, @as([*c]u8, @ptrCast(@constCast("UNMACRO"))));
     return ses;
 }
 pub export fn do_prompt(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -9184,7 +9219,7 @@ pub export fn do_unprompt(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_PROMPT, arg);
+    _ = delete_node_with_wild(ses, LIST_PROMPT, arg, @as([*c]u8, @ptrCast(@constCast("UNPROMPT"))));
     return ses;
 }
 pub export fn do_substitute(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -9230,7 +9265,7 @@ pub export fn do_unsubstitute(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_SUBSTITUTE, arg);
+    _ = delete_node_with_wild(ses, LIST_SUBSTITUTE, arg, @as([*c]u8, @ptrCast(@constCast("UNSUBSTITUTE"))));
     return ses;
 }
 pub export fn do_tab(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -9268,7 +9303,7 @@ pub export fn do_untab(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_TAB, arg);
+    _ = delete_node_with_wild(ses, LIST_TAB, arg, @as([*c]u8, @ptrCast(@constCast("UNTAB"))));
     return ses;
 }
 pub export fn do_tick(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
@@ -9324,7 +9359,7 @@ pub export fn do_untick(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    _ = delete_node_with_wild(ses, LIST_TICKER, arg);
+    _ = delete_node_with_wild(ses, LIST_TICKER, arg, @as([*c]u8, @ptrCast(@constCast("UNTICK"))));
     return ses;
 }
 

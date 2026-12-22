@@ -5884,6 +5884,14 @@ pub const struct_search_data = extern struct {
     id: [*c]u8 = null,
     distance: f64 = 0,
 };
+pub const struct_ttre_data = extern struct {
+    raw: [*c]u8 = null,
+    raw_len: c_uint = 0,
+    raw_mask: c_longlong = 0,
+    txt: [*c]u8 = null,
+    txt_len: c_uint = 0,
+    txt_mask: c_longlong = 0,
+};
 pub const struct_map_data = extern struct {
     room_list: [*c][*c]struct_room_data = null,
     grid_rooms: [*c][*c]struct_room_data = null,
@@ -7448,7 +7456,7 @@ pub extern fn remove_index_list(root: [*c]struct_listroot, index: c_int) void;
 pub extern fn dispose_node(node: [*c]struct_listnode) void;
 pub extern fn delete_node(ses: [*c]struct_session, @"type": c_int, node: [*c]struct_listnode) void;
 pub extern fn delete_node_list(ses: [*c]struct_session, @"type": c_int, node: [*c]struct_listnode) void;
-pub extern fn delete_node_with_wild(ses: [*c]struct_session, index: c_int, string: [*c]u8) c_int;
+pub extern fn delete_node_with_wild(ses: [*c]struct_session, index: c_int, string: [*c]u8, command: [*c]u8) c_int;
 pub extern fn delete_index_list(root: [*c]struct_listroot, index: c_int) void;
 pub extern fn search_index_list(root: [*c]struct_listroot, text: [*c]u8, priority: [*c]u8) c_int;
 pub extern fn locate_index_list(root: [*c]struct_listroot, text: [*c]u8, priority: [*c]u8) c_int;
@@ -8147,24 +8155,39 @@ pub export fn tintin_regex_match(arg_ses: [*c]struct_session, arg_nodepcre: ?*pc
     }
     return TRUE;
 }
-pub export fn check_one_regexp(arg_ses: [*c]struct_session, arg_node: [*c]struct_listnode, arg_line: [*c]u8, arg_original: [*c]u8, arg_comp_option: c_int) c_int {
+pub export fn check_one_regex(arg_ses: [*c]struct_session, arg_node: [*c]struct_listnode, arg_ttre: [*c]struct_ttre_data, arg_txt: [*c]u8, arg_raw: [*c]u8, arg_comp_option: c_int, arg_flag: c_int) c_int {
     var ses = arg_ses;
     _ = &ses;
     var node = arg_node;
     _ = &node;
-    var line = arg_line;
-    _ = &line;
-    var original = arg_original;
-    _ = &original;
+    var ttre = arg_ttre;
+    _ = &ttre;
+    var txt = arg_txt;
+    _ = &txt;
+    var raw = arg_raw;
+    _ = &raw;
     var comp_option = arg_comp_option;
     _ = &comp_option;
+    var flag = arg_flag;
+    _ = &flag;
     var exp_1: [*c]u8 = undefined;
     _ = &exp_1;
     var str: [*c]u8 = undefined;
     _ = &str;
     var result: [100000]u8 = undefined;
     _ = &result;
-    if (@as(?*anyopaque, @ptrCast(@alignCast(node.*.unnamed_0.regex))) == @as(?*anyopaque, null)) {
+    if ((ttre != null) and (node.*.mask != 0)) {
+        if (@as(c_int, node.*.arg1[0]) == @as(c_int, '~')) {
+            if ((ttre.*.raw_mask & node.*.mask) != node.*.mask) {
+                return 0;
+            }
+        } else {
+            if ((ttre.*.txt_mask & node.*.mask) != node.*.mask) {
+                return 0;
+            }
+        }
+    }
+    if (node.*.unnamed_0.regex == null) {
         _ = substitute(ses, node.*.arg1, @ptrCast(@alignCast(&result)), (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
         exp_1 = @ptrCast(@alignCast(&result));
     } else {
@@ -8172,11 +8195,14 @@ pub export fn check_one_regexp(arg_ses: [*c]struct_session, arg_node: [*c]struct
     }
     if (@as(c_int, exp_1.*) == @as(c_int, '~')) {
         exp_1 += 1;
-        str = original;
+        str = raw;
     } else {
-        str = line;
+        str = txt;
     }
-    return tintin_regex_match(ses, node.*.unnamed_0.regex, str, exp_1, comp_option, @as(c_int, 1) << @intCast(@as(c_int, 1)));
+    if (flag != 0) {
+        return tintin_regex_match(ses, node.*.unnamed_0.regex, str, exp_1, comp_option, flag);
+    }
+    return tintin_regex_compare(ses, node.*.unnamed_0.regex, str, exp_1, comp_option, 0);
 }
 pub export fn tintin_regex_check(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) c_int {
     var ses = arg_ses;
@@ -8241,9 +8267,6 @@ pub export fn tintin_match_data(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) 
     _ = &exp_1;
     var pte: [*c]u8 = undefined;
     _ = &pte;
-    // upstream uses skip_arg_in_braces() (2.02.62 parse.c, not yet ported); copying into scratch is equivalent.
-    var buf: [100000]u8 = undefined;
-    _ = &buf;
     var arg: c_int = 1;
     _ = &arg;
     var @"var": c_int = 1;
@@ -8283,7 +8306,7 @@ pub export fn tintin_match_data(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) 
                         ref.* += 1;
                         break :blk_1 tmp;
                     } else arg;
-                    pte = get_arg_in_braces(ses, pte, @ptrCast(@alignCast(&buf)), GET_ALL);
+                    pte = skip_arg_in_braces(ses, pte, GET_ALL);
                     break :blk;
                 },
                 @as(c_int, '['), @as(c_int, ']'), @as(c_int, '('), @as(c_int, ')'), @as(c_int, '|'), @as(c_int, '.'), @as(c_int, '?'), @as(c_int, '+'), @as(c_int, '*'), @as(c_int, '^') => {
@@ -8345,7 +8368,7 @@ pub export fn tintin_match_data(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) 
                                             break :blk_2;
                                         },
                                         @as(c_int, '{') => {
-                                            pte = get_arg_in_braces(ses, pte + @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2))))), @ptrCast(@alignCast(&buf)), GET_ALL);
+                                            pte = skip_arg_in_braces(ses, pte + @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2))))), GET_ALL);
                                             break :blk_2;
                                         },
                                         else => {
@@ -8365,6 +8388,189 @@ pub export fn tintin_match_data(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) 
                     break :blk;
                 },
                 else => {
+                    pte += 1;
+                    break :blk;
+                },
+            }
+        }
+    }
+    return flag;
+}
+pub export fn init_mask(arg_ttre: [*c]struct_ttre_data, arg_raw: [*c]u8, arg_txt: [*c]u8) void {
+    var ttre = arg_ttre;
+    _ = &ttre;
+    var raw = arg_raw;
+    _ = &raw;
+    var txt = arg_txt;
+    _ = &txt;
+    if (raw != null) {
+        ttre.*.raw = raw;
+        ttre.*.raw_mask = string_mask(raw);
+    }
+    if (txt != null) {
+        ttre.*.txt = txt;
+        ttre.*.txt_mask = string_mask(txt);
+    }
+}
+pub export fn string_mask(arg_exp_1: [*c]u8) c_longlong {
+    var exp_1 = arg_exp_1;
+    _ = &exp_1;
+    var pte: [*c]u8 = undefined;
+    _ = &pte;
+    var flag: c_longlong = 0;
+    _ = &flag;
+    pte = exp_1;
+    while (@as(c_int, pte.*) != 0) {
+        flag |= mask_table[@as(u8, @truncate(@as(c_uint, @bitCast(@as(c_int, pte.*)))))];
+        pte += 1;
+    }
+    return flag;
+}
+pub export fn tintin_string_mask(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) c_longlong {
+    var ses = arg_ses;
+    _ = &ses;
+    var exp_1 = arg_exp_1;
+    _ = &exp_1;
+    var pte: [*c]u8 = undefined;
+    _ = &pte;
+    var flag: c_longlong = 0;
+    _ = &flag;
+    var caseless: u8 = 0;
+    _ = &caseless;
+    pte = exp_1;
+    while (@as(c_int, pte.*) != 0) {
+        if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pte) != 0)) {
+            pte += 1;
+            if (caseless == 0) {
+                flag |= mask_table[@as(u8, @truncate(@as(c_uint, @bitCast(@as(c_int, pte.*)))))];
+            }
+            pte += 1;
+            continue;
+        }
+        blk: {
+            switch (@as(c_int, pte[0])) {
+                @as(c_int, '\\') => {
+                    if (@as(c_int, pte[1]) == 0) {
+                        pte += 1;
+                        break :blk;
+                    }
+                    pte += 2;
+                    break :blk;
+                },
+                @as(c_int, '{') => {
+                    pte = skip_arg_in_braces(ses, pte, GET_ALL);
+                    break :blk;
+                },
+                @as(c_int, ','), @as(c_int, '.') => {
+                    flag |= mask_table[@as(u8, @truncate(@as(c_uint, @bitCast(@as(c_int, pte.*)))))];
+                    pte += 1;
+                    break :blk;
+                },
+                @as(c_int, '['), @as(c_int, ']'), @as(c_int, '('), @as(c_int, ')'), @as(c_int, '|'), @as(c_int, '?'), @as(c_int, '+'), @as(c_int, '*'), @as(c_int, '^') => {
+                    pte += 1;
+                    break :blk;
+                },
+                @as(c_int, '$') => {
+                    pte += 1;
+                    break :blk;
+                },
+                @as(c_int, '%') => {
+                    blk_1: {
+                        switch (@as(c_int, pte[1])) {
+                            @as(c_int, '0'),
+                            @as(c_int, '1'),
+                            @as(c_int, '2'),
+                            @as(c_int, '3'),
+                            @as(c_int, '4'),
+                            @as(c_int, '5'),
+                            @as(c_int, '6'),
+                            @as(c_int, '7'),
+                            @as(c_int, '8'),
+                            @as(c_int, '9') => {
+                                pte += if (is_digit(pte[2]) != 0) @as(usize, 3) else @as(usize, 2);
+                                break :blk_1;
+                            },
+                            @as(c_int, 'a'),
+                            @as(c_int, 'A'),
+                            @as(c_int, 'c'),
+                            @as(c_int, 'd'),
+                            @as(c_int, 'D'),
+                            @as(c_int, 'p'),
+                            @as(c_int, 'P'),
+                            @as(c_int, 's'),
+                            @as(c_int, 'S'),
+                            @as(c_int, 'u'),
+                            @as(c_int, 'U'),
+                            @as(c_int, 'w'),
+                            @as(c_int, 'W'),
+                            @as(c_int, '*'),
+                            @as(c_int, '+'),
+                            @as(c_int, '.'),
+                            @as(c_int, '?') => {
+                                pte += 2;
+                                break :blk_1;
+                            },
+                            @as(c_int, 'i') => {
+                                pte += 2;
+                                caseless = 1;
+                                break :blk_1;
+                            },
+                            @as(c_int, 'I') => {
+                                pte += 2;
+                                caseless = 0;
+                                break :blk_1;
+                            },
+                            @as(c_int, '%') => {
+                                pte += 2;
+                                break :blk_1;
+                            },
+                            @as(c_int, '!') => {
+                                blk_2: {
+                                    switch (@as(c_int, pte[2])) {
+                                        @as(c_int, 'a'),
+                            @as(c_int, 'A'),
+                            @as(c_int, 'c'),
+                            @as(c_int, 'd'),
+                            @as(c_int, 'D'),
+                            @as(c_int, 'p'),
+                            @as(c_int, 'P'),
+                            @as(c_int, 's'),
+                            @as(c_int, 'S'),
+                            @as(c_int, 'u'),
+                            @as(c_int, 'U'),
+                            @as(c_int, 'w'),
+                            @as(c_int, 'W'),
+                            @as(c_int, '*'),
+                            @as(c_int, '+'),
+                            @as(c_int, '.'),
+                            @as(c_int, '?') => {
+                                            pte += 3;
+                                            break :blk_2;
+                                        },
+                                        @as(c_int, '{') => {
+                                            pte = skip_arg_in_braces(ses, pte + @as(usize, 2), GET_ALL);
+                                            break :blk_2;
+                                        },
+                                        else => {
+                                            pte += 1;
+                                            break :blk_2;
+                                        },
+                                    }
+                                }
+                                break :blk_1;
+                            },
+                            else => {
+                                pte += 1;
+                                break :blk_1;
+                            },
+                        }
+                    }
+                    break :blk;
+                },
+                else => {
+                    if (caseless == 0) {
+                        flag |= mask_table[@as(u8, @truncate(@as(c_uint, @bitCast(@as(c_int, pte.*)))))];
+                    }
                     pte += 1;
                     break :blk;
                 },
@@ -8396,6 +8602,8 @@ pub export fn tintin_regex_compile(arg_ses: [*c]struct_session, arg_node: [*c]st
     _ = &i;
     var errorcode: c_int = undefined;
     _ = &errorcode;
+    var mask: c_longlong = 0;
+    _ = &mask;
     pti = exp_1;
     pto = @ptrCast(@alignCast(&out));
     if (node != null) {
@@ -8432,6 +8640,7 @@ pub export fn tintin_regex_compile(arg_ses: [*c]struct_session, arg_node: [*c]st
                 ref.* += 1;
                 break :blk tmp;
             }).*;
+            mask |= mask_table[@as(u8, @truncate(@as(c_uint, @bitCast(@as(c_int, pti.*)))))];
             blk: {
                 switch (@as(c_int, pti.*)) {
                     @as(c_int, '\\'), @as(c_int, '['), @as(c_int, ']'), @as(c_int, '('), @as(c_int, ')'), @as(c_int, '|'), @as(c_int, '.'), @as(c_int, '?'), @as(c_int, '+'), @as(c_int, '*'), @as(c_int, '$'), @as(c_int, '^') => {
@@ -8704,6 +8913,7 @@ pub export fn tintin_regex_compile(arg_ses: [*c]struct_session, arg_node: [*c]st
                     break :blk;
                 },
                 @as(c_int, ',') => {
+                    mask |= mask_table[@as(u8, @truncate(@as(c_uint, @bitCast(@as(c_int, pti.*)))))];
                     (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
@@ -8718,6 +8928,7 @@ pub export fn tintin_regex_compile(arg_ses: [*c]struct_session, arg_node: [*c]st
                     break :blk;
                 },
                 @as(c_int, '.') => {
+                    mask |= mask_table[@as(u8, @truncate(@as(c_uint, @bitCast(@as(c_int, pti.*)))))];
                     (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
@@ -8789,11 +9000,17 @@ pub export fn tintin_regex_compile(arg_ses: [*c]struct_session, arg_node: [*c]st
                                 break :blk_1;
                             },
                             @as(c_int, 'i') => {
+                                if (node != null) {
+                                    node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 3));
+                                }
                                 pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
                                 pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@constCast("(?i)"))))))));
                                 break :blk_1;
                             },
                             @as(c_int, 'I') => {
+                                if (node != null) {
+                                    node.*.flags &= ~(@as(c_int, 1) << @intCast(@as(c_int, 3)));
+                                }
                                 pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
                                 pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@constCast("(?-i)"))))))));
                                 break :blk_1;
@@ -9009,6 +9226,9 @@ pub export fn tintin_regex_compile(arg_ses: [*c]struct_session, arg_node: [*c]st
                     break :blk;
                 },
                 else => {
+                    if ((node != null) and ((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 3)))) == 0)) {
+                        mask |= mask_table[@as(u8, @truncate(@as(c_uint, @bitCast(@as(c_int, pti.*)))))];
+                    }
                     (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
@@ -9031,6 +9251,7 @@ pub export fn tintin_regex_compile(arg_ses: [*c]struct_session, arg_node: [*c]st
     }
     regex = pcre2_compile_8(@ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&out))))), @bitCast(@as(c_long, @divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(&out)))))), @sizeOf(u8)))), @bitCast(@as(c_int, comp_option)), &errorcode, &erroroffset, null);
     if ((node != null) and (regex != null)) {
+        node.*.mask = mask;
         _ = pcre2_jit_compile_8(regex, PCRE2_JIT_COMPLETE);
     }
     return regex;
@@ -9278,15 +9499,15 @@ pub extern fn script_writer(ses: [*c]struct_session, str: [*c]u8) [*c]u8;
 pub extern fn script_viewer(ses: [*c]struct_session, str: [*c]u8) [*c]u8;
 pub extern fn do_delay(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn do_function(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
-pub extern fn check_all_actions(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
-pub extern fn check_all_actions_multi(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
+pub extern fn check_all_actions(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_actions_multi(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8, buf: [*c]u8) void;
 pub extern fn check_all_aliases(ses: [*c]struct_session, input: [*c]u8) [*c]struct_listnode;
 pub extern fn check_all_buttons(ses: [*c]struct_session, row: c_short, col: c_short, arg1: [*c]u8, arg2: [*c]u8, word: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_gags(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_highlights(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_prompts(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) c_int;
-pub extern fn check_all_substitutions(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
-pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_gags(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_highlights(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_prompts(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) c_int;
+pub extern fn check_all_substitutions(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
+pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
 pub extern fn mainloop() void;
 pub extern fn init_cpu() void;
 pub extern fn show_cpu(ses: [*c]struct_session) void;
@@ -9336,6 +9557,8 @@ pub extern fn koi8_to_utf8(input: [*c]u8, output: [*c]u8) c_int;
 pub extern fn utf8_to_koi8(input: [*c]u8, output: [*c]u8) c_int;
 pub extern fn fansi_to_utf8(input: [*c]u8, output: [*c]u8) c_int;
 pub extern fn is_euc_head(ses: [*c]struct_session, str: [*c]u8) c_int;
+pub extern fn skip_arg_in_braces(ses: [*c]struct_session, string: [*c]u8, flag: c_int) [*c]u8;
+pub extern var mask_table: [256]c_longlong;
 pub extern fn get_euc_size(ses: [*c]struct_session, str: [*c]u8) c_int;
 pub extern fn get_euc_width(ses: [*c]struct_session, str: [*c]u8, width: [*c]c_int) c_int;
 pub extern fn is_big5(str: [*c]u8) c_int;
