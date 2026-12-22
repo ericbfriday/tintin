@@ -146,9 +146,17 @@ re-run the offsetof audit described in the manifest.
   Python 3 and OpenSSL and uses only local listeners and a temporary home.
   Chat transfers and keepalive timing still lack runtime coverage.
 
+* `5cadd27` completes chunk 9 and restores the loop, list range, map legend,
+  formatting and highlight behavior exercised by the upstream validator.
+  `tt++ -H -l validate` reports zero failures on Linux. The validator uses
+  a local `validate.h` if present and otherwise uses the bundled copy. Run it
+  in a trusted directory because the validator is an executable TinTin script.
+  `tests/validate.sh` runs both paths, checks pack/unpack and rejects malformed
+  headers. All eleven suites and the loopback tests pass on Zig 0.16.0.
+  The width of the interactive regex demo still needs comparison on a real terminal.
+
 ### Open work
 
-Finish the remaining chunk 9 data and validation commands. Complete chunk 10
-including nested variables, classes, diagnostics and
+Complete chunk 10 including nested variables, classes, diagnostics and
 input handling. Review buffer sizes, check shared struct offsets, and compare
 the remaining semantic changes against `f640973` before claiming parity.
