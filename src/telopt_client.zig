@@ -8007,13 +8007,17 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
             retval = inflate(ses.*.mccp2, Z_SYNC_FLUSH);
             while (true) {
                 switch (retval) {
-                    -@as(c_int, 5) => {
+                    Z_BUF_ERROR => {
                         if (ses.*.mccp2.*.avail_out == @as(uInt, 0)) {
                             gtd.*.mccp_len *= 2;
                             gtd.*.mccp_buf = @ptrCast(@alignCast(realloc(@ptrCast(@alignCast(gtd.*.mccp_buf)), @bitCast(@as(c_long, gtd.*.mccp_len)))));
                             ses.*.mccp2.*.avail_out = @bitCast(@as(c_int, @divTrunc(gtd.*.mccp_len, @as(c_int, 2))));
                             ses.*.mccp2.*.next_out = gtd.*.mccp_buf + @as(usize, @bitCast(@as(isize, @intCast(@divTrunc(gtd.*.mccp_len, @as(c_int, 2))))));
                             continue :inflate_loop;
+                        } else if (ses.*.mccp2.*.avail_in == 0) {
+                            // After an exact fill the retry can have nothing left to drain.
+                            cplen = gtd.*.mccp_len - @as(c_int, @intCast(ses.*.mccp2.*.avail_out));
+                            cpsrc = gtd.*.mccp_buf;
                         } else {
                             tintin_puts2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
                             tintin_puts2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#COMPRESSION ERROR, Z_BUF_ERROR, DISABLING MCCP2."))))))));
@@ -8046,7 +8050,7 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                         _ = inflateEnd(ses.*.mccp2);
                         free(@ptrCast(@alignCast(ses.*.mccp2)));
                         ses.*.mccp2 = null;
-                        _ = client_translate_telopts(ses, gtd.*.mccp_buf, cnt);
+                        if (cnt != 0) ses.*.read_len = client_translate_telopts(ses, gtd.*.mccp_buf, cnt);
                         break;
                     },
                     else => {
@@ -8080,7 +8084,7 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                 ses.*.mccp4 = null;
                 cpsrc = src;
                 cplen = 0;
-            } else if (output.pos == output.size) {
+            } else if (zretval != 0 and output.pos == output.size) {
                 gtd.*.mccp_len *= 2;
                 gtd.*.mccp_buf = @ptrCast(@alignCast(realloc(@ptrCast(@alignCast(gtd.*.mccp_buf)), @bitCast(@as(c_long, gtd.*.mccp_len)))));
                 output.dst = @ptrCast(gtd.*.mccp_buf);
@@ -8093,7 +8097,7 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                 cplen = cplen - @as(c_int, @intCast(input.pos));
                 _ = ZSTD_freeDStream(ses.*.mccp4);
                 ses.*.mccp4 = null;
-                _ = client_translate_telopts(ses, gtd.*.mccp_buf, cnt);
+                if (cnt != 0) ses.*.read_len = client_translate_telopts(ses, gtd.*.mccp_buf, cnt);
             } else { // Z_OK equivalent
                 ses.*.mccp4_in +%= @bitCast(cplen);
                 ses.*.mccp4_out +%= @intCast(output.pos);
@@ -8172,20 +8176,22 @@ pub export fn client_translate_telopts(arg_ses: [*c]struct_session, arg_src: [*c
                         break;
                     }
                     if ((cplen >= iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].size) and !(memcmp(@ptrCast(@alignCast(cpsrc)), @ptrCast(@alignCast(iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].code)), @bitCast(@as(c_long, iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].size))) != 0)) {
-                        skip = iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].func.?(ses, cplen, cpsrc);
-                        if (iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].func == client_init_mccp2) {
-                            if ((ses.*.mccp2 != null) or (ses.*.mccp4 != null)) {
-                                client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("ERROR: MCCP %d IS ALREADY ENABLED"))))))), @as(c_int, if (ses.*.mccp2 != null) 2 else 4));
-                            }
+                        const handler = iac_client_table[@intCast(cnt)].func.?;
+                        skip = handler(ses, cplen, cpsrc);
+                        if (handler == client_init_mccp2 or handler == client_init_mccp4) {
+                            // The complete marker consumes any prefix saved from the last read.
+                            ses.*.read_len = 0;
                             pop_call();
-                            return client_translate_telopts(ses, cpsrc + @as(usize, @bitCast(@as(isize, @intCast(skip)))), cplen - skip);
-                        }
-                        if (iac_client_table[@bitCast(@as(isize, @intCast(cnt)))].func == client_init_mccp4) {
-                            if ((ses.*.mccp2 != null) or (ses.*.mccp4 != null)) {
-                                client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("ERROR: MCCP %d IS ALREADY ENABLED"))))))), @as(c_int, if (ses.*.mccp2 != null) 2 else 4));
-                            }
-                            pop_call();
-                            return client_translate_telopts(ses, cpsrc + @as(usize, @bitCast(@as(isize, @intCast(skip)))), cplen - skip);
+                            if (skip == cplen) return 0;
+                            // Parsing decompressed output reuses read_buf. Keep the original
+                            // bytes alive for any plaintext following the end of the stream.
+                            const allocator = @import("std").heap.c_allocator;
+                            const payload = allocator.dupe(u8, cpsrc[@intCast(skip)..@intCast(cplen)]) catch {
+                                tintin_puts2(ses, @constCast("#MCCP: FAILED TO COPY INPUT."));
+                                return 0;
+                            };
+                            defer allocator.free(payload);
+                            return client_translate_telopts(ses, payload.ptr, cplen - skip);
                         }
                         break;
                     }

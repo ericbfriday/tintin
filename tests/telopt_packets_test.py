@@ -82,8 +82,8 @@ def test_split_telnet_command():
 
 
 def test_new_environ_consumes_every_variable():
-    request = IAC + SB + NEW_ENVIRON + b"\x01\x00CLIENT_NAME\x00MTTS" + IAC + SE
-    output, _ = exchange([request + b"after\n"], replies=[b"\x00CLIENT_NAME\x01", b"\x00MTTS\x01"])
+    request = IAC + SB + NEW_ENVIRON + b"\x01\x00CLIENT_NAME\x00CLIENT_VERSION\x00MTTS" + IAC + SE
+    output, _ = exchange([request + b"after\n"], replies=[b"\x00CLIENT_NAME\x01", b"\x00CLIENT_VERSION\x012.02.62b", b"\x00MTTS\x01"])
     once(output, b"after")
     assert b"MTTS" not in output, output
 
@@ -103,6 +103,35 @@ def test_mccp2_resize():
     once(output, b"LAST_ROW", b"PLAIN_AGAIN")
 
 
+def test_mccp2_exact_fill():
+    packer = zlib.compressobj()
+    text = b"x" * 63 + b"\n"
+    first = packer.compress(text * 256) + packer.flush(zlib.Z_SYNC_FLUSH)
+    second = packer.compress(b"STILL_COMPRESSED\n") + packer.flush(zlib.Z_SYNC_FLUSH)
+    output, _ = exchange([START_MCCP2 + first, second])
+    assert b"COMPRESSION ERROR" not in output and output.count(text) == 256, output[-400:]
+    once(output, b"STILL_COMPRESSED")
+
+
+def test_mccp2_split_start():
+    packer = zlib.compressobj()
+    compressed = packer.compress(b"AFTER_START\n") + packer.flush(zlib.Z_SYNC_FLUSH)
+    output, _ = exchange([START_MCCP2[:3], START_MCCP2[3:] + compressed])
+    once(output, b"AFTER_START")
+
+
+def test_mccp2_inline_tail():
+    output, _ = exchange([START_MCCP2 + zlib.compress(b"y" * 60 + b"\n") + b"AFTER_END\n"])
+    once(output, b"y" * 60, b"AFTER_END")
+
+
+def test_telnet_command_across_compression_end():
+    compressed = zlib.compress(b"before\n" + IAC)
+    output, _ = exchange([START_MCCP2 + compressed + WILL + UNKNOWN + b"after\n"],
+                         replies=[IAC + DONT + UNKNOWN])
+    once(output, b"before", b"after")
+
+
 def test_mccp2_split_stream():
     packer = zlib.compressobj()
     first = packer.compress(b"alpha\nbeta\n") + packer.flush(zlib.Z_SYNC_FLUSH)
@@ -110,6 +139,16 @@ def test_mccp2_split_stream():
     output, _ = exchange([START_MCCP2 + first[:7], first[7:], second])
     assert b"COMPRESSION ERROR" not in output, output
     once(output, b"alpha", b"beta", b"gamma")
+
+
+def test_mccp4_exact_fill_and_tail():
+    marker = IAC + SB + b"\x58\x02zstd" + IAC + SE
+    row = b"z" * 63 + b"\n"
+    # zstd.compress(row * 256), precomputed so the tests work on Python < 3.14.
+    frame = bytes.fromhex("28b52ffd60003f8d0000207a7a0a7a03007e7f083c1890b0248005")
+    output, _ = exchange([marker[:6], marker[6:] + frame + b"POST_ZSTD\n"])
+    assert b"COMPRESSION ERROR" not in output and output.count(row) == 256, output[-400:]
+    once(output, b"POST_ZSTD")
 
 
 def test_eof_does_not_replay():

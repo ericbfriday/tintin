@@ -177,8 +177,15 @@ re-run the offsetof audit described in the manifest.
   requires both diagnostics, the next script command and a successful exit.
   All 14 unit tests, 15 black-box suites and loopback checks pass on Linux.
 
+* `3f16278` integrates the Telnet parser, MCCP2 retry, NEW-ENVIRON, MSDP
+  and EOF fixes. Follow-up changes preserve bytes across split compression
+  markers and stream endings and handle exact output buffer fills for
+  zlib and Zstandard. These intentionally correct upstream packet loss.
+  Run `python3 tests/telopt_packets_test.py` separately after building.
+  All 14 local packet tests passed alongside the unit, script and TLS tests.
+
 ### Open work
 
-The independent review identified remaining Telnet, MCCP2, EOF, scrollback,
-log reopening, list and variable changes against `f640973`. Interactive terminal
+The review identified remaining scrollback, log reopening, list and
+variable changes against `f640973`. Interactive terminal
 behavior, chat transfers, keepalive timing and macOS remain unverified.
