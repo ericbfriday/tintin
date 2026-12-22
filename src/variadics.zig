@@ -274,7 +274,7 @@ const h = struct {
 pub fn chat_socket_printf(arg0: anytype, format: [*c]const u8, args: anytype) void {
     const buddy = castPtr(missing.struct_chat_data, arg0);
     // C truncates at BUFFER_SIZE / 3
-    var buf: [50000 / 3]u8 = undefined;
+    var buf: [missing.BUFFER_SIZE / 3]u8 = undefined;
     const len = @call(.auto, snprintf, .{ &buf[0], buf.len, format } ++ promoteTuple(args));
     if (len <= 0) {
         return;
@@ -334,7 +334,7 @@ pub fn port_socket_printf(arg0: anytype, arg1: anytype, format: [*c]const u8, ar
     const ses = castPtr(missing.struct_session, arg0);
     const buddy = castPtr(missing.struct_port_data, arg1);
     // C truncates at BUFFER_SIZE / 3
-    var buf: [50000 / 3]u8 = undefined;
+    var buf: [missing.BUFFER_SIZE / 3]u8 = undefined;
     const len = @call(.auto, snprintf, .{ &buf[0], buf.len, format } ++ promoteTuple(args));
     if (len <= 0) {
         return;
@@ -348,7 +348,7 @@ pub fn port_telnet_printf(arg0: anytype, arg1: anytype, arg2: anytype, format: [
     const ses = castPtr(missing.struct_session, arg0);
     const buddy = castPtr(missing.struct_port_data, arg1);
     const length: usize = @intCast(arg2);
-    var buf: [50000]u8 = undefined; // BUFFER_SIZE
+    var buf: [missing.BUFFER_SIZE]u8 = undefined; // BUFFER_SIZE
     const size = @call(.auto, snprintf, .{ &buf[0], buf.len, format } ++ promoteTuple(args));
     if (size <= 0) {
         return;
@@ -367,14 +367,14 @@ pub fn port_printf(arg0: anytype, format: [*c]const u8, args: anytype) void {
         return;
     }
     // C truncates at BUFFER_SIZE / 2 - strlen(prefix) - 5
-    var buf: [50000 / 2]u8 = undefined;
+    var buf: [missing.BUFFER_SIZE / 2]u8 = undefined;
     const max_len: usize = buf.len - h.strlen(ses.*.port.*.prefix) - 5;
     const len = @call(.auto, snprintf, .{ &buf[0], max_len, format } ++ promoteTuple(args));
     if (len <= 0) {
         return;
     }
 
-    var tmp: [50000]u8 = undefined; // BUFFER_SIZE
+    var tmp: [missing.BUFFER_SIZE]u8 = undefined; // BUFFER_SIZE
 
     _ = snprintf(&tmp[0], tmp.len, "%s%s", ses.*.port.*.prefix, @as([*c]u8, &buf[0]));
 
@@ -398,14 +398,14 @@ pub fn port_log_printf(arg0: anytype, arg1: anytype, format: [*c]const u8, args:
         return;
     }
     // C truncates at BUFFER_SIZE / 2 - strlen(prefix) - strlen(name) - strlen(ip) - 7
-    var buf: [50000 / 2]u8 = undefined;
+    var buf: [missing.BUFFER_SIZE / 2]u8 = undefined;
     const max_len: usize = buf.len - h.strlen(ses.*.port.*.prefix) - h.strlen(buddy.*.name) - h.strlen(buddy.*.ip) - 7;
     const len = @call(.auto, snprintf, .{ &buf[0], max_len, format } ++ promoteTuple(args));
     if (len <= 0) {
         return;
     }
 
-    var tmp: [50000]u8 = undefined; // BUFFER_SIZE
+    var tmp: [missing.BUFFER_SIZE]u8 = undefined; // BUFFER_SIZE
 
     _ = snprintf(&tmp[0], tmp.len, "%s%s@%s %s", ses.*.port.*.prefix, buddy.*.name, buddy.*.ip, @as([*c]u8, &buf[0]));
 
@@ -424,7 +424,7 @@ pub fn port_log_printf(arg0: anytype, arg1: anytype, format: [*c]const u8, args:
 
 pub fn arachnos_devel(arg0: anytype, format: [*c]const u8, args: anytype) void {
     const ses = castPtr(missing.struct_session, arg0);
-    var buf: [100000]u8 = undefined; // STRING_SIZE
+    var buf: [missing.STRING_SIZE]u8 = undefined; // STRING_SIZE
     const len = @call(.auto, snprintf, .{ &buf[0], buf.len, format } ++ promoteTuple(args));
     if (len <= 0) {
         return;
@@ -434,7 +434,7 @@ pub fn arachnos_devel(arg0: anytype, format: [*c]const u8, args: anytype) void {
 
 pub fn arachnos_mudlist(arg0: anytype, format: [*c]const u8, args: anytype) void {
     const ses = castPtr(missing.struct_session, arg0);
-    var buf: [100000]u8 = undefined; // STRING_SIZE
+    var buf: [missing.STRING_SIZE]u8 = undefined; // STRING_SIZE
     const len = @call(.auto, snprintf, .{ &buf[0], buf.len, format } ++ promoteTuple(args));
     if (len <= 0) {
         return;
@@ -446,7 +446,7 @@ pub fn arachnos_mudlist(arg0: anytype, format: [*c]const u8, args: anytype) void
 
 pub fn msdp_update_all(arg0: anytype, format: [*c]const u8, args: anytype) void {
     const arg_var = castPtr(u8, arg0);
-    var buf: [100000]u8 = undefined; // STRING_SIZE
+    var buf: [missing.STRING_SIZE]u8 = undefined; // STRING_SIZE
     const len = @call(.auto, snprintf, .{ &buf[0], buf.len, format } ++ promoteTuple(args));
     if (len <= 0) {
         return;
@@ -473,7 +473,7 @@ pub fn msdp_update_varf(arg0: anytype, arg1: anytype, arg2: anytype, format: [*c
     const ses = castPtr(missing.struct_session, arg0);
     const buddy = castPtr(missing.struct_port_data, arg1);
     const arg_var = castPtr(u8, arg2);
-    var buf: [100000]u8 = undefined; // STRING_SIZE
+    var buf: [missing.STRING_SIZE]u8 = undefined; // STRING_SIZE
     const len = @call(.auto, snprintf, .{ &buf[0], buf.len, format } ++ promoteTuple(args));
     if (len <= 0) {
         return;

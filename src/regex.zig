@@ -7976,7 +7976,7 @@ pub export fn match(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_exp_1: [*c
     var sub = arg_sub;
     _ = &sub;
     if (sub != 0) {
-        var expbuf: [100000]u8 = undefined;
+        var expbuf: [BUFFER_SIZE]u8 = undefined;
         _ = &expbuf;
         _ = substitute(ses, exp_1, @ptrCast(@alignCast(&expbuf)), sub);
         return tintin_regex_compare(ses, null, str, @ptrCast(@alignCast(&expbuf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED | PCRE2_ENDANCHORED))), 0);
@@ -7995,9 +7995,9 @@ pub export fn find(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_exp_1: [*c]
     var flag = arg_flag;
     _ = &flag;
     if ((sub & ((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))))) != 0) {
-        var expbuf: [100000]u8 = undefined;
+        var expbuf: [BUFFER_SIZE]u8 = undefined;
         _ = &expbuf;
-        var strbuf: [100000]u8 = undefined;
+        var strbuf: [BUFFER_SIZE]u8 = undefined;
         _ = &strbuf;
         _ = substitute(ses, str, @ptrCast(@alignCast(&strbuf)), (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
         _ = substitute(ses, exp_1, @ptrCast(@alignCast(&expbuf)), (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
@@ -8175,7 +8175,7 @@ pub export fn check_one_regex(arg_ses: [*c]struct_session, arg_node: [*c]struct_
     _ = &exp_1;
     var str: [*c]u8 = undefined;
     _ = &str;
-    var result: [100000]u8 = undefined;
+    var result: [BUFFER_SIZE]u8 = undefined;
     _ = &result;
     if ((ttre != null) and (node.*.mask != 0)) {
         if (@as(c_int, node.*.arg1[0]) == @as(c_int, '~')) {
@@ -8590,7 +8590,7 @@ pub export fn tintin_regex_compile(arg_ses: [*c]struct_session, arg_node: [*c]st
     _ = &exp_1;
     var comp_option = arg_comp_option;
     _ = &comp_option;
-    var out: [100000]u8 = undefined;
+    var out: [BUFFER_SIZE]u8 = undefined;
     _ = &out;
     var pti: [*c]u8 = undefined;
     _ = &pti;

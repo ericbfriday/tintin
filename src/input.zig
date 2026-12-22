@@ -7468,7 +7468,7 @@ pub export fn read_line(arg_input: [*c]u8, arg_len: c_int) void {
     _ = &input;
     var len = arg_len;
     _ = &len;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
     var size: c_int = undefined;
     _ = &size;
@@ -7634,7 +7634,7 @@ pub export fn check_key(arg_input: [*c]u8, arg_len: c_int) c_int {
     _ = &input;
     var len = arg_len;
     _ = &len;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
     var root: [*c]struct_listroot = undefined;
     _ = &root;
@@ -8340,7 +8340,7 @@ pub export fn str_convert_meta(arg_input: [*c]u8, arg_eol: c_int) [*c]u8 {
     var eol = arg_eol;
     _ = &eol;
     const static_local_buf = struct {
-        var buf: [50000]u8 = @import("std").mem.zeroes([50000]u8);
+        var buf: [BUFFER_SIZE]u8 = @import("std").mem.zeroes([BUFFER_SIZE]u8);
     };
     _ = &static_local_buf;
     convert_meta(input, @ptrCast(@alignCast(&static_local_buf.buf)), eol);
@@ -8351,7 +8351,7 @@ pub export fn echo_command(arg_ses: [*c]struct_session, arg_line: [*c]u8) void {
     _ = &ses;
     var line = arg_line;
     _ = &line;
-    var buffer: [50000]u8 = undefined;
+    var buffer: [BUFFER_SIZE]u8 = undefined;
     _ = &buffer;
     var split: c_int = @intFromBool((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 13)))) == (@as(c_int, 1) << @intCast(@as(c_int, 13))));
     _ = &split;

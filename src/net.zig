@@ -7800,7 +7800,7 @@ pub export fn write_line_mud(arg_ses: [*c]struct_session, arg_line: [*c]u8, arg_
         return;
     }
     if (!((ses.*.telopts & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) and ((ses.*.charset & ((((((((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 10)))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | (@as(c_int, 1) << @intCast(@as(c_int, 7)))) | (@as(c_int, 1) << @intCast(@as(c_int, 8)))) | (@as(c_int, 1) << @intCast(@as(c_int, 9)))) | (@as(c_int, 1) << @intCast(@as(c_int, 11))))) != 0)) {
-        var buf: [50000]u8 = undefined;
+        var buf: [BUFFER_SIZE]u8 = undefined;
         _ = &buf;
         size = utf8_to_all(ses, line, @ptrCast(@alignCast(&buf)), size);
         _ = memcpy(@ptrCast(@alignCast(line)), @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&buf))))), @bitCast(@as(c_long, size)));
@@ -7833,7 +7833,7 @@ pub export fn write_line_mud(arg_ses: [*c]struct_session, arg_line: [*c]u8, arg_
 pub export fn read_buffer_mud(arg_ses: [*c]struct_session) c_int {
     var ses = arg_ses;
     _ = &ses;
-    var buffer: [50000]u8 = undefined;
+    var buffer: [BUFFER_SIZE]u8 = undefined;
     _ = &buffer;
     var size: c_int = undefined;
     _ = &size;
@@ -7967,7 +7967,7 @@ pub export fn process_more_output(arg_ses: [*c]struct_session, arg_append: [*c]u
     _ = &append;
     var prompt = arg_prompt;
     _ = &prompt;
-    var line: [100000]u8 = undefined;
+    var line: [STRING_SIZE]u8 = undefined;
     _ = &line;
     var readmud_1: c_int = ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 7)));
     _ = &readmud_1;
@@ -8009,7 +8009,7 @@ pub export fn process_one_line(arg_ses: [*c]struct_session, arg_linebuf: [*c]u8,
     _ = &linebuf;
     var prompt = arg_prompt;
     _ = &prompt;
-    var temp: [100000]u8 = undefined;
+    var temp: [STRING_SIZE]u8 = undefined;
     _ = &temp;
     var str_len_1: c_int = undefined;
     _ = &str_len_1;

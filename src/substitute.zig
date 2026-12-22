@@ -11972,7 +11972,7 @@ pub export fn is_variable(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_int {
     _ = &str;
     var root: [*c]struct_listroot = undefined;
     _ = &root;
-    var temp: [50000]u8 = undefined;
+    var temp: [BUFFER_SIZE]u8 = undefined;
     _ = &temp;
     var ptt: [*c]u8 = undefined;
     _ = &ptt;
@@ -12012,7 +12012,7 @@ pub export fn is_function(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_int {
     _ = &ses;
     var str = arg_str;
     _ = &str;
-    var temp: [50000]u8 = undefined;
+    var temp: [BUFFER_SIZE]u8 = undefined;
     _ = &temp;
     var ptt: [*c]u8 = undefined;
     _ = &ptt;

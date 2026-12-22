@@ -7663,7 +7663,7 @@ pub export fn search_base_node(arg_root: [*c]struct_listroot, arg_variable: [*c]
     _ = &root;
     var variable = arg_variable;
     _ = &variable;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     _ = get_arg_to_brackets(root.*.ses, variable, @ptrCast(@alignCast(&name)));
     return search_node_list(root, @ptrCast(@alignCast(&name)));
@@ -7673,7 +7673,7 @@ pub export fn search_nest_node(arg_root: [*c]struct_listroot, arg_variable: [*c]
     _ = &root;
     var variable = arg_variable;
     _ = &variable;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     var arg: [*c]u8 = undefined;
     _ = &arg;
@@ -7701,7 +7701,7 @@ pub export fn search_nest_node_path(arg_root: [*c]struct_listroot, arg_variable:
     _ = &path;
     var node: [*c]struct_listnode = undefined;
     _ = &node;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     var arg: [*c]u8 = undefined;
     _ = &arg;
@@ -7741,7 +7741,7 @@ pub export fn search_nest_node_ses(arg_ses: [*c]struct_session, arg_variable: [*
     _ = &ses;
     var variable = arg_variable;
     _ = &variable;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     var arg: [*c]u8 = undefined;
     _ = &arg;
@@ -7792,7 +7792,7 @@ pub export fn search_nest_index(arg_root: [*c]struct_listroot, arg_variable: [*c
     _ = &root;
     var variable = arg_variable;
     _ = &variable;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     var arg: [*c]u8 = undefined;
     _ = &arg;
@@ -7856,7 +7856,7 @@ pub export fn delete_nest_node(arg_root: [*c]struct_listroot, arg_variable: [*c]
     _ = &root;
     var variable = arg_variable;
     _ = &variable;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     var arg: [*c]u8 = undefined;
     _ = &arg;
@@ -7883,7 +7883,7 @@ pub export fn delete_nest_node_with_wild(arg_root: [*c]struct_listroot, arg_vari
     _ = &root;
     var variable = arg_variable;
     _ = &variable;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     var arg: [*c]u8 = undefined;
     _ = &arg;
@@ -7947,7 +7947,7 @@ fn nest_size_emit_all(mode: NestSizeMode, root: [*c]struct_listroot, result: [*c
 // size query (upstream 2.02.62 dropped the old "size + 1, 0 = none" encoding).
 fn nest_size_common(arg_root: [*c]struct_listroot, variable: [*c]u8, result: [*c][*c]u8, mode: NestSizeMode) c_int {
     var root = arg_root;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     const name_ptr: [*c]u8 = @ptrCast(&name);
     var node: [*c]struct_listnode = undefined;
 
@@ -18417,7 +18417,7 @@ pub export fn set_nest_node_ses_inner(arg_ses: [*c]struct_session, arg_arg1: [*c
     _ = &root;
     var arg: [*c]u8 = undefined;
     _ = &arg;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("set_nest_node_ses(%p, %s, %s, .{})"))))), .{ses, arg1, arg2});
     arg = get_arg_to_brackets(ses, arg1, @ptrCast(@alignCast(&name)));
@@ -18532,9 +18532,9 @@ pub export fn set_nest_node(arg_root: [*c]struct_listroot, arg_arg1: [*c]u8, arg
     _ = &node;
     var arg: [*c]u8 = undefined;
     _ = &arg;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
-    push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("set_nest_node(%p, %s, %s, .{})"))))), .{root, arg1, arg2});
+    push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("set_nest_node(%p, %s, %s)"))))), .{root, arg1, arg2});
     arg = get_arg_to_brackets(root.*.ses, arg1, @ptrCast(@alignCast(&name)));
     if ((root.*.ses.*.event_flags & (@as(c_int, 1) << @intCast(@as(c_int, 18)))) != 0) {
         _ = check_all_events(root.*.ses, @as(c_int, 1) << @intCast(@as(c_int, 18)), 1, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("VARIABLE UPDATE %s"))))), .{@as([*c]u8, @ptrCast(@alignCast(&name))), @as([*c]u8, @ptrCast(@alignCast(&name))), arg2, arg1});
@@ -18594,9 +18594,9 @@ pub export fn add_nest_node(arg_root: [*c]struct_listroot, arg_arg1: [*c]u8, arg
     _ = &node;
     var arg: [*c]u8 = undefined;
     _ = &arg;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
-    push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("add_nest_node(%p, %s, %s, .{})"))))), .{root, arg1, arg2});
+    push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("add_nest_node(%p, %s, %s)"))))), .{root, arg1, arg2});
     arg = get_arg_to_brackets(root.*.ses, arg1, @ptrCast(@alignCast(&name)));
     if ((root.*.ses.*.event_flags & (@as(c_int, 1) << @intCast(@as(c_int, 18)))) != 0) {
         _ = check_all_events(root.*.ses, @as(c_int, 1) << @intCast(@as(c_int, 18)), 1, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("VARIABLE UPDATE %s"))))), .{@as([*c]u8, @ptrCast(@alignCast(&name))), @as([*c]u8, @ptrCast(@alignCast(&name))), arg2, arg1});
@@ -18642,7 +18642,9 @@ pub export fn set_nest_node_ses(ses: [*c]struct_session, arg1: [*c]u8, format: [
     var args = @cVaStart();
     var arg2: [*c]u8 = null;
     if (vasprintf(&arg2, format, @as(va_list, @ptrCast(&args))) == -1) {
+        @cVaEnd(&args);
         syserr_printf(ses, "set_nest_node_ses: vasprintf", .{});
+        return null;
     }
     @cVaEnd(&args);
     defer free(@ptrCast(arg2));
@@ -18653,7 +18655,9 @@ pub export fn add_nest_node_ses(ses: [*c]struct_session, arg1: [*c]u8, format: [
     var args = @cVaStart();
     var arg2: [*c]u8 = null;
     if (vasprintf(&arg2, format, @as(va_list, @ptrCast(&args))) == -1) {
+        @cVaEnd(&args);
         syserr_printf(ses, "add_nest_node_ses: vasprintf", .{});
+        return null;
     }
     @cVaEnd(&args);
     defer free(@ptrCast(arg2));

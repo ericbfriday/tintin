@@ -7603,7 +7603,7 @@ pub export fn logit(arg_ses: [*c]struct_session, arg_txt: [*c]u8, arg_file: [*c]
     _ = &file;
     var flags = arg_flags;
     _ = &flags;
-    var out: [50000]u8 = undefined;
+    var out: [BUFFER_SIZE]u8 = undefined;
     _ = &out;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("logit(%p,%p,%p,%d)"))))))), .{ses, txt, file, flags});
     if ((@as(c_int, ses.*.log.*.stamp_strf.*) != 0) and (((ses.*.log.*.mode & (@as(c_int, 1) << @intCast(@as(c_int, 8)))) != 0) or (file == ses.*.log.*.file))) {
@@ -7642,7 +7642,7 @@ pub export fn write_html_header(arg_ses: [*c]struct_session, arg_fp: [*c]FILE) v
     _ = &ses;
     var fp = arg_fp;
     _ = &fp;
-    var header: [50000]u8 = undefined;
+    var header: [BUFFER_SIZE]u8 = undefined;
     _ = &header;
     _ = sprintf(@ptrCast(@alignCast(&header)), "<!DOCTYPE html>\n<html>\n<head>\n<meta http-equiv='content-type' content='text/html; charset=%s'>\n<meta name='viewport' content='width=device-width, initial-scale=1.0'>\n<style type='text/css'>\nbody {font-family:Consolas;font-size:12pt}\na {text-decoration:none}\na:link {color:#06b}\na:visited {color:#6b0}\na:hover {text-decoration:underline}\na:active {color:#b06}\n</style>\n<body bgcolor='#000000'>\n</head>\n<pre>\n<span style='background-color:#000'><span style='color:#FFF'>\n", get_charset_html(ses));
     _ = fputs(@ptrCast(@alignCast(&header)), fp);
@@ -7654,7 +7654,7 @@ pub export fn vt102_to_html(arg_ses: [*c]struct_session, arg_txt: [*c]u8, arg_ou
     _ = &txt;
     var out = arg_out;
     _ = &out;
-    var tmp: [50000]u8 = undefined;
+    var tmp: [BUFFER_SIZE]u8 = undefined;
     _ = &tmp;
     var pti: [*c]u8 = undefined;
     _ = &pti;

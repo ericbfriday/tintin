@@ -7964,7 +7964,7 @@ pub export fn test_gmcp(arg_ses: [*c]struct_session, arg_buf: [*c]u8) void {
     _ = &ses;
     var buf = arg_buf;
     _ = &buf;
-    var mod: [50000]u8 = undefined;
+    var mod: [BUFFER_SIZE]u8 = undefined;
     _ = &mod;
     var cplen: c_int = sprintf(@ptrCast(@alignCast(&mod)), "%c%c%c%s%c%c", IAC, SB, TELOPT_GMCP, buf, IAC, SE);
     _ = &cplen;
@@ -8640,7 +8640,7 @@ pub export fn client_recv_sb_ttype(arg_ses: [*c]struct_session, arg_cplen: c_int
         return 6;
     }
     if ((ses.*.telopts & (@as(c_int, 1) << @intCast(@as(c_int, 8)))) != 0) {
-        var mtts: [50000]u8 = undefined;
+        var mtts: [BUFFER_SIZE]u8 = undefined;
         _ = &mtts;
         _ = sprintf(@ptrCast(@alignCast(&mtts)), "MTTS %d", get_mtts_val(ses));
         telnet_printf(ses, @bitCast(@as(c_uint, @truncate(@as(usize, 6) +% strlen(@ptrCast(@alignCast(&mtts)))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%s%c%c"))))))), IAC, SB, TELOPT_TTYPE, @as(c_int, 0), @as([*c]u8, @ptrCast(@alignCast(&mtts))), IAC, SE);
@@ -8822,9 +8822,9 @@ pub export fn client_recv_sb_mssp(arg_ses: [*c]struct_session, arg_cplen: c_int,
     _ = &cplen;
     var src = arg_src;
     _ = &src;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
     var pto: [*c]u8 = undefined;
     _ = &pto;
@@ -10019,9 +10019,9 @@ pub export fn client_recv_sb_charset(arg_ses: [*c]struct_session, arg_cplen: c_i
     _ = &cplen;
     var src = arg_src;
     _ = &src;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
     var pto: [*c]u8 = undefined;
     _ = &pto;
@@ -10144,11 +10144,11 @@ pub export fn client_recv_sb_new_environ(arg_ses: [*c]struct_session, arg_cplen:
     _ = &cplen;
     var src = arg_src;
     _ = &src;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
     var sub1: [100]u8 = undefined;
     _ = &sub1;
@@ -10320,11 +10320,11 @@ pub export fn client_recv_sb_zmp(arg_ses: [*c]struct_session, arg_cplen: c_int, 
     _ = &cplen;
     var src = arg_src;
     _ = &src;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
     var pto: [*c]u8 = undefined;
     _ = &pto;

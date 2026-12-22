@@ -8751,7 +8751,7 @@ pub export fn update_daemon() void {
             show_message(gtd.*.ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#DAEMON UPDATE: UNATTACHING {%s} DUE TO SELECT ERROR."))))))), .{gtd.*.attach_file});
         } else if (rv > @as(c_int, 0)) {
             if (__darwin_fd_isset(gtd.*.attach_sock, &read_fd) != 0) {
-                var buffer: [50000]u8 = undefined;
+                var buffer: [BUFFER_SIZE]u8 = undefined;
                 _ = &buffer;
                 gtd.*.time_daemon = gtd.*.time + @as(time_t, 10);
                 rv = @truncate(read(gtd.*.attach_sock, @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&buffer))))), @bitCast(@as(c_long, BUFFER_SIZE - @as(c_int, 1)))));

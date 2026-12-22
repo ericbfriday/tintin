@@ -8094,7 +8094,7 @@ pub export fn view_script(arg_ses: [*c]struct_session, arg_root: [*c]struct_scri
     var token: [*c]struct_scriptnode = undefined;
     _ = &token;
     const static_local_buf = struct {
-        var buf: [100000]u8 = @import("std").mem.zeroes([100000]u8);
+        var buf: [STRING_SIZE]u8 = @import("std").mem.zeroes([STRING_SIZE]u8);
     };
     _ = &static_local_buf;
     token = root.*.next;
@@ -8429,11 +8429,11 @@ pub export fn addlooptoken(arg_root: [*c]struct_scriptroot, arg_lvl: c_int, arg_
     _ = &str;
     var data: [*c]struct_scriptdata = undefined;
     _ = &data;
-    var min: [50000]u8 = undefined;
+    var min: [BUFFER_SIZE]u8 = undefined;
     _ = &min;
-    var max: [50000]u8 = undefined;
+    var max: [BUFFER_SIZE]u8 = undefined;
     _ = &max;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
     data = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_scriptdata))));
     str = get_arg_in_braces(root.*.ses, str, @ptrCast(@alignCast(&min)), GET_ONE);
@@ -8459,7 +8459,7 @@ pub export fn addswitchtoken(arg_root: [*c]struct_scriptroot, arg_lvl: c_int, ar
     _ = &str;
     var data: [*c]struct_scriptdata = undefined;
     _ = &data;
-    var arg: [50000]u8 = undefined;
+    var arg: [BUFFER_SIZE]u8 = undefined;
     _ = &arg;
     data = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_scriptdata))));
     str = get_arg_in_braces(root.*.ses, str, @ptrCast(@alignCast(&arg)), GET_ONE);
@@ -8477,9 +8477,9 @@ pub export fn resetlooptoken(arg_ses: [*c]struct_session, arg_token: [*c]struct_
     _ = &token;
     var str: [*c]u8 = undefined;
     _ = &str;
-    var min: [50000]u8 = undefined;
+    var min: [BUFFER_SIZE]u8 = undefined;
     _ = &min;
-    var max: [50000]u8 = undefined;
+    var max: [BUFFER_SIZE]u8 = undefined;
     _ = &max;
     str = token.*.unnamed_0.data.*.cpy;
     str = get_arg_in_braces(ses, str, @ptrCast(@alignCast(&min)), GET_ONE);
@@ -8521,7 +8521,7 @@ pub export fn addforeachtoken(arg_root: [*c]struct_scriptroot, arg_lvl: c_int, a
     _ = &data;
     var arg: [*c]u8 = undefined;
     _ = &arg;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
     arg = str_dup(str);
     str = get_arg_in_braces(root.*.ses, str, arg, GET_ONE);
@@ -8576,7 +8576,7 @@ pub export fn handlereturntoken(arg_ses: [*c]struct_session, arg_token: [*c]stru
     _ = &ses;
     var token = arg_token;
     _ = &token;
-    var arg: [50000]u8 = undefined;
+    var arg: [BUFFER_SIZE]u8 = undefined;
     _ = &arg;
     _ = substitute(ses, token.*.str, @ptrCast(@alignCast(&arg)), (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (gtd.*.script_index == @as(c_int, 0)) {
@@ -8592,7 +8592,7 @@ pub export fn handleswitchtoken(arg_ses: [*c]struct_session, arg_token: [*c]stru
     _ = &ses;
     var token = arg_token;
     _ = &token;
-    var arg: [50000]u8 = undefined;
+    var arg: [BUFFER_SIZE]u8 = undefined;
     _ = &arg;
     _ = mathexp(ses, token.*.str, @ptrCast(@alignCast(&arg)), 0);
     {
@@ -8608,7 +8608,7 @@ pub export fn get_arg_foreach(arg_root: [*c]struct_scriptroot, arg_token: [*c]st
     var token = arg_token;
     _ = &token;
     const static_local_buf = struct {
-        var buf: [50000]u8 = @import("std").mem.zeroes([50000]u8);
+        var buf: [BUFFER_SIZE]u8 = @import("std").mem.zeroes([BUFFER_SIZE]u8);
     };
     _ = &static_local_buf;
     token.*.unnamed_0.data.*.arg = get_arg_in_braces(root.*.ses, token.*.unnamed_0.data.*.arg, @ptrCast(@alignCast(&static_local_buf.buf)), GET_ALL);
@@ -8630,9 +8630,9 @@ pub export fn addparsetoken(arg_root: [*c]struct_scriptroot, arg_lvl: c_int, arg
     _ = &str;
     var data: [*c]struct_scriptdata = undefined;
     _ = &data;
-    var arg: [50000]u8 = undefined;
+    var arg: [BUFFER_SIZE]u8 = undefined;
     _ = &arg;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
     str = get_arg_in_braces(root.*.ses, str, @ptrCast(@alignCast(&arg)), GET_ONE);
     str = get_arg_in_braces(root.*.ses, str, @ptrCast(@alignCast(&@"var")), GET_ONE);
@@ -8652,7 +8652,7 @@ pub export fn resetparsetoken(arg_ses: [*c]struct_session, arg_token: [*c]struct
     _ = &token;
     var str: [*c]u8 = undefined;
     _ = &str;
-    var arg: [50000]u8 = undefined;
+    var arg: [BUFFER_SIZE]u8 = undefined;
     _ = &arg;
     str = token.*.unnamed_0.data.*.cpy;
     str = sub_arg_in_braces(ses, str, @ptrCast(@alignCast(&arg)), GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
@@ -8706,11 +8706,11 @@ pub export fn addregextoken(arg_root: [*c]struct_scriptroot, arg_lvl: c_int, arg
     _ = &str;
     var regex: [*c]struct_script_regex = undefined;
     _ = &regex;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
-    var arg2: [50000]u8 = undefined;
+    var arg2: [BUFFER_SIZE]u8 = undefined;
     _ = &arg2;
-    var arg3: [50000]u8 = undefined;
+    var arg3: [BUFFER_SIZE]u8 = undefined;
     _ = &arg3;
     str = get_arg_in_braces(root.*.ses, str, @ptrCast(@alignCast(&arg1)), GET_ONE);
     str = get_arg_in_braces(root.*.ses, str, @ptrCast(@alignCast(&arg2)), GET_ONE);
@@ -9114,7 +9114,7 @@ pub export fn write_script(arg_ses: [*c]struct_session, arg_root: [*c]struct_scr
     var token: [*c]struct_scriptnode = undefined;
     _ = &token;
     const static_local_buf = struct {
-        var buf: [100000]u8 = @import("std").mem.zeroes([100000]u8);
+        var buf: [STRING_SIZE]u8 = @import("std").mem.zeroes([STRING_SIZE]u8);
     };
     _ = &static_local_buf;
     token = root.*.next;

@@ -8554,7 +8554,7 @@ pub export fn process_sb_ttype_is(arg_ses: [*c]struct_session, arg_buddy: [*c]st
     _ = &src;
     var srclen = arg_srclen;
     _ = &srclen;
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
     var pto: [*c]u8 = undefined;
     _ = &pto;
@@ -8715,9 +8715,9 @@ pub export fn process_sb_new_environ(arg_ses: [*c]struct_session, arg_buddy: [*c
     _ = &src;
     var srclen = arg_srclen;
     _ = &srclen;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
     var pto: [*c]u8 = undefined;
     _ = &pto;
@@ -8833,7 +8833,7 @@ pub export fn process_sb_charset(arg_ses: [*c]struct_session, arg_buddy: [*c]str
     _ = &src;
     var srclen = arg_srclen;
     _ = &srclen;
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
     var pto: [*c]u8 = undefined;
     _ = &pto;
@@ -8910,9 +8910,9 @@ pub export fn process_sb_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
     _ = &src;
     var srclen = arg_srclen;
     _ = &srclen;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
     var pto: [*c]u8 = undefined;
     _ = &pto;
@@ -9022,7 +9022,7 @@ pub export fn process_sb_gmcp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
     _ = &src;
     var srclen = arg_srclen;
     _ = &srclen;
-    var out: [50000]u8 = undefined;
+    var out: [BUFFER_SIZE]u8 = undefined;
     _ = &out;
     var outlen: c_int = undefined;
     _ = &outlen;
@@ -9045,7 +9045,7 @@ pub export fn process_do_mssp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
     _ = &src;
     var srclen = arg_srclen;
     _ = &srclen;
-    var buffer: [50000]u8 = @import("std").mem.zeroes([50000]u8);
+    var buffer: [BUFFER_SIZE]u8 = @import("std").mem.zeroes([BUFFER_SIZE]u8);
     _ = &buffer;
     _ = cat_sprintf(@ptrCast(@alignCast(&buffer)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%s%c%s"))))))), MSSP_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("NAME"))))))), MSSP_VAL, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TINTIN COMMANDER"))))))));
     _ = cat_sprintf(@ptrCast(@alignCast(&buffer)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%s%c%d"))))))), MSSP_VAR, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("PLAYERS"))))))), MSSP_VAL, ses.*.port.*.total);

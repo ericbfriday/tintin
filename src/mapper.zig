@@ -7638,11 +7638,11 @@ pub export fn show_vtmap(arg_ses: [*c]struct_session, arg_clear: c_int) void {
     _ = &ses;
     var clear = arg_clear;
     _ = &clear;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
-    var out: [50000]u8 = undefined;
+    var out: [BUFFER_SIZE]u8 = undefined;
     _ = &out;
-    var tmp: [50000]u8 = undefined;
+    var tmp: [BUFFER_SIZE]u8 = undefined;
     _ = &tmp;
     var ptb: [*c]u8 = undefined;
     _ = &ptb;
@@ -8531,7 +8531,7 @@ pub export fn map_exitflag(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg
     _ = &arg2;
     var arg3 = arg_arg3;
     _ = &arg3;
-    var arg4: [50000]u8 = undefined;
+    var arg4: [BUFFER_SIZE]u8 = undefined;
     _ = &arg4;
     var exit_1: [*c]struct_exit_data = undefined;
     _ = &exit_1;
@@ -8760,7 +8760,7 @@ pub export fn map_get(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
     _ = &room;
     var exit_1: [*c]struct_exit_data = undefined;
     _ = &exit_1;
-    var exits: [50000]u8 = undefined;
+    var exits: [BUFFER_SIZE]u8 = undefined;
     _ = &exits;
     arg = sub_arg_in_braces(ses, arg, arg1, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     arg = sub_arg_in_braces(ses, arg, arg2, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
@@ -9163,7 +9163,7 @@ pub export fn map_landmark(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg
     _ = &arg2;
     var arg3 = arg_arg3;
     _ = &arg3;
-    var arg4: [50000]u8 = undefined;
+    var arg4: [BUFFER_SIZE]u8 = undefined;
     _ = &arg4;
     var root: [*c]struct_listroot = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_LANDMARK];
     _ = &root;
@@ -9417,7 +9417,7 @@ pub export fn map_list(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
     _ = &arg3;
     var room: [*c]struct_room_data = undefined;
     _ = &room;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
     var vnum: c_int = undefined;
     _ = &vnum;
@@ -9464,9 +9464,9 @@ pub export fn map_map(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
     _ = &arg2;
     var arg3 = arg_arg3;
     _ = &arg3;
-    var tmp: [50000]u8 = undefined;
+    var tmp: [BUFFER_SIZE]u8 = undefined;
     _ = &tmp;
-    var arg4: [50000]u8 = undefined;
+    var arg4: [BUFFER_SIZE]u8 = undefined;
     _ = &arg4;
     var logfile: [*c]FILE = null;
     _ = &logfile;
@@ -9876,7 +9876,7 @@ pub export fn map_offset(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
     var arg3 = arg_arg3;
     _ = &arg3;
     if (arg != null) {
-        var arg4: [50000]u8 = undefined;
+        var arg4: [BUFFER_SIZE]u8 = undefined;
         _ = &arg4;
         arg = sub_arg_in_braces(ses, arg, arg1, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
         arg = sub_arg_in_braces(ses, arg, arg2, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
@@ -9924,9 +9924,9 @@ pub export fn map_read(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
     _ = &room;
     var exit_1: [*c]struct_exit_data = undefined;
     _ = &exit_1;
-    var buffer: [50000]u8 = undefined;
+    var buffer: [BUFFER_SIZE]u8 = undefined;
     _ = &buffer;
-    var file: [50000]u8 = undefined;
+    var file: [BUFFER_SIZE]u8 = undefined;
     _ = &file;
     var cptr: [*c]u8 = undefined;
     _ = &cptr;
@@ -10208,7 +10208,7 @@ pub export fn map_roomflag(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg
     _ = &arg3;
     var str: [*c]u8 = undefined;
     _ = &str;
-    var arg4: [50000]u8 = undefined;
+    var arg4: [BUFFER_SIZE]u8 = undefined;
     _ = &arg4;
     var flag: c_int = 0;
     _ = &flag;
@@ -10489,7 +10489,7 @@ pub export fn map_terrain(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
     _ = &arg2;
     var arg3 = arg_arg3;
     _ = &arg3;
-    var arg4: [50000]u8 = undefined;
+    var arg4: [BUFFER_SIZE]u8 = undefined;
     _ = &arg4;
     var root: [*c]struct_listroot = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_TERRAIN];
     _ = &root;
@@ -11880,11 +11880,11 @@ pub export fn search_keywords(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_
     _ = &out;
     var @"var" = arg_var;
     _ = &@"var";
-    var buf: [9][50000]u8 = undefined;
+    var buf: [9][BUFFER_SIZE]u8 = undefined;
     _ = &buf;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
-    var arg2: [50000]u8 = undefined;
+    var arg2: [BUFFER_SIZE]u8 = undefined;
     _ = &arg2;
     var str: [*c]u8 = undefined;
     _ = &str;
@@ -11973,9 +11973,9 @@ pub export fn map_search_compile(arg_ses: [*c]struct_session, arg_arg: [*c]u8, a
     _ = &arg;
     var @"var" = arg_var;
     _ = &@"var";
-    var tmp: [50000]u8 = undefined;
+    var tmp: [BUFFER_SIZE]u8 = undefined;
     _ = &tmp;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
     var ptb: [*c]u8 = undefined;
     _ = &ptb;
@@ -12037,7 +12037,7 @@ pub export fn map_search_compile(arg_ses: [*c]struct_session, arg_arg: [*c]u8, a
         free(@ptrCast(@alignCast(search.*.exit_list)));
     }
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&buf))).*) != 0) {
-        var exit_1: [50000]u8 = undefined;
+        var exit_1: [BUFFER_SIZE]u8 = undefined;
         _ = &exit_1;
         ptb = @ptrCast(@alignCast(&buf));
         tmp[@as(c_int, 0)] = 0;
@@ -12119,7 +12119,7 @@ pub export fn map_search_compile(arg_ses: [*c]struct_session, arg_arg: [*c]u8, a
     }
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&buf)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&buf))).*) != 0) {
-        var flags: [50000]u8 = undefined;
+        var flags: [BUFFER_SIZE]u8 = undefined;
         _ = &flags;
         var ptf: [*c]u8 = undefined;
         _ = &ptf;
@@ -12210,7 +12210,7 @@ pub export fn match_room(arg_ses: [*c]struct_session, arg_vnum: c_int, arg_searc
     if (search.*.exit_dirs != 0) {
         var arg: [*c]u8 = undefined;
         _ = &arg;
-        var exit_1: [50000]u8 = undefined;
+        var exit_1: [BUFFER_SIZE]u8 = undefined;
         _ = &exit_1;
         if (!(strcmp(search.*.exit_list, "{*}") != 0)) {
             if (search.*.exit_dirs != (room.*.exit_dirs | @as(c_longlong, 1))) {
@@ -12293,11 +12293,11 @@ pub export fn find_location(arg_ses: [*c]struct_session, arg_arg: [*c]u8) c_int 
     _ = &arg;
     var dir: [*c]struct_listnode = undefined;
     _ = &dir;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
-    var arg2: [50000]u8 = undefined;
+    var arg2: [BUFFER_SIZE]u8 = undefined;
     _ = &arg2;
-    var arg3: [50000]u8 = undefined;
+    var arg3: [BUFFER_SIZE]u8 = undefined;
     _ = &arg3;
     var x: c_int = undefined;
     _ = &x;
@@ -12354,9 +12354,9 @@ pub export fn find_path(arg_ses: [*c]struct_session, arg_arg: [*c]u8) c_int {
     _ = &arg;
     var exit_1: [*c]struct_exit_data = undefined;
     _ = &exit_1;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
-    var arg2: [50000]u8 = undefined;
+    var arg2: [BUFFER_SIZE]u8 = undefined;
     _ = &arg2;
     var room: c_int = undefined;
     _ = &room;
@@ -12383,7 +12383,7 @@ pub export fn find_room(arg_ses: [*c]struct_session, arg_arg: [*c]u8) c_int {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
     var node: [*c]struct_listnode = undefined;
     _ = &node;
@@ -14636,7 +14636,7 @@ pub export fn shortest_path(arg_ses: [*c]struct_session, arg_run: c_int, arg_del
     _ = &delay;
     var arg = arg_arg;
     _ = &arg;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
     var exit_1: [*c]struct_exit_data = undefined;
     _ = &exit_1;
@@ -15449,7 +15449,7 @@ pub export fn exit_edit(arg_ses: [*c]struct_session, arg_exit_1: [*c]struct_exit
     _ = &arg2;
     var arg3 = arg_arg3;
     _ = &arg3;
-    var arg4: [50000]u8 = undefined;
+    var arg4: [BUFFER_SIZE]u8 = undefined;
     _ = &arg4;
     var rev_exit: [*c]struct_exit_data = null;
     _ = &rev_exit;
@@ -15601,9 +15601,9 @@ pub export fn map_legend_index(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg
     _ = &head;
     var tail = arg_tail;
     _ = &tail;
-    var esc: [50000]u8 = undefined;
+    var esc: [BUFFER_SIZE]u8 = undefined;
     _ = &esc;
-    var raw: [50000]u8 = undefined;
+    var raw: [BUFFER_SIZE]u8 = undefined;
     _ = &raw;
     var cnt: c_int = undefined;
     _ = &cnt;

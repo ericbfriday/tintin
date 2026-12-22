@@ -8234,7 +8234,7 @@ pub export fn scan_csv(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_arg: [
     _ = &arg1;
     var arg2 = arg_arg2;
     _ = &arg2;
-    var line: [100000]u8 = undefined;
+    var line: [STRING_SIZE]u8 = undefined;
     _ = &line;
     var i: c_int = undefined;
     _ = &i;
@@ -8382,7 +8382,7 @@ pub export fn scan_file(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_arg: 
     _ = &arg1;
     var arg2 = arg_arg2;
     _ = &arg2;
-    var line: [100000]u8 = undefined;
+    var line: [STRING_SIZE]u8 = undefined;
     _ = &line;
     var str_out: [*c]u8 = undefined;
     _ = &str_out;
@@ -8449,7 +8449,7 @@ pub export fn scan_forward(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_ar
     _ = &arg1;
     var arg2 = arg_arg2;
     _ = &arg2;
-    var line: [100000]u8 = undefined;
+    var line: [STRING_SIZE]u8 = undefined;
     _ = &line;
     var lnf: [*c]u8 = undefined;
     _ = &lnf;
@@ -8493,7 +8493,7 @@ pub export fn scan_json(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_arg: 
     _ = &src;
     var pto: [*c]u8 = undefined;
     _ = &pto;
-    var mod: [100000]u8 = undefined;
+    var mod: [STRING_SIZE]u8 = undefined;
     _ = &mod;
     var i: c_int = undefined;
     _ = &i;
@@ -8857,7 +8857,7 @@ pub export fn scan_tsv(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_arg: [
     _ = &arg1;
     var arg2 = arg_arg2;
     _ = &arg2;
-    var line: [100000]u8 = undefined;
+    var line: [STRING_SIZE]u8 = undefined;
     _ = &line;
     var i: c_int = undefined;
     _ = &i;
@@ -8936,7 +8936,7 @@ pub export fn scan_txt(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_arg: [
     _ = &arg1;
     var arg2 = arg_arg2;
     _ = &arg2;
-    var line: [100000]u8 = undefined;
+    var line: [STRING_SIZE]u8 = undefined;
     _ = &line;
     while (fgets(@ptrCast(@alignCast(&line)), @divTrunc(BUFFER_SIZE, @as(c_int, 2)), fp) != null) {
         arg = strchr(@ptrCast(@alignCast(&line)), '\r');
@@ -9038,7 +9038,7 @@ pub export fn do_scan(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    var cmd: [50000]u8 = undefined;
+    var cmd: [BUFFER_SIZE]u8 = undefined;
     _ = &cmd;
     var fp: [*c]FILE = null;
     _ = &fp;

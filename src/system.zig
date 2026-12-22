@@ -944,9 +944,9 @@ pub export fn do_script(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     _ = &arg4;
     var cptr: [*c]u8 = undefined;
     _ = &cptr;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
-    var tmp: [50000]u8 = undefined;
+    var tmp: [BUFFER_SIZE]u8 = undefined;
     _ = &tmp;
     var script: ?*FILE = undefined;
     _ = &script;
@@ -1043,7 +1043,7 @@ pub export fn do_textin(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     _ = &arg4;
     var fp: ?*FILE = undefined;
     _ = &fp;
-    var buffer: [50000]u8 = undefined;
+    var buffer: [BUFFER_SIZE]u8 = undefined;
     _ = &buffer;
     var cptr: [*c]u8 = undefined;
     _ = &cptr;

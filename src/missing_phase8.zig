@@ -7985,9 +7985,9 @@ pub export fn tintin2msdp(arg_str: [*c]u8, arg_out: [*c]u8) c_int {
     _ = &pto;
     var ptv: [*c]u8 = undefined;
     _ = &ptv;
-    var @"var": [50000]u8 = undefined;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
-    var val: [50000]u8 = undefined;
+    var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
     var nest: c_int = undefined;
     _ = &nest;
@@ -8298,9 +8298,9 @@ pub export fn port_call(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     _ = &sock;
     var @"error": c_int = undefined;
     _ = &@"error";
-    var host: [50000]u8 = undefined;
+    var host: [BUFFER_SIZE]u8 = undefined;
     _ = &host;
-    var port: [50000]u8 = undefined;
+    var port: [BUFFER_SIZE]u8 = undefined;
     _ = &port;
     var address: [*c]struct_addrinfo = undefined;
     _ = &address;

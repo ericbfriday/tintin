@@ -8114,9 +8114,9 @@ pub fn ssl_check_cert(arg_ses: [*c]struct_session, arg_ssl_ses: gnutls_session_t
     _ = &ses;
     var ssl_ses = arg_ssl_ses;
     _ = &ssl_ses;
-    var filename: [50000]u8 = undefined;
+    var filename: [BUFFER_SIZE]u8 = undefined;
     _ = &filename;
-    var buf2: [50000]u8 = undefined;
+    var buf2: [BUFFER_SIZE]u8 = undefined;
     _ = &buf2;
     var t: time_t = undefined;
     _ = &t;
@@ -8166,7 +8166,7 @@ pub fn ssl_check_cert(arg_ses: [*c]struct_session, arg_ssl_ses: gnutls_session_t
             t -= gnutls_x509_crt_get_expiration_time(oldcert);
             if ((err != null) or (t < @as(time_t, (-@as(c_int, 31) * @as(c_int, 24)) * @as(c_int, 3600)))) {
                 if (err != null) {
-                    var temp: [50000]u8 = undefined;
+                    var temp: [BUFFER_SIZE]u8 = undefined;
                     _ = &temp;
                     _ = sprintf(@ptrCast(@alignCast(&temp)), "CERTIFICATE MISMATCH, AND NEW ");
                     _ = strcat(@ptrCast(@alignCast(&temp)), err);
@@ -8227,7 +8227,7 @@ pub export fn do_ssl(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    var temp: [50000]u8 = undefined;
+    var temp: [BUFFER_SIZE]u8 = undefined;
     _ = &temp;
     _ = substitute(ses, arg, @ptrCast(@alignCast(&temp)), (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     arg = @ptrCast(@alignCast(&temp));
@@ -8300,9 +8300,9 @@ pub fn save_cert(arg_ses: [*c]struct_session, arg_cert: gnutls_x509_crt_t, arg_n
     _ = &cert;
     var new = arg_new;
     _ = &new;
-    var filename: [50000]u8 = undefined;
+    var filename: [BUFFER_SIZE]u8 = undefined;
     _ = &filename;
-    var buf: [100000]u8 = undefined;
+    var buf: [STRING_SIZE]u8 = undefined;
     _ = &buf;
     var fp: [*c]FILE = undefined;
     _ = &fp;
@@ -8352,9 +8352,9 @@ pub fn diff_certs(arg_c1: gnutls_x509_crt_t, arg_c2: gnutls_x509_crt_t) callconv
     _ = &c1;
     var c2 = arg_c2;
     _ = &c2;
-    var buf1: [100000]u8 = undefined;
+    var buf1: [STRING_SIZE]u8 = undefined;
     _ = &buf1;
-    var buf2: [100000]u8 = undefined;
+    var buf2: [STRING_SIZE]u8 = undefined;
     _ = &buf2;
     var len1: usize = undefined;
     _ = &len1;

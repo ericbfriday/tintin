@@ -7904,7 +7904,7 @@ pub export fn substitute_speedwalk(arg_ses: [*c]struct_session, arg_input: [*c]u
     _ = &output;
     var num: [100]u8 = undefined;
     _ = &num;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     var pti: [*c]u8 = undefined;
     _ = &pti;
@@ -8012,7 +8012,7 @@ pub export fn parse_tintin_command(arg_ses: [*c]struct_session, arg_input: [*c]u
     _ = &ses;
     var input = arg_input;
     _ = &input;
-    var line: [50000]u8 = undefined;
+    var line: [BUFFER_SIZE]u8 = undefined;
     _ = &line;
     var sesptr: [*c]struct_session = undefined;
     _ = &sesptr;
@@ -9130,7 +9130,7 @@ pub export fn write_mud(arg_ses: [*c]struct_session, arg_command_1: [*c]u8, arg_
     _ = &command_1;
     var flags = arg_flags;
     _ = &flags;
-    var output: [50000]u8 = undefined;
+    var output: [BUFFER_SIZE]u8 = undefined;
     _ = &output;
     var size: c_int = undefined;
     _ = &size;

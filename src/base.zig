@@ -681,7 +681,7 @@ pub export fn str_to_base252z(arg_in: [*c]u8, arg_out: [*c]u8, arg_size: usize) 
     _ = &out;
     var size = arg_size;
     _ = &size;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
     var len: c_int = undefined;
     _ = &len;
@@ -697,7 +697,7 @@ pub export fn base252z_to_str(arg_in: [*c]u8, arg_out: [*c]u8, arg_size: usize) 
     _ = &out;
     var size = arg_size;
     _ = &size;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
     var len: c_int = undefined;
     _ = &len;

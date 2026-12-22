@@ -7984,7 +7984,7 @@ pub export fn split_show(arg_ses: [*c]struct_session, arg_prompt: [*c]u8, arg_ro
     _ = &row_str;
     var col_str = arg_col_str;
     _ = &col_str;
-    var buf1: [50000]u8 = undefined;
+    var buf1: [BUFFER_SIZE]u8 = undefined;
     _ = &buf1;
     var row: c_int = undefined;
     _ = &row;

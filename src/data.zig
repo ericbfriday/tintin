@@ -7755,7 +7755,7 @@ pub export fn delete_node_with_wild(arg_ses: [*c]struct_session, arg_type: c_int
     _ = &root;
     var node: [*c]struct_listnode = undefined;
     _ = &node;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
     var index_1: c_int = undefined;
     _ = &index_1;
@@ -9294,7 +9294,7 @@ pub export fn do_info(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     var cnt: c_int = undefined;
     _ = &cnt;

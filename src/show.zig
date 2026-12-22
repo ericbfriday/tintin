@@ -7872,7 +7872,7 @@ pub export fn tintin_puts3(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_
         ses = gtd.*.ses;
     }
     if (ses.*.line_capturefile != null) {
-        var buf: [50000]u8 = undefined;
+        var buf: [BUFFER_SIZE]u8 = undefined;
         _ = &buf;
         _ = substitute(ses, string, @ptrCast(@alignCast(&buf)), @as(c_int, 1) << @intCast(@as(c_int, 2)));
         if (ses.*.line_captureindex == @as(c_int, 1)) {

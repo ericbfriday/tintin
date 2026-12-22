@@ -775,7 +775,7 @@ pub export fn get_number(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_longdou
     _ = &str;
     var val: c_longdouble = undefined;
     _ = &val;
-    var result: [40000]u8 = undefined;
+    var result: [tintin_c.BUFFER_SIZE]u8 = undefined;
     _ = &result;
     val = mathexp(ses, str, @as([*c]u8, @ptrCast(@alignCast(&result[@as(usize, @intCast(0))]))), @as(c_int, 0));
     return val;
@@ -787,7 +787,7 @@ pub export fn get_ulong(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_ulonglon
     _ = &str;
     var val: c_ulonglong = undefined;
     _ = &val;
-    var result: [40000]u8 = undefined;
+    var result: [tintin_c.BUFFER_SIZE]u8 = undefined;
     _ = &result;
     val = @as(c_ulonglong, @intFromFloat(mathexp(ses, str, @as([*c]u8, @ptrCast(@alignCast(&result[@as(usize, @intCast(0))]))), @as(c_int, 0))));
     return val;
@@ -799,7 +799,7 @@ pub export fn get_double(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_longdou
     _ = &str;
     var val: c_longdouble = undefined;
     _ = &val;
-    var result: [40000]u8 = undefined;
+    var result: [tintin_c.BUFFER_SIZE]u8 = undefined;
     _ = &result;
     val = mathexp(ses, str, @as([*c]u8, @ptrCast(@alignCast(&result[@as(usize, @intCast(0))]))), @as(c_int, 1));
     return val;
@@ -821,7 +821,7 @@ pub export fn mathswitch(arg_ses: [*c]struct_session, arg_left: [*c]u8, arg_righ
     const ses = arg_ses;
     const left = arg_left;
     const right = arg_right;
-    var shift: [40000]u8 = undefined;
+    var shift: [tintin_c.BUFFER_SIZE]u8 = undefined;
     _ = sprintf(&shift, "%s == %s", left, right);
     return get_number(ses, &shift);
 }

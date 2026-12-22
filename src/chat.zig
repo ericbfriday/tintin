@@ -7605,7 +7605,7 @@ pub export fn chat_forward_session(arg_ses: [*c]struct_session, arg_linelog: [*c
     _ = &ses;
     var linelog = arg_linelog;
     _ = &linelog;
-    var tmp: [50000]u8 = undefined;
+    var tmp: [BUFFER_SIZE]u8 = undefined;
     _ = &tmp;
     var buddy: [*c]struct_chat_data = undefined;
     _ = &buddy;
@@ -7631,7 +7631,7 @@ pub export fn chat_accept(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     _ = &cnt;
     var buddy: [*c]struct_chat_data = undefined;
     _ = &buddy;
-    var path: [50000]u8 = undefined;
+    var path: [BUFFER_SIZE]u8 = undefined;
     _ = &path;
     cnt = 1;
     if (@as(c_int, arg2.*) != 0) {
@@ -7801,7 +7801,7 @@ pub export fn chat_downloaddir(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     _ = &arg1;
     var arg2 = arg_arg2;
     _ = &arg2;
-    var dir: [50000]u8 = undefined;
+    var dir: [BUFFER_SIZE]u8 = undefined;
     _ = &dir;
     _ = sprintf(@ptrCast(@alignCast(&dir)), "%s%s", arg1, if (is_suffix(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("/")))))))) != 0) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("/"))))))));
     {
@@ -8182,9 +8182,9 @@ pub export fn chat_paste(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     _ = &arg2;
     var buddy: [*c]struct_chat_data = undefined;
     _ = &buddy;
-    var temp: [50002]u8 = undefined;
+    var temp: [BUFFER_SIZE + 2]u8 = undefined;
     _ = &temp;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     var arg: [*c]u8 = undefined;
     _ = &arg;
@@ -10308,9 +10308,9 @@ pub export fn request_response(arg_requester: [*c]struct_chat_data) void {
     _ = &requester;
     var buddy: [*c]struct_chat_data = undefined;
     _ = &buddy;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
-    var tmp: [50000]u8 = undefined;
+    var tmp: [BUFFER_SIZE]u8 = undefined;
     _ = &tmp;
     chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s has requested your public connections."))))))), .{requester.*.name});
     {
@@ -10338,9 +10338,9 @@ pub export fn parse_requested_connections(arg_buddy: [*c]struct_chat_data, arg_t
     _ = &node;
     var comma: [*c]u8 = undefined;
     _ = &comma;
-    var ip: [50000]u8 = undefined;
+    var ip: [BUFFER_SIZE]u8 = undefined;
     _ = &ip;
-    var port: [50000]u8 = undefined;
+    var port: [BUFFER_SIZE]u8 = undefined;
     _ = &port;
     if (!((buddy.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0)) {
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s tried to force your client to connect to: %s."))))))), .{buddy.*.name, txt});
@@ -10387,7 +10387,7 @@ pub export fn peek_response(arg_peeker: [*c]struct_chat_data) void {
     _ = &peeker;
     var buddy: [*c]struct_chat_data = undefined;
     _ = &buddy;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
     {
         buf[@as(c_int, 0)] = 0;
@@ -10408,11 +10408,11 @@ pub export fn parse_peeked_connections(arg_buddy: [*c]struct_chat_data, arg_txt:
     _ = &txt;
     var comma: [*c]u8 = undefined;
     _ = &comma;
-    var ip: [50000]u8 = undefined;
+    var ip: [BUFFER_SIZE]u8 = undefined;
     _ = &ip;
-    var port: [50000]u8 = undefined;
+    var port: [BUFFER_SIZE]u8 = undefined;
     _ = &port;
-    var name: [50000]u8 = undefined;
+    var name: [BUFFER_SIZE]u8 = undefined;
     _ = &name;
     if (@as(c_int, txt.*) == @as(c_int, 0)) {
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s has no public connections."))))))), .{buddy.*.name});
@@ -10459,7 +10459,7 @@ pub export fn chat_receive_file(arg_arg: [*c]u8, arg_buddy: [*c]struct_chat_data
     _ = &arg;
     var buddy = arg_buddy;
     _ = &buddy;
-    var path: [50000]u8 = undefined;
+    var path: [BUFFER_SIZE]u8 = undefined;
     _ = &path;
     var comma: [*c]u8 = undefined;
     _ = &comma;
@@ -10516,7 +10516,7 @@ pub export fn chat_receive_file(arg_arg: [*c]u8, arg_buddy: [*c]struct_chat_data
 pub export fn send_block(arg_buddy: [*c]struct_chat_data) void {
     var buddy = arg_buddy;
     _ = &buddy;
-    var block: [50000]u8 = undefined;
+    var block: [BUFFER_SIZE]u8 = undefined;
     _ = &block;
     var pto: [*c]u8 = undefined;
     _ = &pto;

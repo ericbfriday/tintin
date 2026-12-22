@@ -7539,7 +7539,7 @@ pub export fn mouse_handler(arg_ses: [*c]struct_session, arg_flags: c_int, arg_r
     };
     _ = &grid_val;
     const static_local_word = struct {
-        var word: [50000]u8 = @import("std").mem.zeroes([50000]u8);
+        var word: [BUFFER_SIZE]u8 = @import("std").mem.zeroes([BUFFER_SIZE]u8);
     };
     _ = &static_local_word;
     const static_local_last = struct {

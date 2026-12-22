@@ -7493,7 +7493,7 @@ pub export fn cursor_brace(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg1)), GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (is_abbrev(@ptrCast(@alignCast(&arg1)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("OPEN")))))))) != 0) {
@@ -7868,7 +7868,7 @@ pub export fn cursor_echo(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg1)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&arg1))).*) == @as(c_int, 0)) {
@@ -8103,9 +8103,9 @@ pub export fn cursor_flag(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
-    var arg2: [50000]u8 = undefined;
+    var arg2: [BUFFER_SIZE]u8 = undefined;
     _ = &arg2;
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg1)), GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg2)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
@@ -8180,9 +8180,9 @@ pub export fn cursor_get(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg1)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&arg1))).*) == @as(c_int, 0)) {
@@ -8457,7 +8457,7 @@ pub export fn cursor_insert(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg1)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&arg1))).*) == @as(c_int, 0)) {
@@ -8475,7 +8475,7 @@ pub export fn cursor_macro(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg1)), GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (is_abbrev(@ptrCast(@alignCast(&arg1)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("PRESERVE")))))))) != 0) {
@@ -8742,7 +8742,7 @@ pub export fn cursor_page(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg1)), GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (is_abbrev(@ptrCast(@alignCast(&arg1)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("DOWN")))))))) != 0) {
@@ -8778,9 +8778,9 @@ pub export fn cursor_position(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
-    var arg2: [50000]u8 = undefined;
+    var arg2: [BUFFER_SIZE]u8 = undefined;
     _ = &arg2;
     var row: c_int = undefined;
     _ = &row;
@@ -9040,7 +9040,7 @@ pub export fn cursor_set(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg1)), GET_ALL, ((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 7))));
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&arg1))).*) == @as(c_int, 0)) {
@@ -9082,7 +9082,7 @@ pub export fn cursor_tab(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void {
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
     var flag: c_int = 0;
     _ = &flag;
@@ -10104,7 +10104,7 @@ pub export fn cursor_insert_line(arg_ses: [*c]struct_session, arg_arg: [*c]u8) v
     _ = &ses;
     var arg = arg_arg;
     _ = &arg;
-    var arg1: [50000]u8 = undefined;
+    var arg1: [BUFFER_SIZE]u8 = undefined;
     _ = &arg1;
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg1)), GET_ALL, ((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 7))));
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&arg1))).*) == @as(c_int, 0)) {

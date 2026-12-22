@@ -320,7 +320,7 @@ pub export fn is_suffix(arg_str1: [*c]u8, arg_str2: [*c]u8) c_int {
 // cat_sprintf — concatenate formatted string
 // ---------------------------------------------------------------------------
 pub export fn cat_sprintf(arg_dest: [*c]u8, arg_fmt: [*c]const u8, ...) c_int {
-    var buf: [100000]u8 = undefined; // STRING_SIZE
+    var buf: [tintin_c.STRING_SIZE]u8 = undefined; // STRING_SIZE
     var args = @cVaStart();
     defer @cVaEnd(&args);
 
@@ -334,7 +334,7 @@ pub export fn cat_sprintf(arg_dest: [*c]u8, arg_fmt: [*c]const u8, ...) c_int {
 // ins_sprintf — insert formatted string at the beginning
 // ---------------------------------------------------------------------------
 pub export fn ins_sprintf(arg_dest: [*c]u8, arg_fmt: [*c]const u8, ...) void {
-    var tmp: [100000]u8 = undefined; // STRING_SIZE
+    var tmp: [tintin_c.STRING_SIZE]u8 = undefined; // STRING_SIZE
     var args = @cVaStart();
     defer @cVaEnd(&args);
 
@@ -347,7 +347,7 @@ pub export fn ins_sprintf(arg_dest: [*c]u8, arg_fmt: [*c]const u8, ...) void {
 // socket_printf — print formatted string to mud socket
 // ---------------------------------------------------------------------------
 pub export fn socket_printf(arg_ses: [*c]struct_session, arg_length: usize, arg_format: [*c]const u8, ...) void {
-    var buf: [100000]u8 = undefined; // STRING_SIZE
+    var buf: [tintin_c.STRING_SIZE]u8 = undefined; // STRING_SIZE
     var args = @cVaStart();
     defer @cVaEnd(&args);
 
@@ -366,7 +366,7 @@ pub export fn socket_printf(arg_ses: [*c]struct_session, arg_length: usize, arg_
 // telnet_printf — print formatted string to telnet socket
 // ---------------------------------------------------------------------------
 pub export fn telnet_printf(arg_ses: [*c]struct_session, arg_length: c_int, arg_format: [*c]const u8, ...) void {
-    var buf: [100000]u8 = undefined; // STRING_SIZE
+    var buf: [tintin_c.STRING_SIZE]u8 = undefined; // STRING_SIZE
     var args = @cVaStart();
     defer @cVaEnd(&args);
 
@@ -481,7 +481,7 @@ pub export fn indent(arg_len: c_int) [*c]u8 {
 // ins_cpy — copy and shift string
 // ---------------------------------------------------------------------------
 pub export fn ins_cpy(arg_dest: [*c]u8, arg_str: [*c]u8) void {
-    var tmp: [100000]u8 = undefined; // STRING_SIZE
+    var tmp: [tintin_c.STRING_SIZE]u8 = undefined; // STRING_SIZE
     
     _ = strcpy(&tmp, arg_dest);
     _ = strcpy(arg_dest, arg_str);

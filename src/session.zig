@@ -7822,7 +7822,7 @@ pub export fn do_session(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    var temp: [50000]u8 = undefined;
+    var temp: [BUFFER_SIZE]u8 = undefined;
     _ = &temp;
     var sesptr: [*c]struct_session = undefined;
     _ = &sesptr;
@@ -8063,11 +8063,11 @@ pub export fn new_session(arg_ses: [*c]struct_session, arg_name: [*c]u8, arg_arg
     _ = &ssl;
     var cnt: c_int = 0;
     _ = &cnt;
-    var host: [50000]u8 = undefined;
+    var host: [BUFFER_SIZE]u8 = undefined;
     _ = &host;
-    var port: [50000]u8 = undefined;
+    var port: [BUFFER_SIZE]u8 = undefined;
     _ = &port;
-    var file: [50000]u8 = undefined;
+    var file: [BUFFER_SIZE]u8 = undefined;
     _ = &file;
     var newses: [*c]struct_session = undefined;
     _ = &newses;

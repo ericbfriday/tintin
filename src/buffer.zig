@@ -8991,7 +8991,7 @@ pub export fn buffer_print(arg_ses: [*c]struct_session, arg_index_1: c_int, arg_
     _ = &buffer;
     var pti: [*c]u8 = undefined;
     _ = &pti;
-    var temp: [100000]u8 = undefined;
+    var temp: [STRING_SIZE]u8 = undefined;
     _ = &temp;
     var col: c_int = undefined;
     _ = &col;

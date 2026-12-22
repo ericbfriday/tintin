@@ -8505,9 +8505,9 @@ pub export fn draw_rain(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top
     _ = &arg2;
     var arg3 = arg_arg3;
     _ = &arg3;
-    var code: [50000]u8 = undefined;
+    var code: [BUFFER_SIZE]u8 = undefined;
     _ = &code;
-    var arg4: [50000]u8 = undefined;
+    var arg4: [BUFFER_SIZE]u8 = undefined;
     _ = &arg4;
     var rain: [400][*c]u8 = undefined;
     _ = &rain;
@@ -8731,13 +8731,13 @@ pub export fn draw_table_grid(arg_ses: [*c]struct_session, arg_top_row: c_int, a
     _ = &arg2;
     var arg3 = arg_arg3;
     _ = &arg3;
-    var buf1: [50000]u8 = undefined;
+    var buf1: [BUFFER_SIZE]u8 = undefined;
     _ = &buf1;
     var str: [*c]u8 = undefined;
     _ = &str;
-    var buf2: [50000]u8 = undefined;
+    var buf2: [BUFFER_SIZE]u8 = undefined;
     _ = &buf2;
-    var buf3: [50000]u8 = undefined;
+    var buf3: [BUFFER_SIZE]u8 = undefined;
     _ = &buf3;
     var row_color: [50]u8 = undefined;
     _ = &row_color;
@@ -10086,7 +10086,7 @@ pub export fn string_to_font(arg_ses: [*c]struct_session, arg_flags: c_longlong,
     _ = &in;
     var out = arg_out;
     _ = &out;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
     var pti: [*c]u8 = undefined;
     _ = &pti;

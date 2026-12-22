@@ -7945,9 +7945,9 @@ pub export fn port_initialize(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_
     _ = &arg1;
     var arg2 = arg_arg2;
     _ = &arg2;
-    var temp: [50000]u8 = undefined;
+    var temp: [BUFFER_SIZE]u8 = undefined;
     _ = &temp;
-    var file: [50000]u8 = undefined;
+    var file: [BUFFER_SIZE]u8 = undefined;
     _ = &file;
     var sin_1: struct_sockaddr_in = undefined;
     _ = &sin_1;
@@ -8490,7 +8490,7 @@ pub export fn process_port_input(arg_ses: [*c]struct_session, arg_buddy: [*c]str
     _ = &ses;
     var buddy = arg_buddy;
     _ = &buddy;
-    var input: [100000]u8 = undefined;
+    var input: [BUFFER_SIZE]u8 = undefined;
     _ = &input;
     var pt1: [*c]u8 = undefined;
     _ = &pt1;
@@ -8596,7 +8596,7 @@ pub export fn get_port_commands(arg_ses: [*c]struct_session, arg_buddy: [*c]stru
     _ = &buf;
     var len = arg_len;
     _ = &len;
-    var txt: [100000]u8 = undefined;
+    var txt: [STRING_SIZE]u8 = undefined;
     _ = &txt;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("get_port_commands(%s,%d,%s)"))))))), .{buddy.*.name, len, buf});
     _ = strip_vt102_codes(buf, @ptrCast(@alignCast(&txt)));
@@ -9312,7 +9312,7 @@ pub export fn do_port(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    var cmd: [50000]u8 = undefined;
+    var cmd: [BUFFER_SIZE]u8 = undefined;
     _ = &cmd;
     var cnt: c_int = undefined;
     _ = &cnt;

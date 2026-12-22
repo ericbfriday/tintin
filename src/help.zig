@@ -7521,7 +7521,7 @@ pub export fn do_help(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
     _ = &arg3;
     var arg4 = arg_arg4;
     _ = &arg4;
-    var buf: [50000]u8 = undefined;
+    var buf: [BUFFER_SIZE]u8 = undefined;
     _ = &buf;
     var color: [50]u8 = undefined;
     _ = &color;
