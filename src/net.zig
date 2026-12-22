@@ -7857,13 +7857,14 @@ pub export fn readmud(arg_ses: [*c]struct_session) void {
     _ = &line;
     var next_line: [*c]u8 = undefined;
     _ = &next_line;
-    var linebuf: [100000]u8 = undefined;
+    var linebuf: [*c]u8 = undefined;
     _ = &linebuf;
     var len: c_int = undefined;
     _ = &len;
     var cts: [*c]struct_session = undefined;
     _ = &cts;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("readmud(%p)"))))))), .{ses});
+    linebuf = str_alloc_stack(STRING_SIZE);
     line = gtd.*.mud_output_buf;
     if ((ses.*.check_output != 0) and (@as(c_ulonglong, @bitCast(@as(c_longlong, @intFromBool(@as(c_int, line.*) == @as(c_int, '\n'))))) != 0)) {
         line += 1;
@@ -7935,12 +7936,12 @@ pub export fn readmud(arg_ses: [*c]struct_session) void {
             continue;
         }
         if ((ses.*.charset & ((((((((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 10)))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | (@as(c_int, 1) << @intCast(@as(c_int, 7)))) | (@as(c_int, 1) << @intCast(@as(c_int, 8)))) | (@as(c_int, 1) << @intCast(@as(c_int, 9)))) | (@as(c_int, 1) << @intCast(@as(c_int, 11))))) != 0) {
-            _ = all_to_utf8(ses, line, @ptrCast(@alignCast(&linebuf)));
+            _ = all_to_utf8(ses, line, linebuf);
         } else {
-            _ = strcpy(@ptrCast(@alignCast(&linebuf)), line);
+            _ = strcpy(linebuf, line);
         }
-        gtd.*.mud_output_line = @ptrCast(@alignCast(&linebuf));
-        process_one_line(ses, @ptrCast(@alignCast(&linebuf)), @intFromBool(@as(?*anyopaque, @ptrCast(@alignCast(next_line))) == @as(?*anyopaque, null)));
+        gtd.*.mud_output_line = linebuf;
+        process_one_line(ses, linebuf, @intFromBool(@as(?*anyopaque, @ptrCast(@alignCast(next_line))) == @as(?*anyopaque, null)));
         gtd.*.mud_output_line = gtd.*.mud_output_buf + @as(usize, @bitCast(@as(isize, @intCast(gtd.*.mud_output_len))));
     }
     cts.*.flags &= ~(@as(c_int, 1) << @intCast(@as(c_int, 7)));
@@ -8907,33 +8908,7 @@ pub export fn wait_on_connect(arg_ses: [*c]struct_session, arg_sock: c_int, arg_
     }
     return 0;
 }
-pub export fn detect_prompt(arg_ses: [*c]struct_session, arg_original: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var original = arg_original;
-    _ = &original;
-    var strip: [50000]u8 = undefined;
-    _ = &strip;
-    var root: [*c]struct_listroot = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_PROMPT];
-    _ = &root;
-    var node: [*c]struct_listnode = undefined;
-    _ = &node;
-    if ((ses.*.charset & ((((((((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 10)))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | (@as(c_int, 1) << @intCast(@as(c_int, 7)))) | (@as(c_int, 1) << @intCast(@as(c_int, 8)))) | (@as(c_int, 1) << @intCast(@as(c_int, 9)))) | (@as(c_int, 1) << @intCast(@as(c_int, 11))))) != 0) {
-        _ = all_to_utf8(ses, original, @ptrCast(@alignCast(&strip)));
-        _ = strcpy(original, @ptrCast(@alignCast(&strip)));
-    }
-    _ = strip_vt102_codes(original, @ptrCast(@alignCast(&strip)));
-    {
-        root.*.update = 0;
-        while (root.*.update < root.*.used) : (root.*.update += 1) {
-            node = root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))];
-            if (check_one_regexp(ses, node, @ptrCast(@alignCast(&strip)), original, 0) != 0) {
-                return TRUE;
-            }
-        }
-    }
-    return FALSE;
-}
+pub extern fn detect_prompt(ses: [*c]struct_session, original: [*c]u8) c_int;
 
 pub const __VERSION__ = "Aro aro-zig";
 pub const __Aro__ = "";

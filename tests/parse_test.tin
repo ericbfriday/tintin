@@ -1,0 +1,25 @@
+#nop Test the 2.02.62 parser port: suggestion_table + skip_arg_* family.
+
+#nop Unknown commands are looked up in suggestion_table[] (tables.zig).
+#connect foo bar 1234
+#disconnect
+#exit
+#forall {a} {b}
+#load x
+#quit
+#say hi
+#sleep 1
+#tls x
+#trigger {a} {b}
+#wait
+#nosuchcmd
+
+#nop cnt_arg_all -> skip_arg_in_braces: 4 braced rows, 3 ';'-separated columns.
+#nop Grid cells land at rows 1,3,5,7 and columns 1,4,7.
+#draw table 1 1 10 10 {a;b;c} {d;e} {f;g} {h;i}
+
+#nop Nested braces skip as one row; the first row holds 2 columns.
+#nop Grid cells land at rows 1,6 and columns 1,6.
+#draw table 1 1 10 10 {{a;b}{c}} {x}
+
+#end

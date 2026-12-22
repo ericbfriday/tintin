@@ -7216,6 +7216,12 @@ pub const struct_substitution_type = extern struct {
     name: [*c]u8 = null,
     bitvector: c_int = 0,
 };
+pub const struct_suggestion_type = extern struct {
+    name: [*c]u8 = null,
+    sug1: [*c]u8 = null,
+    sug2: [*c]u8 = null,
+    sug3: [*c]u8 = null,
+};
 pub const struct_timer_type = extern struct {
     name: [*c]u8 = null,
 };
@@ -8001,6 +8007,8 @@ pub export fn parse_tintin_command(arg_ses: [*c]struct_session, arg_input: [*c]u
     _ = &line;
     var sesptr: [*c]struct_session = undefined;
     _ = &sesptr;
+    var i: c_int = undefined;
+    _ = &i;
     input = sub_arg_in_braces(ses, input, @ptrCast(@alignCast(&line)), GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (is_number(@ptrCast(@alignCast(&line))) != 0) {
         var cnt: c_int = atoi(@ptrCast(@alignCast(&line)));
@@ -8008,9 +8016,9 @@ pub export fn parse_tintin_command(arg_ses: [*c]struct_session, arg_input: [*c]u
         input = get_arg_in_braces(ses, input, @ptrCast(@alignCast(&line)), GET_ALL);
         while (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&line))).*) != 0) {
             {
-                var i: c_int = cnt;
-                _ = &i;
-                while (i > @as(c_int, 0)) : (i -= 1) {
+                var i_1: c_int = cnt;
+                _ = &i_1;
+                while (i_1 > @as(c_int, 0)) : (i_1 -= 1) {
                     ses = script_driver(ses, LIST_COMMAND, null, @ptrCast(@alignCast(&line)));
                 }
             }
@@ -8036,9 +8044,20 @@ pub export fn parse_tintin_command(arg_ses: [*c]struct_session, arg_input: [*c]u
     if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 5)), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("GAG UNKNOWN COMMAND"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&line)))}) != 0) {
         return ses;
     }
-    if (!(strcasecmp(@ptrCast(@alignCast(&line)), "exit") != 0) or !(strcasecmp(@ptrCast(@alignCast(&line)), "quit") != 0)) {
-        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: UNKNOWN TINTIN COMMAND '%s'. SUGGESTION: 'end' OR 'zap'."))))))), .{@as([*c]u8, @ptrCast(@alignCast(&line)))});
-    } else {
+    i = 0;
+    while (@as(c_int, (suggestion_table[@intCast(i)]).name.*) != 0) : (i += 1) {
+        if (strcasecmp(@ptrCast(@alignCast(&line)), (suggestion_table[@intCast(i)]).name) == 0) {
+            if (@as(c_int, (suggestion_table[@intCast(i)]).sug3.*) != 0) {
+                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: UNKNOWN TINTIN COMMAND '%s'. SUGGESTION: '%s' OR '%s' OR '%s'."))))))), .{ @as([*c]u8, @ptrCast(@alignCast(&line))), (suggestion_table[@intCast(i)]).sug1, (suggestion_table[@intCast(i)]).sug2, (suggestion_table[@intCast(i)]).sug3 });
+            } else if (@as(c_int, (suggestion_table[@intCast(i)]).sug2.*) != 0) {
+                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: UNKNOWN TINTIN COMMAND '%s'. SUGGESTION: '%s' OR '%s'."))))))), .{ @as([*c]u8, @ptrCast(@alignCast(&line))), (suggestion_table[@intCast(i)]).sug1, (suggestion_table[@intCast(i)]).sug2 });
+            } else {
+                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: UNKNOWN TINTIN COMMAND '%s'. SUGGESTION: '%s'."))))))), .{ @as([*c]u8, @ptrCast(@alignCast(&line))), (suggestion_table[@intCast(i)]).sug1 });
+            }
+            break;
+        }
+    }
+    if (@as(c_int, (suggestion_table[@intCast(i)]).name.*) == 0) {
         tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: UNKNOWN TINTIN COMMAND '%s'."))))))), .{@as([*c]u8, @ptrCast(@alignCast(&line)))});
     }
     _ = check_all_events(ses, (@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 14))), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("UNKNOWN COMMAND"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&line)))});
@@ -8053,15 +8072,13 @@ pub export fn cnt_arg_all(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_f
     _ = &flag;
     var arg: [*c]u8 = undefined;
     _ = &arg;
-    var tmp: [50000]u8 = undefined;
-    _ = &tmp;
     var cnt: c_int = undefined;
     _ = &cnt;
     arg = string;
     cnt = 0;
     while (@as(c_int, arg.*) != 0) {
         cnt += 1;
-        arg = get_arg_in_braces(ses, arg, @ptrCast(@alignCast(&tmp)), flag);
+        arg = skip_arg_in_braces(ses, arg, flag);
         if (@as(c_int, arg.*) == COMMAND_SEPARATOR) {
             arg += 1;
         }
@@ -8923,6 +8940,180 @@ pub export fn get_char(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_resu
     }
     return pti;
 }
+pub export fn skip_arg_all(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_verbatim: c_int) [*c]u8 {
+    var ses = arg_ses;
+    _ = &ses;
+    var string = arg_string;
+    _ = &string;
+    var verbatim = arg_verbatim;
+    _ = &verbatim;
+    var pti: [*c]u8 = undefined;
+    _ = &pti;
+    var skip: c_int = undefined;
+    _ = &skip;
+    var nest: c_int = 0;
+    _ = &nest;
+    pti = string;
+    if (@as(c_int, pti.*) == @as(c_int, gtd.*.verbatim_char)) {
+        while (@as(c_int, pti.*) != 0) {
+            pti += 1;
+        }
+        return pti;
+    }
+    while (@as(c_int, pti.*) != 0) {
+        if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pti) != 0)) {
+            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+            continue;
+        }
+        skip = find_secure_color_code(pti);
+        if (skip != 0) {
+            pti += @intCast(skip);
+            continue;
+        }
+        if ((@as(c_int, pti.*) == @as(c_int, '\\')) and (@as(c_int, pti[@as(c_int, 1)]) == COMMAND_SEPARATOR)) {
+            pti += 1;
+        } else if ((@as(c_int, pti.*) == COMMAND_SEPARATOR) and (nest == @as(c_int, 0)) and (verbatim == 0)) {
+            break;
+        } else if (@as(c_int, pti.*) == DEFAULT_OPEN) {
+            nest += 1;
+        } else if (@as(c_int, pti.*) == DEFAULT_CLOSE) {
+            nest -= 1;
+        }
+        pti += 1;
+    }
+    return pti;
+}
+pub export fn skip_arg_in_braces(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_flag: c_int) [*c]u8 {
+    var ses = arg_ses;
+    _ = &ses;
+    var string = arg_string;
+    _ = &string;
+    var flag = arg_flag;
+    _ = &flag;
+    var pti: [*c]u8 = undefined;
+    _ = &pti;
+    var skip: c_int = undefined;
+    _ = &skip;
+    var nest: c_int = 1;
+    _ = &nest;
+    pti = if ((flag & GET_SPC) != 0) string else space_out(string);
+    if (@as(c_int, pti.*) != DEFAULT_OPEN) {
+        if (!((flag & GET_ALL) != 0)) {
+            pti = skip_arg_stop_spaces(ses, pti, flag);
+        } else {
+            pti = skip_arg_with_spaces(ses, pti, flag);
+        }
+        return pti;
+    }
+    pti += 1;
+    while (@as(c_int, pti.*) != 0) {
+        if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pti) != 0)) {
+            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+            continue;
+        }
+        skip = find_secure_color_code(pti);
+        if (skip != 0) {
+            pti += @intCast(skip);
+            continue;
+        }
+        if (@as(c_int, pti.*) == DEFAULT_OPEN) {
+            nest += 1;
+        } else if (@as(c_int, pti.*) == DEFAULT_CLOSE) {
+            nest -= 1;
+            if (nest == @as(c_int, 0)) {
+                break;
+            }
+        }
+        pti += 1;
+    }
+    if (@as(c_int, pti.*) == @as(c_int, 0)) {
+        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: SKIP BRACED ARGUMENT: UNMATCHED BRACE."))))))), .{});
+    } else {
+        pti += 1;
+    }
+    return pti;
+}
+pub export fn skip_arg_with_spaces(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_flag: c_int) [*c]u8 {
+    var ses = arg_ses;
+    _ = &ses;
+    var string = arg_string;
+    _ = &string;
+    var flag = arg_flag;
+    _ = &flag;
+    var pti: [*c]u8 = undefined;
+    _ = &pti;
+    var skip: c_int = undefined;
+    _ = &skip;
+    var nest: c_int = 0;
+    _ = &nest;
+    pti = if ((flag & GET_SPC) != 0) string else space_out(string);
+    while (@as(c_int, pti.*) != 0) {
+        if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pti) != 0)) {
+            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+            continue;
+        }
+        skip = find_secure_color_code(pti);
+        if (skip != 0) {
+            pti += @intCast(skip);
+            continue;
+        }
+        if ((@as(c_int, pti.*) == @as(c_int, '\\')) and (@as(c_int, pti[@as(c_int, 1)]) == COMMAND_SEPARATOR)) {
+            pti += 1;
+        } else if ((@as(c_int, pti.*) == COMMAND_SEPARATOR) and (nest == @as(c_int, 0))) {
+            break;
+        } else if (@as(c_int, pti.*) == DEFAULT_OPEN) {
+            nest += 1;
+        } else if (@as(c_int, pti.*) == DEFAULT_CLOSE) {
+            nest -= 1;
+        }
+        pti += 1;
+    }
+    return pti;
+}
+pub export fn skip_arg_stop_spaces(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_flag: c_int) [*c]u8 {
+    var ses = arg_ses;
+    _ = &ses;
+    var string = arg_string;
+    _ = &string;
+    var flag = arg_flag;
+    _ = &flag;
+    var pti: [*c]u8 = undefined;
+    _ = &pti;
+    var skip: c_int = undefined;
+    _ = &skip;
+    var nest: c_int = 0;
+    _ = &nest;
+    pti = space_out(string);
+    while (@as(c_int, pti.*) != 0) {
+        if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pti) != 0)) {
+            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+            continue;
+        }
+        skip = find_secure_color_code(pti);
+        if (skip != 0) {
+            pti += @intCast(skip);
+            continue;
+        }
+        if ((@as(c_int, pti.*) == @as(c_int, '\\')) and (@as(c_int, pti[@as(c_int, 1)]) == COMMAND_SEPARATOR)) {
+            pti += 1;
+        } else if ((@as(c_int, pti.*) == COMMAND_SEPARATOR) and (nest == @as(c_int, 0))) {
+            break;
+        } else if ((is_space(pti.*) != 0) and (nest == @as(c_int, 0))) {
+            pti += 1;
+            break;
+        } else if (@as(c_int, pti.*) == DEFAULT_OPEN) {
+            nest += 1;
+        } else if ((@as(c_int, pti.*) == @as(c_int, '[')) and ((flag & GET_NST) != 0)) {
+            nest += 1;
+        } else if (@as(c_int, pti.*) == DEFAULT_CLOSE) {
+            nest -= 1;
+        } else if ((@as(c_int, pti.*) == @as(c_int, ']')) and ((flag & GET_NST) != 0)) {
+            nest -= 1;
+        }
+        pti += 1;
+    }
+    return pti;
+}
 pub export fn write_mud(arg_ses: [*c]struct_session, arg_command_1: [*c]u8, arg_flags: c_int) void {
     var ses = arg_ses;
     _ = &ses;
@@ -9017,6 +9208,42 @@ pub export fn check_one_line(arg_ses: [*c]struct_session, arg_line: [*c]u8) void
     pop_script_stack();
     pop_call();
     return;
+}
+pub export fn detect_prompt(arg_ses: [*c]struct_session, arg_original: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var original = arg_original;
+    _ = &original;
+    var raw: [*c]u8 = undefined;
+    _ = &raw;
+    var txt: [*c]u8 = undefined;
+    _ = &txt;
+    var root: [*c]struct_listroot = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_PROMPT];
+    _ = &root;
+    var node: [*c]struct_listnode = undefined;
+    _ = &node;
+    if (root.*.used == @as(c_int, 0)) {
+        return FALSE;
+    }
+    raw = str_alloc_stack(0);
+    txt = str_alloc_stack(0);
+    if ((ses.*.charset & CHARSET_FLAG_ALL_TOUTF8) != 0) {
+        _ = all_to_utf8(ses, original, raw);
+    } else {
+        _ = strcpy(raw, original);
+    }
+    _ = strip_vt102_codes(raw, txt);
+    {
+        root.*.update = 0;
+        while (root.*.update < root.*.used) : (root.*.update += 1) {
+            node = root.*.list[@bitCast(@as(isize, @intCast(root.*.update)))];
+            // chunk 3: switch to init_mask + check_one_regex
+            if (check_one_regexp(ses, node, txt, raw, 0) != 0) {
+                return TRUE;
+            }
+        }
+    }
+    return FALSE;
 }
 pub extern fn do_pathdir(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn is_pathdir(ses: [*c]struct_session, dir: [*c]u8) c_int;
@@ -9231,6 +9458,9 @@ pub const huge_stamp_table: [*c]struct_stamp_type = @extern([*c]struct_stamp_typ
 });
 pub const substitution_table: [*c]struct_substitution_type = @extern([*c]struct_substitution_type, .{
     .name = "substitution_table",
+});
+pub const suggestion_table: [*c]struct_suggestion_type = @extern([*c]struct_suggestion_type, .{
+    .name = "suggestion_table",
 });
 pub const telopt_table: [*c]struct_telopt_type = @extern([*c]struct_telopt_type, .{
     .name = "telopt_table",
@@ -19322,5 +19552,6 @@ pub const pulse_type = struct_pulse_type;
 pub const rank_type = struct_rank_type;
 pub const stamp_type = struct_stamp_type;
 pub const substitution_type = struct_substitution_type;
+pub const suggestion_type = struct_suggestion_type;
 pub const timer_type = struct_timer_type;
 pub const telopt_type = struct_telopt_type;
