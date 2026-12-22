@@ -163,5 +163,29 @@ for expected in 'UNKNOWN ARGUMENT {%64}' FORMAT_SURVIVED 'DIV[0]' MATCH_OK 'TIME
 done
 echo "Math and format regression test passed!"
 
+echo "Running nest/class regression test..."
+if ! OUTPUT=$(timeout 10 "$TT_BIN" -H tests/nest_class_test.tin </dev/null 2>&1); then
+    echo "$OUTPUT"
+    exit 1
+fi
+CLEAN=$(printf '%s' "$OUTPUT" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g')
+for expected in 'SIZE ROOT: 3' 'SIZE NESTED: 2' 'SIZE LEAF: 0' 'SIZE REGEX: 3' 'SIZE RANGE: 2' \
+    'INDEX B: 2' 'INDEX MISSING: 0' 'KEYS ROOT: {a}{b}{c}' 'KEYS NESTED: {x}{y}' 'KEYS REGEX: {a}{b}{c}' \
+    'KEYS RANGE: {a}{b}' 'KEYS REVRANGE: {c}{b}' 'KEY LEAF: b' 'VALS REGEX: {1}{2}' 'VALS RANGE: {2}{1}' \
+    'VAL NESTED: 8' 'EMPTY SIZE: 0 RANGE: 0' 'LIST: a%sb|c%%d|e|f%dg SIZE 4' 'SET NESTED: 50%' \
+    'CAT: p%sq%d' 'CAT NESTED: r%%' 'EVT DEACTIVATED dc' 'EVT DESTROYED dc3' '#ALIAS {after_kill} {nop}'; do
+    if [[ "$CLEAN" != *"$expected"* ]]; then
+        echo "Missing nest/class result $expected"
+        echo "$OUTPUT"
+        exit 1
+    fi
+done
+if [[ $(grep -c '^EVT DESTROYED dc$' <<<"$CLEAN") != 1 ]]; then
+    echo "CLASS DESTROYED dc must fire exactly once (killed class resurrected?)"
+    echo "$OUTPUT"
+    exit 1
+fi
+echo "Nest/class regression test passed!"
+
 echo "All tests completed successfully."
 exit 0

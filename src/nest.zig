@@ -6860,11 +6860,10 @@ pub const struct_listroot = extern struct {
     pub const get_nest_node_key = __root.get_nest_node_key;
     pub const get_nest_node_val = __root.get_nest_node_val;
     pub const get_nest_index = __root.get_nest_index;
-    pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
-    pub fn add_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg_format, args))))); }
+    pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg2))))); }
+    pub fn add_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg2))))); }
     pub const copy_nest_node = __root.copy_nest_node;
     pub const get_nest_size = __root.get_nest_size;
-    pub const get_nest_size_index = __root.get_nest_size_index;
     pub const node = __root.show_node;
     pub const root = __root.search_nest_root;
     pub const path = __root.search_nest_node_path;
@@ -7924,227 +7923,114 @@ pub export fn delete_nest_node_with_wild(arg_root: [*c]struct_listroot, arg_vari
     }
     return found;
 }
-pub export fn get_nest_size_key(arg_root: [*c]struct_listroot, arg_variable: [*c]u8, arg_result: [*c][*c]u8) c_int {
-    var root = arg_root;
-    _ = &root;
-    var variable = arg_variable;
-    _ = &variable;
-    var result = arg_result;
-    _ = &result;
-    var name: [50000]u8 = undefined;
-    _ = &name;
-    var arg: [*c]u8 = undefined;
-    _ = &arg;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var count: c_int = undefined;
-    _ = &count;
-    arg = get_arg_to_brackets(root.*.ses, variable, @ptrCast(@alignCast(&name)));
-    _ = str_cpy(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
-    if (!(strcmp(arg, "[]") != 0)) {
-        if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) == @as(c_int, 0)) {
-            {
-                index_1 = 0;
-                while (index_1 < root.*.used) : (index_1 += 1) {
-                    _ = str_cat_printf(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{%s}"))))))), root.*.list[@bitCast(@as(isize, @intCast(index_1)))].*.arg1);
-                }
-            }
-            return root.*.used + @as(c_int, 1);
-        }
-        if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-            if (search_node_list(root, @ptrCast(@alignCast(&name))) != null) {
-                return 1;
-            }
-        }
+const NestSizeMode = enum { size, key, val };
+
+fn nest_size_emit(mode: NestSizeMode, node: [*c]struct_listnode, result: [*c][*c]u8) void {
+    switch (mode) {
+        .size => {},
+        .key => _ = str_cat_printf(result, @constCast("{%s}"), node.*.arg1),
+        .val => show_nest_node(node, result, FALSE), // will cat vals to result
     }
-    if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) == @as(c_int, 0)) {
-        arg = get_arg_in_brackets(root.*.ses, arg, @ptrCast(@alignCast(&name)));
-    }
-    while ((root != null) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) != 0)) {
-        if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-            if (@as(?*anyopaque, @ptrCast(@alignCast(search_node_list(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-                if (tintin_regex_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
-                    {
-                        index_1 = blk: {
-                            const tmp = @as(c_int, 0);
-                            count = tmp;
-                            break :blk tmp;
-                        };
-                        while (index_1 < root.*.used) : (index_1 += 1) {
-                            if (match(root.*.ses, root.*.list[@bitCast(@as(isize, @intCast(index_1)))].*.arg1, @ptrCast(@alignCast(&name)), @as(c_int, 0) << @intCast(@as(c_int, 0))) != 0) {
-                                _ = str_cat_printf(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{%s}"))))))), root.*.list[@bitCast(@as(isize, @intCast(index_1)))].*.arg1);
-                                count += 1;
-                            }
-                        }
-                    }
-                    return count + @as(c_int, 1);
-                } else if ((strstr(@ptrCast(@alignCast(&name)), "..") != null) and (is_math(root.*.ses, @ptrCast(@alignCast(&name))) != 0)) {
-                    var min: c_int = undefined;
-                    _ = &min;
-                    var max: c_int = undefined;
-                    _ = &max;
-                    var range: c_int = undefined;
-                    _ = &range;
-                    if (root.*.used != 0) {
-                        range = get_ellipsis(root.*.ses, @bitCast(@as(c_int, root.*.used)), @ptrCast(@alignCast(&name)), &min, &max);
-                        if (min < max) {
-                            while (min <= max) {
-                                _ = str_cat_printf(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{%s}"))))))), root.*.list[
-                                    @bitCast(@as(isize, @intCast(blk: {
-                                        const ref = &min;
-                                        const tmp = ref.*;
-                                        ref.* += 1;
-                                        break :blk tmp;
-                                    })))
-                                ].*.arg1);
-                            }
-                        } else {
-                            while (min >= max) {
-                                _ = str_cat_printf(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{%s}"))))))), root.*.list[
-                                    @bitCast(@as(isize, @intCast(blk: {
-                                        const ref = &min;
-                                        const tmp = ref.*;
-                                        ref.* -= 1;
-                                        break :blk tmp;
-                                    })))
-                                ].*.arg1);
-                            }
-                        }
-                        return range + @as(c_int, 1);
-                    } else {
-                        return 1;
-                    }
-                } else {
-                    return 0;
-                }
-            }
-        }
-        root = search_nest_root(root, @ptrCast(@alignCast(&name)));
-        if (root != null) {
-            if (!(strcmp(arg, "[]") != 0)) {
-                {
-                    index_1 = 0;
-                    while (index_1 < root.*.used) : (index_1 += 1) {
-                        _ = str_cat_printf(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{%s}"))))))), root.*.list[@bitCast(@as(isize, @intCast(index_1)))].*.arg1);
-                    }
-                }
-                return root.*.used + @as(c_int, 1);
-            }
-            arg = get_arg_in_brackets(root.*.ses, arg, @ptrCast(@alignCast(&name)));
-        }
-    }
-    return 0;
 }
-pub export fn get_nest_size_val(arg_root: [*c]struct_listroot, arg_variable: [*c]u8, arg_result: [*c][*c]u8) c_int {
+
+fn nest_size_emit_all(mode: NestSizeMode, root: [*c]struct_listroot, result: [*c][*c]u8) c_int {
+    if (mode != .size) {
+        var index_1: c_int = 0;
+        while (index_1 < root.*.used) : (index_1 += 1) {
+            nest_size_emit(mode, root.*.list[@intCast(index_1)], result);
+        }
+    }
+    return root.*.used;
+}
+
+// Return the number of indices of a node, or -1 if the variable is not a
+// size query (upstream 2.02.62 dropped the old "size + 1, 0 = none" encoding).
+fn nest_size_common(arg_root: [*c]struct_listroot, variable: [*c]u8, result: [*c][*c]u8, mode: NestSizeMode) c_int {
     var root = arg_root;
-    _ = &root;
-    var variable = arg_variable;
-    _ = &variable;
-    var result = arg_result;
-    _ = &result;
     var name: [50000]u8 = undefined;
-    _ = &name;
-    var arg: [*c]u8 = undefined;
-    _ = &arg;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var count: c_int = undefined;
-    _ = &count;
-    arg = get_arg_to_brackets(root.*.ses, variable, @ptrCast(@alignCast(&name)));
-    _ = str_cpy(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
-    if (!(strcmp(arg, "[]") != 0)) {
-        if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) == @as(c_int, 0)) {
-            {
-                index_1 = 0;
+    const name_ptr: [*c]u8 = @ptrCast(&name);
+    var node: [*c]struct_listnode = undefined;
+
+    var arg = get_arg_to_brackets(root.*.ses, variable, name_ptr);
+
+    if (mode != .size) {
+        _ = str_cpy(result, @constCast(""));
+    }
+
+    if (strcmp(arg, "[]") == 0) {
+        if (name_ptr.* == 0) {
+            return nest_size_emit_all(mode, root, result);
+        }
+        node = search_node_list(root, name_ptr);
+
+        if (node != null and node.*.root == null) {
+            return 0;
+        }
+    }
+
+    if (name_ptr.* == 0) {
+        arg = get_arg_in_brackets(root.*.ses, arg, name_ptr);
+    }
+
+    while (root != null and name_ptr.* != 0) {
+        // Handle regex queries
+        node = search_node_list(root, name_ptr);
+
+        if (node == null) {
+            if (tintin_regex_check(root.*.ses, name_ptr) != 0) {
+                var count: c_int = 0;
+                var index_1: c_int = 0;
                 while (index_1 < root.*.used) : (index_1 += 1) {
-                    show_nest_node(root.*.list[@bitCast(@as(isize, @intCast(index_1)))], result, FALSE);
-                }
-            }
-            return root.*.used + @as(c_int, 1);
-        }
-        if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-            if (search_node_list(root, @ptrCast(@alignCast(&name))) != null) {
-                return 1;
-            }
-        }
-    }
-    if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) == @as(c_int, 0)) {
-        arg = get_arg_in_brackets(root.*.ses, arg, @ptrCast(@alignCast(&name)));
-    }
-    while ((root != null) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) != 0)) {
-        if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-            if (@as(?*anyopaque, @ptrCast(@alignCast(search_node_list(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-                if (tintin_regex_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
-                    {
-                        index_1 = blk: {
-                            const tmp = @as(c_int, 0);
-                            count = tmp;
-                            break :blk tmp;
-                        };
-                        while (index_1 < root.*.used) : (index_1 += 1) {
-                            if (match(root.*.ses, root.*.list[@bitCast(@as(isize, @intCast(index_1)))].*.arg1, @ptrCast(@alignCast(&name)), @as(c_int, 0) << @intCast(@as(c_int, 0))) != 0) {
-                                show_nest_node(root.*.list[@bitCast(@as(isize, @intCast(index_1)))], result, FALSE);
-                                count += 1;
-                            }
-                        }
+                    if (match(root.*.ses, root.*.list[@intCast(index_1)].*.arg1, name_ptr, 0) != 0) {
+                        nest_size_emit(mode, root.*.list[@intCast(index_1)], result);
+                        count += 1;
                     }
-                    return count + @as(c_int, 1);
-                } else if ((strstr(@ptrCast(@alignCast(&name)), "..") != null) and (is_math(root.*.ses, @ptrCast(@alignCast(&name))) != 0)) {
+                }
+                return count;
+            }
+
+            if (strstr(name_ptr, "..") != null and is_math(root.*.ses, name_ptr) != 0) {
+                if (root.*.used != 0) {
                     var min: c_int = undefined;
-                    _ = &min;
                     var max: c_int = undefined;
-                    _ = &max;
-                    var range: c_int = undefined;
-                    _ = &range;
-                    if (root.*.used != 0) {
-                        range = get_ellipsis(root.*.ses, @bitCast(@as(c_int, root.*.used)), @ptrCast(@alignCast(&name)), &min, &max);
+                    const range = get_ellipsis(root.*.ses, @bitCast(@as(c_int, root.*.used)), name_ptr, &min, &max);
+
+                    if (mode != .size) {
                         if (min < max) {
-                            while (min <= max) {
-                                show_nest_node(root.*.list[
-                                    @bitCast(@as(isize, @intCast(blk: {
-                                        const ref = &min;
-                                        const tmp = ref.*;
-                                        ref.* += 1;
-                                        break :blk tmp;
-                                    })))
-                                ], result, FALSE);
+                            while (min <= max) : (min += 1) {
+                                nest_size_emit(mode, root.*.list[@intCast(min)], result);
                             }
                         } else {
-                            while (min >= max) {
-                                show_nest_node(root.*.list[
-                                    @bitCast(@as(isize, @intCast(blk: {
-                                        const ref = &min;
-                                        const tmp = ref.*;
-                                        ref.* -= 1;
-                                        break :blk tmp;
-                                    })))
-                                ], result, FALSE);
+                            while (min >= max) : (min -= 1) {
+                                nest_size_emit(mode, root.*.list[@intCast(min)], result);
                             }
                         }
-                        return range + @as(c_int, 1);
-                    } else {
-                        return 1;
                     }
-                } else {
-                    return 0;
+                    return range;
                 }
+                return 0;
             }
+            return -1;
         }
-        root = search_nest_root(root, @ptrCast(@alignCast(&name)));
+
+        root = node.*.root;
+
         if (root != null) {
-            if (!(strcmp(arg, "[]") != 0)) {
-                {
-                    index_1 = 0;
-                    while (index_1 < root.*.used) : (index_1 += 1) {
-                        show_nest_node(root.*.list[@bitCast(@as(isize, @intCast(index_1)))], result, FALSE);
-                    }
-                }
-                return root.*.used + @as(c_int, 1);
+            if (strcmp(arg, "[]") == 0) {
+                return nest_size_emit_all(mode, root, result);
             }
-            arg = get_arg_in_brackets(root.*.ses, arg, @ptrCast(@alignCast(&name)));
+            arg = get_arg_in_brackets(root.*.ses, arg, name_ptr);
         }
     }
-    return 0;
+    return -1;
+}
+
+pub export fn get_nest_size_key(root: [*c]struct_listroot, variable: [*c]u8, result: [*c][*c]u8) c_int {
+    return nest_size_common(root, variable, result, .key);
+}
+
+pub export fn get_nest_size_val(root: [*c]struct_listroot, variable: [*c]u8, result: [*c][*c]u8) c_int {
+    return nest_size_common(root, variable, result, .val);
 }
 pub export fn get_nest_node_key(arg_root: [*c]struct_listroot, arg_variable: [*c]u8, arg_result: [*c][*c]u8, arg_def: c_int) [*c]struct_listnode {
     var root = arg_root;
@@ -8159,8 +8045,8 @@ pub export fn get_nest_node_key(arg_root: [*c]struct_listroot, arg_variable: [*c
     _ = &node;
     var size: c_int = undefined;
     _ = &size;
-    size = get_nest_size_key(root, variable, result);
-    if (size != 0) {
+    size = get_nest_size_key(root, variable, result); // will copy keys to result
+    if (size >= 0) {
         return null;
     }
     node = search_nest_node(root, variable);
@@ -8196,8 +8082,8 @@ pub export fn get_nest_node_val(arg_root: [*c]struct_listroot, arg_variable: [*c
     _ = &node;
     var size: c_int = undefined;
     _ = &size;
-    size = get_nest_size_val(root, variable, result);
-    if (size != 0) {
+    size = get_nest_size_val(root, variable, result); // will copy vals to result
+    if (size >= 0) {
         return null;
     }
     node = search_nest_node(root, variable);
@@ -8235,9 +8121,9 @@ pub export fn get_nest_index(arg_root: [*c]struct_listroot, arg_variable: [*c]u8
     _ = &index_1;
     var size: c_int = undefined;
     _ = &size;
-    size = get_nest_size_index(root, variable, result);
-    if (size != 0) {
-        _ = str_cpy_printf(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), size - @as(c_int, 1));
+    size = get_nest_size(root, variable);
+    if (size >= 0) {
+        _ = str_cpy_printf(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), size);
         return -@as(c_int, 1);
     }
     node = search_nest_node(root, variable);
@@ -8855,152 +8741,8 @@ pub extern fn strip_color_strlen(ses: [*c]struct_session, str: [*c]u8) c_int;
 pub extern fn strip_vt102_strstr(str: [*c]u8, buf: [*c]u8, len: [*c]c_int) [*c]u8;
 pub extern fn interpret_vt102_codes(ses: [*c]struct_session, str: [*c]u8, real: c_int) c_int;
 pub extern fn catch_vt102_codes(ses: [*c]struct_session, str: [*c]u8, cplen: c_int) c_int;
-pub export fn get_nest_size(arg_root: [*c]struct_listroot, arg_variable: [*c]u8) c_int {
-    var root = arg_root;
-    _ = &root;
-    var variable = arg_variable;
-    _ = &variable;
-    var name: [50000]u8 = undefined;
-    _ = &name;
-    var arg: [*c]u8 = undefined;
-    _ = &arg;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var count: c_int = undefined;
-    _ = &count;
-    arg = get_arg_to_brackets(root.*.ses, variable, @ptrCast(@alignCast(&name)));
-    if (!(strcmp(arg, "[]") != 0)) {
-        if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) == @as(c_int, 0)) {
-            return root.*.used + @as(c_int, 1);
-        }
-        if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-            if (search_node_list(root, @ptrCast(@alignCast(&name))) != null) {
-                return 1;
-            }
-        }
-    }
-    if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) == @as(c_int, 0)) {
-        arg = get_arg_in_brackets(root.*.ses, arg, @ptrCast(@alignCast(&name)));
-    }
-    while ((root != null) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) != 0)) {
-        if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-            if (@as(?*anyopaque, @ptrCast(@alignCast(search_node_list(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-                if (tintin_regex_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
-                    {
-                        index_1 = blk: {
-                            const tmp = @as(c_int, 0);
-                            count = tmp;
-                            break :blk tmp;
-                        };
-                        while (index_1 < root.*.used) : (index_1 += 1) {
-                            if (match(root.*.ses, root.*.list[@bitCast(@as(isize, @intCast(index_1)))].*.arg1, @ptrCast(@alignCast(&name)), @as(c_int, 0) << @intCast(@as(c_int, 0))) != 0) {
-                                count += 1;
-                            }
-                        }
-                    }
-                    return count + @as(c_int, 1);
-                } else if ((strstr(@ptrCast(@alignCast(&name)), "..") != null) and (is_math(root.*.ses, @ptrCast(@alignCast(&name))) != 0)) {
-                    var min: c_int = undefined;
-                    _ = &min;
-                    var max: c_int = undefined;
-                    _ = &max;
-                    var range: c_int = undefined;
-                    _ = &range;
-                    if (root.*.used != 0) {
-                        range = get_ellipsis(root.*.ses, @bitCast(@as(c_int, root.*.used)), @ptrCast(@alignCast(&name)), &min, &max);
-                        return range + @as(c_int, 1);
-                    } else {
-                        return 1;
-                    }
-                } else {
-                    return 0;
-                }
-            }
-        }
-        root = search_nest_root(root, @ptrCast(@alignCast(&name)));
-        if (root != null) {
-            if (!(strcmp(arg, "[]") != 0)) {
-                return root.*.used + @as(c_int, 1);
-            }
-            arg = get_arg_in_brackets(root.*.ses, arg, @ptrCast(@alignCast(&name)));
-        }
-    }
-    return 0;
-}
-pub export fn get_nest_size_index(arg_root: [*c]struct_listroot, arg_variable: [*c]u8, arg_result: [*c][*c]u8) c_int {
-    var root = arg_root;
-    _ = &root;
-    var variable = arg_variable;
-    _ = &variable;
-    var result = arg_result;
-    _ = &result;
-    var name: [50000]u8 = undefined;
-    _ = &name;
-    var arg: [*c]u8 = undefined;
-    _ = &arg;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var count: c_int = undefined;
-    _ = &count;
-    arg = get_arg_to_brackets(root.*.ses, variable, @ptrCast(@alignCast(&name)));
-    _ = str_cpy(result, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
-    if (!(strcmp(arg, "[]") != 0)) {
-        if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) == @as(c_int, 0)) {
-            return root.*.used + @as(c_int, 1);
-        }
-        if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-            if (search_node_list(root, @ptrCast(@alignCast(&name))) != null) {
-                return 1;
-            }
-        }
-    }
-    if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) == @as(c_int, 0)) {
-        arg = get_arg_in_brackets(root.*.ses, arg, @ptrCast(@alignCast(&name)));
-    }
-    while ((root != null) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&name))).*) != 0)) {
-        if (@as(?*anyopaque, @ptrCast(@alignCast(search_nest_root(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-            if (@as(?*anyopaque, @ptrCast(@alignCast(search_node_list(root, @ptrCast(@alignCast(&name)))))) == @as(?*anyopaque, null)) {
-                if (tintin_regex_check(root.*.ses, @ptrCast(@alignCast(&name))) != 0) {
-                    {
-                        index_1 = blk: {
-                            const tmp = @as(c_int, 0);
-                            count = tmp;
-                            break :blk tmp;
-                        };
-                        while (index_1 < root.*.used) : (index_1 += 1) {
-                            if (match(root.*.ses, root.*.list[@bitCast(@as(isize, @intCast(index_1)))].*.arg1, @ptrCast(@alignCast(&name)), @as(c_int, 0) << @intCast(@as(c_int, 0))) != 0) {
-                                count += 1;
-                            }
-                        }
-                    }
-                    return count + @as(c_int, 1);
-                } else if ((strstr(@ptrCast(@alignCast(&name)), "..") != null) and (is_math(root.*.ses, @ptrCast(@alignCast(&name))) != 0)) {
-                    var min: c_int = undefined;
-                    _ = &min;
-                    var max: c_int = undefined;
-                    _ = &max;
-                    var range: c_int = undefined;
-                    _ = &range;
-                    if (root.*.used != 0) {
-                        range = get_ellipsis(root.*.ses, @bitCast(@as(c_int, root.*.used)), @ptrCast(@alignCast(&name)), &min, &max);
-                        return range + @as(c_int, 1);
-                    } else {
-                        return 1;
-                    }
-                } else {
-                    return 0;
-                }
-            }
-        }
-        root = search_nest_root(root, @ptrCast(@alignCast(&name)));
-        if (root != null) {
-            if (!(strcmp(arg, "[]") != 0)) {
-                return root.*.used + @as(c_int, 1);
-            }
-            arg = get_arg_in_brackets(root.*.ses, arg, @ptrCast(@alignCast(&name)));
-        }
-    }
-    return 0;
+pub export fn get_nest_size(root: [*c]struct_listroot, variable: [*c]u8) c_int {
+    return nest_size_common(root, variable, null, .size);
 }
 
 pub const __VERSION__ = "Aro aro-zig";
@@ -18777,7 +18519,7 @@ pub export fn add_nest_node_ses_inner(arg_ses: [*c]struct_session, arg_arg1: [*c
     return node;
 }
 
-pub export fn set_nest_node_inner(arg_root: [*c]struct_listroot, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_listnode {
+pub export fn set_nest_node(arg_root: [*c]struct_listroot, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_listnode {
     var root = arg_root;
     _ = &root;
     var arg1 = arg_arg1;
@@ -18839,7 +18581,7 @@ pub export fn set_nest_node_inner(arg_root: [*c]struct_listroot, arg_arg1: [*c]u
     return node;
 }
 
-pub export fn add_nest_node_inner(arg_root: [*c]struct_listroot, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_listnode {
+pub export fn add_nest_node(arg_root: [*c]struct_listroot, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_listnode {
     var root = arg_root;
     _ = &root;
     var arg1 = arg_arg1;
@@ -18899,31 +18641,21 @@ pub export fn add_nest_node_inner(arg_root: [*c]struct_listroot, arg_arg1: [*c]u
 pub export fn set_nest_node_ses(ses: [*c]struct_session, arg1: [*c]u8, format: [*c]const u8, ...) [*c]struct_listnode {
     var args = @cVaStart();
     var arg2: [*c]u8 = null;
-    _ = vasprintf(&arg2, format, @as(va_list, @ptrCast(&args)));
+    if (vasprintf(&arg2, format, @as(va_list, @ptrCast(&args))) == -1) {
+        syserr_printf(ses, "set_nest_node_ses: vasprintf", .{});
+    }
     @cVaEnd(&args);
+    defer free(@ptrCast(arg2));
     return set_nest_node_ses_inner(ses, arg1, arg2);
 }
 
 pub export fn add_nest_node_ses(ses: [*c]struct_session, arg1: [*c]u8, format: [*c]const u8, ...) [*c]struct_listnode {
     var args = @cVaStart();
     var arg2: [*c]u8 = null;
-    _ = vasprintf(&arg2, format, @as(va_list, @ptrCast(&args)));
+    if (vasprintf(&arg2, format, @as(va_list, @ptrCast(&args))) == -1) {
+        syserr_printf(ses, "add_nest_node_ses: vasprintf", .{});
+    }
     @cVaEnd(&args);
+    defer free(@ptrCast(arg2));
     return add_nest_node_ses_inner(ses, arg1, arg2);
-}
-
-pub export fn set_nest_node(root: [*c]struct_listroot, arg1: [*c]u8, format: [*c]const u8, ...) [*c]struct_listnode {
-    var args = @cVaStart();
-    var arg2: [*c]u8 = null;
-    _ = vasprintf(&arg2, format, @as(va_list, @ptrCast(&args)));
-    @cVaEnd(&args);
-    return set_nest_node_inner(root, arg1, arg2);
-}
-
-pub export fn add_nest_node(root: [*c]struct_listroot, arg1: [*c]u8, format: [*c]const u8, ...) [*c]struct_listnode {
-    var args = @cVaStart();
-    var arg2: [*c]u8 = null;
-    _ = vasprintf(&arg2, format, @as(va_list, @ptrCast(&args)));
-    @cVaEnd(&args);
-    return add_nest_node_inner(root, arg1, arg2);
 }
