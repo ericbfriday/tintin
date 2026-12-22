@@ -50,7 +50,7 @@ inline fn toOpaque(x: anytype) ?*anyopaque {
 
 inline fn castPtr(comptime T: type, x: anytype) [*c]T {
     if (@TypeOf(x) == @TypeOf(null)) return null;
-    return @as(*T, @alignCast(@ptrCast(x)));
+    return @as([*c]T, @alignCast(@ptrCast(x)));
 }
 
 // Zig 0.17 split Type.Struct.fields into field_names/field_types; 0.16 has .fields.

@@ -8355,15 +8355,13 @@ pub export fn map_destroy(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
                 if (ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(index_2)))] != null) {
                     {
                         exit_1 = ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(index_2)))].*.f_exit;
-                        while (exit_1 != null) : (exit_1 = exit_1.*.next) {
-                            if (@as(?*anyopaque, @ptrCast(@alignCast(ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(exit_1.*.vnum)))]))) == @as(?*anyopaque, null)) {
+                        while (exit_1 != null) {
+                            const next = exit_1.*.next;
+                            const dest = exit_1.*.vnum;
+                            if (dest < 0 or dest >= ses.*.map.*.size or ses.*.map.*.room_list[@intCast(dest)] == null) {
                                 delete_exit(ses, index_2, exit_1);
-                                if (ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(index_2)))].*.f_exit != null) {
-                                    exit_1 = ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(index_2)))].*.f_exit;
-                                } else {
-                                    break;
-                                }
                             }
+                            exit_1 = next;
                         }
                     }
                 }
@@ -10053,7 +10051,7 @@ pub export fn map_read(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
                 },
                 @as(c_int, 'R') => {
                     room = create_room(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))), .{@as([*c]u8, @ptrCast(@alignCast(&buffer))) + @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))))});
-                    vnum = room.*.vnum;
+                    vnum = if (room == null) 0 else room.*.vnum;
                     break;
                 },
                 @as(c_int, 'T') => {
@@ -10096,16 +10094,14 @@ pub export fn map_read(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
             }
             {
                 exit_1 = ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(vnum)))].*.f_exit;
-                while (exit_1 != null) : (exit_1 = exit_1.*.next) {
-                    if (((exit_1.*.vnum < @as(c_int, 0)) or (exit_1.*.vnum >= ses.*.map.*.size)) or (@as(?*anyopaque, @ptrCast(@alignCast(ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(exit_1.*.vnum)))]))) == @as(?*anyopaque, null))) {
+                while (exit_1 != null) {
+                    const next = exit_1.*.next;
+                    const dest = exit_1.*.vnum;
+                    if (dest < 0 or dest >= ses.*.map.*.size or ses.*.map.*.room_list[@intCast(dest)] == null) {
                         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#MAP READ: ROOM %d: INVALID EXIT {%s} TO ROOM %d."))))), .{vnum, exit_1.*.name, exit_1.*.vnum});
                         delete_exit(ses, vnum, exit_1);
-                        if (ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(vnum)))].*.f_exit != null) {
-                            exit_1 = ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(vnum)))].*.f_exit;
-                        } else {
-                            break;
-                        }
                     }
+                    exit_1 = next;
                 }
             }
         }
@@ -10247,6 +10243,8 @@ pub export fn map_roomflag(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg
             flag |= @as(c_int, 1) << @intCast(@as(c_int, 2));
         } else if (is_abbrev(@ptrCast(@alignCast(&arg4)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("noglobal")))))) != 0) {
             flag |= @as(c_int, 1) << @intCast(@as(c_int, 7));
+        } else if (is_abbrev(@ptrCast(&arg4), @constCast("path")) != 0) {
+            flag |= ROOM_FLAG_PATH;
         } else if (is_abbrev(@ptrCast(@alignCast(&arg4)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("static")))))) != 0) {
             flag |= @as(c_int, 1) << @intCast(@as(c_int, 4));
         } else if (is_abbrev(@ptrCast(@alignCast(&arg4)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("void")))))) != 0) {

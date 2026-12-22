@@ -1002,7 +1002,8 @@ pub export fn create_room(ses: [*c]struct_session, format: [*c]const u8, ...) [*
     if (newroom.*.vnum < 0 or newroom.*.vnum >= ses.*.map.*.size) {
         show_critical(ses, cstr("#ERROR: #MAP CREATE_ROOM %.100s: INVALID VNUM."), @as([*c]u8, &arg1));
 
-        return newroom;
+        free(newroom);
+        return null;
     }
 
     if (HAS_BIT(ses.*.map.*.flags, missing.MAP_FLAG_SYNC) and ses.*.map.*.room_list[@intCast(newroom.*.vnum)] != null) {
@@ -1084,14 +1085,14 @@ pub export fn create_exit(ses: [*c]struct_session, vnum: c_int, format: [*c]cons
     _ = vsprintf(&buf, format, &args);
     @cVaEnd(&args);
 
-    const newexit: [*c]struct_exit_data = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_exit_data))));
-
     if (vnum <= 0 or vnum >= ses.*.map.*.size or ses.*.map.*.room_list[@intCast(vnum)] == null) {
         show_critical(ses, cstr("#ERROR: #MAP CREATE_EXIT %d: INVALID VNUM"), vnum);
 
         pop_call();
         return null;
     }
+
+    const newexit: [*c]struct_exit_data = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_exit_data))));
 
     const room = ses.*.map.*.room_list[@intCast(vnum)];
 

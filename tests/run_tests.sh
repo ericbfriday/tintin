@@ -79,6 +79,7 @@ if echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'connect'. SUGGESTION: 'sess
 && echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'forall'. SUGGESTION: 'foreach'" \
 && echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'trigger'. SUGGESTION: 'action' OR 'info'" \
 && echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'nosuchcmd'." \
+&& echo "$OUTPUT" | grep -q "LAST RETURN: LFP" \
 && echo "$OUTPUT" | grep -q "1;4H" \
 && echo "$OUTPUT" | grep -q "1;7H" \
 && echo "$OUTPUT" | grep -q "7;4H" \
@@ -191,18 +192,9 @@ if [[ $(grep -c '^EVT DESTROYED dc$' <<<"$CLEAN") != 1 ]]; then
 fi
 echo "Nest/class regression test passed!"
 
-echo "Running show_critical regression test..."
-MAPDIR=$(mktemp -d)
-printf 'C 100\n\nR {500} {0} {} {} { } {} {} {} {} {} {1.0} {}\n' > "$MAPDIR/bad.map"
-printf '#map read %s/bad.map\n#end\n' "$MAPDIR" > "$MAPDIR/bad.tin"
-OUTPUT=$(timeout 20 ./zig-out/bin/tt++ -H "$MAPDIR/bad.tin" < /dev/null 2>&1) || true
-rm -rf "$MAPDIR"
-if ! grep -aq 'MAP CREATE_ROOM 500: INVALID VNUM' <<<"$OUTPUT"; then
-    echo "Missing show_critical diagnostic for invalid room vnum"
-    echo "$OUTPUT"
-    exit 1
-fi
-echo "show_critical regression test passed!"
+echo "Running map cleanup and critical diagnostics test..."
+bash tests/map_cleanup.sh || exit 1
+echo "map cleanup and critical diagnostics test passed!"
 
 echo "Running event registration and removal test..."
 bash tests/event_chunk10_test.sh || exit 1

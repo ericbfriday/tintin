@@ -8759,7 +8759,7 @@ pub export fn deltoken(arg_root: [*c]struct_scriptroot, arg_token: [*c]struct_sc
                 free(@ptrCast(@alignCast(token.*.unnamed_0.regex)));
                 break;
             },
-            TOKEN_TYPE_LOOP, TOKEN_TYPE_FOREACH, TOKEN_TYPE_PARSE, TOKEN_TYPE_SWITCH => {
+            TOKEN_TYPE_LOOP, TOKEN_TYPE_BROKEN_LOOP, TOKEN_TYPE_FOREACH, TOKEN_TYPE_BROKEN_FOREACH, TOKEN_TYPE_PARSE, TOKEN_TYPE_BROKEN_PARSE, TOKEN_TYPE_SWITCH => {
                 free(@ptrCast(@alignCast(token.*.unnamed_0.data.*.cpy)));
                 free(@ptrCast(@alignCast(token.*.unnamed_0.data.*.hlt)));
                 free(@ptrCast(@alignCast(token.*.unnamed_0.data.*.str)));

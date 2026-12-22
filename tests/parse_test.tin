@@ -22,4 +22,8 @@
 #nop Grid cells land at rows 1,6 and columns 1,6.
 #draw table 1 1 10 10 {{a;b}{c}} {x}
 
+#function retloop {#loop {1} {1} {i} {#return {L}}}
+#function retforeach {#foreach {x} {i} {#return {F}}}
+#function retparse {#parse {x} {i} {#return {P}}}
+#showme {LAST RETURN: @retloop{}@retforeach{}@retparse{}}
 #end
