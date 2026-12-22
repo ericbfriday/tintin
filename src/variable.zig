@@ -8139,7 +8139,7 @@ pub export fn valid_variable(arg_ses: [*c]struct_session, arg_arg: [*c]u8) c_int
         return FALSE;
     }
     if (@as(c_int, is_digit(arg.*)) != 0) {
-        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: VALIDATE {%s}: VARIABLES SHOULD NOT START WITH A NUMBER."))))))), .{arg});
+        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: VARIABLE {%s}: VARIABLES SHOULD NOT START WITH A NUMBER."))))))), .{arg});
     }
     return TRUE;
 }
@@ -8162,6 +8162,8 @@ pub export fn string_raw_str_len(arg_ses: [*c]struct_session, arg_str: [*c]u8, a
     _ = &width;
     var col_len: c_int = undefined;
     _ = &col_len;
+    var skip: c_int = undefined;
+    _ = &skip;
     raw_cnt = raw_start;
     ret_cnt = 0;
     tot_len = @bitCast(@as(c_uint, @truncate(strlen(str))));
@@ -8169,14 +8171,19 @@ pub export fn string_raw_str_len(arg_ses: [*c]struct_session, arg_str: [*c]u8, a
         if ((raw_end >= @as(c_int, 0)) and (raw_cnt >= raw_end)) {
             break;
         }
-        if (skip_vt102_codes(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]) != 0) {
-            raw_cnt += skip_vt102_codes(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
-            continue;
+        if ((@as(c_int, str[@bitCast(@as(isize, @intCast(raw_cnt)))]) < @as(c_int, 32)) or (str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, 127))) {
+            skip = skip_vt102_codes(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
+            if (skip != 0) {
+                raw_cnt += skip;
+                continue;
+            }
         }
-        col_len = is_tintin_code(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
-        if (col_len != 0) {
-            raw_cnt += col_len;
-            continue;
+        if ((str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, '<')) or (str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, '\\')) or (str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, '\x1b'))) {
+            col_len = is_tintin_code(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
+            if (col_len != 0) {
+                raw_cnt += col_len;
+                continue;
+            }
         }
         if (@as(c_int, str[@bitCast(@as(isize, @intCast(raw_cnt)))]) == @as(c_int, '\\')) {
             raw_cnt += 1;
@@ -8237,19 +8244,23 @@ pub export fn string_str_raw_len(arg_ses: [*c]struct_session, arg_str: [*c]u8, a
     };
     tot_len = @bitCast(@as(c_uint, @truncate(strlen(str))));
     while (raw_cnt < tot_len) {
-        skip = skip_vt102_codes(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
-        if (skip != 0) {
-            if (str_cnt >= start) {
-                ret_cnt += skip;
+        if ((@as(c_int, str[@bitCast(@as(isize, @intCast(raw_cnt)))]) < @as(c_int, 32)) or (str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, 127))) {
+            skip = skip_vt102_codes(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
+            if (skip != 0) {
+                if (str_cnt >= start) {
+                    ret_cnt += skip;
+                }
+                raw_cnt += skip;
+                continue;
             }
-            raw_cnt += skip;
-            continue;
         }
-        col_len = is_tintin_code(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
-        if (col_len != 0) {
-            ret_cnt += if (str_cnt >= start) col_len else @as(c_int, 0);
-            raw_cnt += col_len;
-            continue;
+        if ((str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, '<')) or (str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, '\\')) or (str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, '\x1b'))) {
+            col_len = is_tintin_code(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
+            if (col_len != 0) {
+                ret_cnt += if (str_cnt >= start) col_len else @as(c_int, 0);
+                raw_cnt += col_len;
+                continue;
+            }
         }
         if (str_cnt >= end) {
             break;
@@ -8863,37 +8874,37 @@ pub export fn do_variable(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
     if (@as(c_int, arg1.*) == @as(c_int, 0)) {
         show_list(root, 0);
     } else if (@as(c_int, arg.*) == @as(c_int, 0)) {
-        var path: [*c]u8 = str_alloc_stack(0);
-        _ = &path;
-        node = search_nest_node_path(root, arg1, path);
+        node = search_nest_node_path(root, arg1, arg2);
         if (node != null) {
             if (node.*.root != null) {
                 var str_result: [*c]u8 = undefined;
                 _ = &str_result;
                 str_result = str_alloc_stack(0);
                 view_nest_node(node, &str_result, 0, TRUE, TRUE);
-                print_lines(ses, @as(c_int, 0) << @intCast(@as(c_int, 0)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;184m%c\x1b[38;5;044m%s \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m}\n\x1b[38;5;164m{\n\x1b[38;5;188m%s\x1b[38;5;164m}\x1b[0m\n"))))))), .{gtd.*.tintin_char, list_table[LIST_VARIABLE].name, path, str_result});
+                print_lines(ses, @as(c_int, 0) << @intCast(@as(c_int, 0)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;184m%c\x1b[38;5;044m%s \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m}\n\x1b[38;5;164m{\n\x1b[38;5;188m%s\x1b[38;5;164m}\x1b[0m\n"))))))), .{gtd.*.tintin_char, list_table[LIST_VARIABLE].name, arg2, str_result});
             } else {
-                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;184m%c\x1b[38;5;044m%s \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m} {\x1b[38;5;188m%s\x1b[38;5;164m}\x1b[0m\n"))))))), .{gtd.*.tintin_char, list_table[LIST_VARIABLE].name, path, node.*.arg2});
+                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;184m%c\x1b[38;5;044m%s \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m} {\x1b[38;5;188m%s\x1b[38;5;164m}\x1b[0m\n"))))))), .{gtd.*.tintin_char, list_table[LIST_VARIABLE].name, arg2, node.*.arg2});
             }
         } else if (show_node_with_wild(ses, arg1, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_VARIABLE]) == FALSE) {
             show_message(ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#VARIABLE: NO MATCHES FOUND FOR {%s}."))))))), .{arg1});
         }
     } else {
+        str = str_alloc_stack(@bitCast(@as(c_uint, @truncate(strlen(arg)))));
         if (!(valid_variable(ses, arg1) != 0)) {
             show_error(ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#VARIABLE: INVALID VARIABLE NAME {%s}."))))))), .{arg1});
             return ses;
         }
-        str = str_alloc_stack(@bitCast(@as(c_uint, @truncate(strlen(arg)))));
         arg = sub_arg_in_braces(ses, arg, str, GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
         node = set_nest_node(root, arg1, str);
-        while (@as(c_int, arg.*) != 0) {
-            arg = sub_arg_in_braces(ses, arg, str, GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
-            if (@as(c_int, str.*) != 0) {
-                _ = add_nest_node(root, arg1, str);
+        if (@as(c_int, arg.*) != 0) {
+            while (@as(c_int, arg.*) != 0) {
+                arg = sub_arg_in_braces(ses, arg, str, GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
+                if (@as(c_int, str.*) != 0) {
+                    _ = add_nest_node(root, arg1, str);
+                }
             }
+            show_nest_node(node, &str, 1);
         }
-        show_nest_node(node, &str, 1);
         show_message(ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: VARIABLE {%s} HAS BEEN SET TO {%s}."))))))), .{arg1, str});
     }
     return ses;
@@ -9631,15 +9642,19 @@ pub export fn string_str_str_len(arg_ses: [*c]struct_session, arg_str: [*c]u8, a
     };
     tot_len = @bitCast(@as(c_uint, @truncate(strlen(str))));
     while (raw_cnt < tot_len) {
-        skip = skip_vt102_codes(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
-        if (skip != 0) {
-            raw_cnt += skip;
-            continue;
+        if ((@as(c_int, str[@bitCast(@as(isize, @intCast(raw_cnt)))]) < @as(c_int, 32)) or (str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, 127))) {
+            skip = skip_vt102_codes(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
+            if (skip != 0) {
+                raw_cnt += skip;
+                continue;
+            }
         }
-        col_len = is_tintin_code(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
-        if (col_len != 0) {
-            raw_cnt += col_len;
-            continue;
+        if ((str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, '<')) or (str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, '\\')) or (str[@bitCast(@as(isize, @intCast(raw_cnt)))] == @as(u8, '\x1b'))) {
+            col_len = is_tintin_code(&str[@bitCast(@as(isize, @intCast(raw_cnt)))]);
+            if (col_len != 0) {
+                raw_cnt += col_len;
+                continue;
+            }
         }
         if (str_cnt >= end) {
             break;

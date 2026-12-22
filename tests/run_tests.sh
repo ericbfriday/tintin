@@ -207,6 +207,30 @@ echo "Running #line log regression test..."
 bash tests/line_log_test.sh || exit 1
 echo "#line log regression test passed!"
 
+echo "Running list/variable regression test..."
+if ! OUTPUT=$(timeout 10 "$TT_BIN" -H tests/list_variable_test.tin </dev/null 2>&1); then
+    echo "$OUTPUT"
+    exit 1
+fi
+CLEAN=$(printf '%s' "$OUTPUT" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g')
+for expected in 'TAB SIMPLE: {a}{b}{c} {a}{b}{c} 3' 'TAB NEST: {1}{2} {{v}{a}}{{v}{b}}' \
+    '#ERROR: #LIST {bad} TABULATE: LIST IS NOT INDEXED.' '#LIST {nv} TABULATE: VARIABLE IS NOT A TABLE.' \
+    'ADD NOVALUE: {x}{y} 2' '#ERROR: #LIST {l} ADD: INVALID LIST. INDEX 1 IS SET TO {x}.' 'ADD REJECTED: {x}{y} 2' \
+    'ADD NUMERIC: {a}{b} 2' 'VAR SINGLE: [a%sb] MULTI: [a%sbc%d] SP: [ x ]' 'VAR TABLE: 1 1' \
+    '#VARIABLE {p[a]}' '#WARNING: VARIABLE {1x}: VARIABLES SHOULD NOT START WITH A NUMBER.'; do
+    if [[ "$CLEAN" != *"$expected"* ]]; then
+        echo "Missing list/variable result $expected"
+        echo "$OUTPUT"
+        exit 1
+    fi
+done
+if [[ "$CLEAN" == *"INVALID LIST OPTION"* || "$CLEAN" == *"VALIDATE {"* ]]; then
+    echo "List/variable regression produced a stale diagnostic"
+    echo "$OUTPUT"
+    exit 1
+fi
+echo "List/variable regression test passed!"
+
 echo "Running large variable round-trip test..."
 # Cross the old 50,000 byte boundary and remove terminal wrapping.
 printf -v large '%090000d' 0
