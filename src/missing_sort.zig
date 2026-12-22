@@ -1368,16 +1368,16 @@ test "missing_sort quadsort32 primitives produce fully sorted arrays" {
     var buf: [600]c_int = undefined;
     var expect: [600]c_int = undefined;
 
-    inline for (@typeInfo(Pattern).@"enum".fields, 0..) |f, fi| {
+    inline for (std.enums.values(Pattern), pattern_names) |pattern, pattern_name| {
         for (sort_sizes) |n| {
-            fillPattern(c_int, &buf, n, @field(Pattern, f.name));
+            fillPattern(c_int, &buf, n, pattern);
             @memcpy(expect[0..n], buf[0..n]);
             refSort(c_int, expect[0..n]);
 
             quadsort32(@ptrCast(&buf), n, @ptrCast(&cmpInt32));
 
             if (!std.mem.eql(c_int, expect[0..n], buf[0..n])) {
-                std.debug.print("32-bit MISMATCH pattern={s} n={d}\n", .{ pattern_names[fi], n });
+                std.debug.print("32-bit MISMATCH pattern={s} n={d}\n", .{ pattern_name, n });
             }
             try testing.expectEqualSlices(c_int, expect[0..n], buf[0..n]);
         }
@@ -1406,16 +1406,16 @@ test "missing_sort quadsort64 primitives produce fully sorted arrays" {
     var buf: [600]c_longlong = undefined;
     var expect: [600]c_longlong = undefined;
 
-    inline for (@typeInfo(Pattern).@"enum".fields, 0..) |f, fi| {
+    inline for (std.enums.values(Pattern), pattern_names) |pattern, pattern_name| {
         for (sort_sizes) |n| {
-            fillPattern(c_longlong, &buf, n, @field(Pattern, f.name));
+            fillPattern(c_longlong, &buf, n, pattern);
             @memcpy(expect[0..n], buf[0..n]);
             refSort(c_longlong, expect[0..n]);
 
             quadsort64(@ptrCast(&buf), n, @ptrCast(&cmpInt64));
 
             if (!std.mem.eql(c_longlong, expect[0..n], buf[0..n])) {
-                std.debug.print("64-bit MISMATCH pattern={s} n={d}\n", .{ pattern_names[fi], n });
+                std.debug.print("64-bit MISMATCH pattern={s} n={d}\n", .{ pattern_name, n });
             }
             try testing.expectEqualSlices(c_longlong, expect[0..n], buf[0..n]);
         }

@@ -51,33 +51,55 @@ inline fn castPtr(comptime T: type, x: anytype) [*c]T {
     return @as(*T, @alignCast(@ptrCast(x)));
 }
 
+// Zig 0.17 split Type.Struct.fields into field_names/field_types; 0.16 has .fields.
+inline fn hasStructFields() bool {
+    return @hasField(std.builtin.Type.Struct, "fields");
+}
+
+fn FieldType(comptime T: type, comptime i: usize) type {
+    if (hasStructFields()) return @typeInfo(T).@"struct".fields[i].type;
+    return @typeInfo(T).@"struct".field_types[i];
+}
+
+fn FieldName(comptime T: type, comptime i: usize) [:0]const u8 {
+    if (hasStructFields()) return @typeInfo(T).@"struct".fields[i].name;
+    return @typeInfo(T).@"struct".field_names[i];
+}
+
+fn FieldCount(comptime T: type) usize {
+    if (hasStructFields()) return @typeInfo(T).@"struct".fields.len;
+    return @typeInfo(T).@"struct".field_types.len;
+}
+
 fn PromoteTuple(comptime T: type) type {
-    const fields = @typeInfo(T).@"struct".fields;
-    comptime var new_types: [fields.len]type = undefined;
-    inline for (fields, 0..) |field, i| {
-        if (field.type == comptime_int) {
+    const fields_len = comptime FieldCount(T);
+    comptime var new_types: [fields_len]type = undefined;
+    inline for (0..fields_len) |i| {
+        const field_type = FieldType(T, i);
+        if (field_type == comptime_int) {
             new_types[i] = c_int;
-        } else if (field.type == comptime_float) {
+        } else if (field_type == comptime_float) {
             new_types[i] = f64;
         } else {
-            new_types[i] = field.type;
+            new_types[i] = field_type;
         }
     }
-    return std.meta.Tuple(&new_types);
+    return @Tuple(&new_types);
 }
 
 pub inline fn promoteTuple(args: anytype) PromoteTuple(@TypeOf(args)) {
     const ArgsType = @TypeOf(args);
-    const fields = @typeInfo(ArgsType).@"struct".fields;
+    const fields_len = comptime FieldCount(ArgsType);
     const NewTupleType = PromoteTuple(ArgsType);
     var new_args: NewTupleType = undefined;
-    inline for (fields, 0..) |field, i| {
-        if (field.type == comptime_int) {
-            new_args[i] = @as(c_int, @intCast(@field(args, field.name)));
-        } else if (field.type == comptime_float) {
-            new_args[i] = @as(f64, @floatCast(@field(args, field.name)));
+    inline for (0..fields_len) |i| {
+        const field_type = FieldType(ArgsType, i);
+        if (field_type == comptime_int) {
+            new_args[i] = @as(c_int, @intCast(@field(args, FieldName(ArgsType, i))));
+        } else if (field_type == comptime_float) {
+            new_args[i] = @as(f64, @floatCast(@field(args, FieldName(ArgsType, i))));
         } else {
-            new_args[i] = @field(args, field.name);
+            new_args[i] = @field(args, FieldName(ArgsType, i));
         }
     }
     return new_args;

@@ -14,9 +14,15 @@ pub fn build(b: *std.Build) void {
     exe_mod.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
     exe_mod.link_libc = true;
 
+    // Zig 0.16's self-hosted ELF linker rejects the R_X86_64_PC64 relocs in the
+    // .sframe sections of glibc >= 2.44 crt1.o; LLD handles them. Zig 0.17's
+    // default backend handles them itself and refuses `-flld`.
+    const use_lld: ?bool = if (@import("builtin").zig_version.order(.{ .major = 0, .minor = 17, .patch = 0 }) == .lt) true else null;
+
     const exe = b.addExecutable(.{
         .name = "tt++",
         .root_module = exe_mod,
+        .use_lld = use_lld,
     });
 
     const c_flags = &.{
