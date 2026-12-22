@@ -102,3 +102,24 @@ re-run the offsetof audit described in the manifest.
 ## 5. Progress log
 
 * 2026-12-22 — 156c157: 0.17.1 + glibc 2.44 build fixed; baseline green. Plan written.
+* Wave 1 complete (zigified e49f3c8), all merged link-green with the suites passing:
+  * chunk 6 (skip_arg_* parser, suggestion_table, detect_prompt) — 0077a28
+  * chunk 7 (vt102/text fast-paths, puts_stdout, lazy strip) — d6f07c1
+  * `missing_variadics.c` → `missing_variadics.zig` — c8d0c2c
+  * `missing_goto.c` → `missing_goto.zig`, `darwin_shim.c` → `darwin_shim.zig` — eb685da.
+    **`src/` now has zero C files; build.zig compiles no C.** The Darwin shim's
+    constructor entry lives in `.preinit_array` (ELF-only); the shim is still built
+    unconditionally, so a macOS link needs checking (gate the module on non-Darwin).
+  * chunk 2 (PCRE2 shared match_data, regex rename wave) — 0b2dbc7
+  * chunk 8 (leak/OOB fixes) — 83a43cd
+  * chunk 4 (MCCP4/zstd, telopt rework, msdp per-conn init) — e49f3c8
+* Operational notes: the provider rate-limits at ~7 concurrent agents (429) and
+  children stop at 100 requests per turn — cap concurrency at 4 and tell children
+  to batch tool calls; resume a stopped child with a thread message rather than
+  restarting (its worktree keeps the uncommitted work).
+* Known pre-existing defects, queued for chunk 10 (both reproduce at the
+  pre-migration base): `#if {"abc" =~ "b"}` never takes the true branch;
+  `#format {x} {%64}` hangs.
+* Also owed to chunk 10: `puts_stdout` at the `input_printf` call site
+  (now in missing_variadics.zig); `math.c` delta (~29 lines, SIGFPE fix);
+  the `#buffer` changes folded into chunk 7 should be reviewed for scope.
