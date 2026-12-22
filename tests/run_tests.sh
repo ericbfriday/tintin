@@ -149,5 +149,19 @@ else
     exit 1
 fi
 
+echo "Running math and format regression test..."
+if ! OUTPUT=$(timeout 10 "$TT_BIN" -H tests/math_format_test.tin </dev/null 2>&1); then
+    echo "$OUTPUT"
+    exit 1
+fi
+for expected in 'UNKNOWN ARGUMENT {%64}' FORMAT_SURVIVED 'DIV[0]' MATCH_OK 'TIME[90]'; do
+    if [[ "$OUTPUT" != *"$expected"* ]]; then
+        echo "Missing math/format result $expected"
+        echo "$OUTPUT"
+        exit 1
+    fi
+done
+echo "Math and format regression test passed!"
+
 echo "All tests completed successfully."
 exit 0

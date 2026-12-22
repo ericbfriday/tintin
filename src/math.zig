@@ -1522,6 +1522,8 @@ pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, ttre: [*c]s
 pub extern fn mainloop() void;
 pub extern fn init_cpu() void;
 pub extern fn show_cpu(ses: [*c]struct_session) void;
+var time_operator_warning: time_t = 0;
+
 pub export fn is_number(arg_str: [*c]u8) c_int {
     if (arg_str == null or arg_str[0] == 0) return 0;
     
@@ -1554,6 +1556,11 @@ pub export fn is_number(arg_str: [*c]u8) c_int {
             },
             else => return 0,
         }
+    }
+    if (valid != 0 and i > 1 and time_operator_warning < gtd.*.time) {
+        time_operator_warning = gtd.*.time + 3600;
+
+        show_error(gtd.*.ses, tintin_c.LIST_COMMAND, @as([*c]u8, @ptrCast(@constCast("#WARNING: IS_NUMBER {%s}. THE : TIME OPERATOR IN #MATH WILL BE REMOVED IN FUTURE RELEASES."))), .{arg_str});
     }
     return valid;
 }
@@ -1745,7 +1752,10 @@ pub export fn mathexp_compute(arg_ses: [*c]struct_session, arg_node: [*c]struct_
                 break;
             },
             @as(c_int, 47) => {
-                if (node.*.next.*.val == @as(c_longdouble, @floatFromInt(@as(c_int, 0)))) {
+                if (precision == 0 and @trunc(node.*.next.*.val) == 0) {
+                    show_debug(ses, LIST_VARIABLE, null, @as([*c]u8, @ptrCast(@constCast(@volatileCast("#DEBUG MATH: INTEGER DIVISION BY ZERO.")))), .{});
+                    value = 0;
+                } else if (node.*.next.*.val == @as(c_longdouble, @floatFromInt(@as(c_int, 0)))) {
                     show_debug(ses, LIST_VARIABLE, null, @as([*c]u8, @ptrCast(@constCast(@volatileCast("#DEBUG MATH: DIVISION BY ZERO.")))), .{});
                     value = 0;
                     precision = 0;

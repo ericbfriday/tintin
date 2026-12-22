@@ -8434,7 +8434,7 @@ pub export fn format_string(arg_ses: [*c]struct_session, arg_format: [*c]u8, arg
     i = 0;
     ptf = format;
     ptn = newformat;
-    while (@as(c_int, ptf.*) != 0) {
+    format_loop: while (@as(c_int, ptf.*) != 0) {
         if (@as(c_int, ptf.*) == @as(c_int, '%')) {
             if (i >= max) {
                 (blk: {
@@ -8518,7 +8518,7 @@ pub export fn format_string(arg_ses: [*c]struct_session, arg_format: [*c]u8, arg
                     switch (@as(c_int, ptf.*)) {
                         @as(c_int, 0) => {
                             show_error(ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#FORMAT STRING: UNKNOWN ARGUMENT {%s}."))))))), .{pts});
-                            continue;
+                            continue :format_loop;
                         },
                         @as(c_int, 'd'), @as(c_int, 'f'), @as(c_int, 'X') => {
                             _ = strcpy(argformat, pts);
