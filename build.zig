@@ -25,21 +25,6 @@ pub fn build(b: *std.Build) void {
         .use_lld = use_lld,
     });
 
-    const c_flags = &.{
-        "-D_GNU_SOURCE",
-        "-DHAVE_CONFIG_H",
-        "-Wno-deprecated-declarations",
-    };
-
-    const src_files = &.{
-        "src/missing_goto.c",
-        "src/darwin_shim.c",
-    };
-
-    exe.root_module.addCSourceFiles(.{
-        .files = src_files,
-        .flags = c_flags,
-    });
     exe.root_module.addIncludePath(b.path("src"));
     exe.root_module.linkSystemLibrary("pcre2-8", .{});
     exe.root_module.linkSystemLibrary("z", .{});
@@ -412,6 +397,30 @@ pub fn build(b: *std.Build) void {
     missing_sort_mod.link_libc = true;
     const missing_sort_zig = b.addObject(.{ .name = "missing_sort_zig", .root_module = missing_sort_mod });
     exe.root_module.addObject(missing_sort_zig);
+
+    const missing_goto_mod = b.createModule(.{
+        .root_source_file = b.path("src/missing_goto.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    missing_goto_mod.addCMacro("_GNU_SOURCE", "1");
+    missing_goto_mod.addIncludePath(b.path("src"));
+    missing_goto_mod.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
+    missing_goto_mod.link_libc = true;
+    const missing_goto_zig = b.addObject(.{ .name = "missing_goto_zig", .root_module = missing_goto_mod });
+    exe.root_module.addObject(missing_goto_zig);
+
+    const darwin_shim_mod = b.createModule(.{
+        .root_source_file = b.path("src/darwin_shim.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    darwin_shim_mod.addCMacro("_GNU_SOURCE", "1");
+    darwin_shim_mod.addIncludePath(b.path("src"));
+    darwin_shim_mod.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
+    darwin_shim_mod.link_libc = true;
+    const darwin_shim_zig = b.addObject(.{ .name = "darwin_shim_zig", .root_module = darwin_shim_mod });
+    exe.root_module.addObject(darwin_shim_zig);
     const msdp_mod = b.createModule(.{
         .root_source_file = b.path("src/msdp.zig"),
         .target = target,
@@ -780,10 +789,6 @@ pub fn build(b: *std.Build) void {
         .root_module = test_runner_mod,
     });
 
-    unit_tests.root_module.addCSourceFiles(.{
-        .files = src_files,
-        .flags = c_flags,
-    });
     unit_tests.root_module.addIncludePath(b.path("src"));
     unit_tests.root_module.linkSystemLibrary("pcre2-8", .{});
     unit_tests.root_module.linkSystemLibrary("z", .{});
