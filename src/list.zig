@@ -44,6 +44,7 @@ pub const free = tintin_c.free;
 pub const quadsort = tintin_c.quadsort;
 pub const cmp_num = tintin_c.cmp_num;
 pub const cmp_str = tintin_c.cmp_str;
+pub const cmp_list_num = tintin_c.cmp_list_num;
 pub const str_len = tintin_c.str_len;
 pub const str_resize = tintin_c.str_resize;
 pub const hex_number_32bit = tintin_c.hex_number_32bit;
@@ -122,6 +123,7 @@ const array_table = [_]array_entry{
     .{ .name = S("SORT"), .fun = &array_sort, .desc = S("Sort a list table alphabetically") },
     .{ .name = S("SRT"), .fun = &array_sort, .desc = null },
     .{ .name = S("SWAP"), .fun = &array_swap, .desc = S("Swap two list items") },
+    .{ .name = S("TABULATE"), .fun = &array_tabulate, .desc = S("Turn a list into a table") },
     .{ .name = S("TOKENIZE"), .fun = &array_tokenize, .desc = S("Create a list with given characters") },
     .{ .name = S(""), .fun = null, .desc = S("") },
 };
@@ -213,6 +215,10 @@ pub export fn array_add(arg_ses: [*c]struct_session, arg_list: [*c]struct_listno
 
     if (list.*.root == null) {
         list.*.root = init_list(ses, LIST_VARIABLE, LIST_SIZE);
+    }
+
+    if (arg.* == 0) {
+        return ses;
     }
 
     if (list.*.root.*.used != 0) {
@@ -968,6 +974,51 @@ pub export fn array_sort(arg_ses: [*c]struct_session, arg_list: [*c]struct_listn
         }
     }
     return arg_ses;
+}
+
+// ---------------------------------------------------------------------------
+// array_tabulate
+// ---------------------------------------------------------------------------
+pub export fn array_tabulate(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
+    const ses = arg_ses;
+    const list = arg_list;
+
+    if (list.*.root == null) {
+        show_error(ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#LIST {%s} TABULATE: VARIABLE IS NOT A TABLE."))))))))), .{arg_var});
+        return ses;
+    }
+
+    const list_arr: [*c][*c]struct_listnode = list.*.root.*.list;
+
+    if (list.*.root.*.used == 0 or list_arr[0].*.root == null) {
+        arg_arg.* = 0;
+
+        _ = array_order(ses, list, arg_arg, arg_var, arg_arg1, arg_arg2);
+
+        var index: usize = 0;
+        while (index < @as(usize, @intCast(list.*.root.*.used))) : (index += 1) {
+            _ = str_cpy(&list_arr[index].*.arg1, list_arr[index].*.arg2);
+        }
+
+        return ses;
+    }
+
+    if (list.*.root.*.used != 0) {
+        _ = array_indexate(ses, list, arg_arg, arg_var, arg_arg1, arg_arg2);
+
+        if (list_arr[0].*.root != null and list_arr[0].*.arg2.* == 0) {
+            show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #LIST {%s} TABULATE: LIST IS NOT INDEXED."))))))))), .{arg_var});
+            return ses;
+        }
+
+        quadsort(@ptrCast(list_arr), @as(usize, @intCast(list.*.root.*.used)), @sizeOf(usize), @ptrCast(&cmp_list_num));
+
+        var index: usize = 0;
+        while (index < @as(usize, @intCast(list.*.root.*.used))) : (index += 1) {
+            _ = str_cpy(&list_arr[index].*.arg1, list_arr[index].*.arg2);
+        }
+    }
+    return ses;
 }
 
 // ---------------------------------------------------------------------------

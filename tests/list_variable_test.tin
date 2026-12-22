@@ -1,0 +1,51 @@
+#nop 2.02.62 regression: #LIST TABULATE, #LIST ADD without a value, #VARIABLE.
+#nop Errors and messages for the variable list are off by default.
+#message variable on
+
+#nop TABULATE must dispatch and order a plain list into a table.
+#list t create {c;a;b}
+#list t tabulate
+#showme {TAB SIMPLE: $t[] *t[] &t[]}
+
+#nop TABULATE re-indexes a nested table by its numeric keys.
+#var n {{2}{{v}{b}}{1}{{v}{a}}}
+#list n tabulate
+#showme {TAB NEST: *n[] $n[]}
+
+#nop TABULATE rejects a table whose first index is empty and a non-table.
+#var bad {{}{{v}{b}}{1}{{v}{a}}}
+#list bad tabulate
+#var nv {}
+#list nv tabulate
+
+#nop ADD without a value must not validate the index of a non-numeric table.
+#var l {{x}{1}{y}{2}}
+#list l add
+#showme {ADD NOVALUE: *l[] &l[]}
+
+#nop ADD with a value still validates the index and leaves the list alone.
+#list l add {z}
+#showme {ADD REJECTED: *l[] &l[]}
+
+#nop ADD without a value keeps a numeric list intact.
+#var m {{1}{a}{2}{b}}
+#list m add
+#showme {ADD NUMERIC: $m[] &m[]}
+
+#nop #VARIABLE keeps the supplied text; multiple values are concatenated.
+#variable single {a%sb}
+#variable multi {a%sb} {c%d}
+#variable sp { x }
+#showme {VAR SINGLE: [$single] MULTI: [$multi] SP: [$sp]}
+#variable tbl {{a}{1}}
+#showme {VAR TABLE: $tbl[a] &tbl[]}
+
+#nop #VARIABLE without a value prints the full path.
+#var p {{a}{{b}{c}}}
+#variable p
+#variable p[a]
+
+#nop A leading digit warns with the new VARIABLE label.
+#variable 1x {5}
+
+#end
