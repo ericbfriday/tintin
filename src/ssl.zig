@@ -7825,21 +7825,24 @@ pub export fn ssl_negotiate(arg_ses: [*c]struct_session) gnutls_session_t {
     _ = &ssl_ses;
     var ret: c_int = undefined;
     _ = &ret;
-    if (!(ssl_cred != null)) {
+    if (!(global_ssl_cred != null)) {
         _ = gnutls_global_init();
-        _ = gnutls_certificate_allocate_credentials(&ssl_cred);
+        _ = gnutls_certificate_allocate_credentials(&global_ssl_cred);
     }
-    _ = gnutls_init(&ssl_ses, @bitCast(@as(c_int, @as(c_int, 1) << @intCast(@as(c_int, 1)))));
+    if (gnutls_init(&ssl_ses, @bitCast(@as(c_int, @as(c_int, 1) << @intCast(@as(c_int, 1))))) != 0) {
+        show_error(ses, LIST_COMMAND, "#SSL: Failed to initialize GnuTLS.", .{});
+        return null;
+    }
     _ = gnutls_set_default_priority(ssl_ses);
-    _ = gnutls_credentials_set(ssl_ses, GNUTLS_CRD_CERTIFICATE, @ptrCast(@alignCast(ssl_cred)));
+    _ = gnutls_credentials_set(ssl_ses, GNUTLS_CRD_CERTIFICATE, @ptrCast(@alignCast(global_ssl_cred)));
     gnutls_transport_set_ptr(ssl_ses, @ptrFromInt(@as(usize, @intCast(@as(c_long, ses.*.socket)))));
     _ = gnutls_server_name_set(ssl_ses, GNUTLS_NAME_DNS, @ptrCast(@alignCast(ses.*.session_host)), strlen(ses.*.session_host));
     while (true) {
         ret = gnutls_handshake(ssl_ses);
         if (!((ret == -@as(c_int, 28)) or (ret == -@as(c_int, 52)))) break;
     }
-    if (ret != 0) {
-        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SSL: handshake failed error: %s"))))))), .{gnutls_strerror(ret)});
+    if (ret < 0) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SSL: GnuTLS handshake failed: %s"))))))), .{gnutls_strerror(ret)});
         gnutls_deinit(ssl_ses);
         return null;
     }
@@ -8105,7 +8108,7 @@ pub extern fn strip_color_strlen(ses: [*c]struct_session, str: [*c]u8) c_int;
 pub extern fn strip_vt102_strstr(str: [*c]u8, buf: [*c]u8, len: [*c]c_int) [*c]u8;
 pub extern fn interpret_vt102_codes(ses: [*c]struct_session, str: [*c]u8, real: c_int) c_int;
 pub extern fn catch_vt102_codes(ses: [*c]struct_session, str: [*c]u8, cplen: c_int) c_int;
-pub var ssl_cred: gnutls_certificate_credentials_t = null;
+var global_ssl_cred: gnutls_certificate_credentials_t = null;
 pub fn ssl_check_cert(arg_ses: [*c]struct_session, arg_ssl_ses: gnutls_session_t) callconv(.c) c_int {
     var ses = arg_ses;
     _ = &ses;
@@ -8241,21 +8244,17 @@ pub fn get_cert_file(arg_ses: [*c]struct_session, arg_result: [*c]u8) callconv(.
     _ = &ses;
     var result = arg_result;
     _ = &result;
-    var name: [50000]u8 = undefined;
+    var name: [PATH_SIZE]u8 = undefined;
     _ = &name;
     var ptr: [*c]u8 = undefined;
     _ = &ptr;
     _ = sprintf(@ptrCast(@alignCast(&name)), "%s_%s", ses.*.session_host, ses.*.session_port);
     ptr = @ptrCast(@alignCast(&name));
     while (@as(c_int, ptr.*) != 0) {
-        if (@as(c_int, ptr.*) == @as(c_int, ':')) {
-            (blk: {
-                const ref = &ptr;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = '.';
-        } else if ((((@as(c_int, is_alnum(ptr.*)) != 0) or (@as(c_int, ptr.*) == @as(c_int, '-'))) or (@as(c_int, ptr.*) == @as(c_int, '.'))) or (@as(c_int, ptr.*) == @as(c_int, '_'))) {
+        if (is_varchar(ptr.*) != 0) {
+            ptr += 1;
+        } else if (ptr.* == ':' or ptr.* == '.' or ptr.* == '-') {
+            ptr.* = '_';
             ptr += 1;
         } else {
             return 0;
@@ -8288,7 +8287,10 @@ pub fn load_cert(arg_ses: [*c]struct_session, arg_cert: [*c]gnutls_x509_crt_t) c
     bptr.size = @truncate(fread(@ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&cert_file))))), 1, STRING_SIZE, fp));
     bptr.data = @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&cert_file)))));
     _ = fclose(fp);
-    _ = gnutls_x509_crt_init(cert);
+    if (gnutls_x509_crt_init(cert) != 0) {
+        cert.* = null;
+        return;
+    }
     if (gnutls_x509_crt_import(cert.*, &bptr, GNUTLS_X509_FMT_PEM) != 0) {
         gnutls_x509_crt_deinit(cert.*);
         cert.* = null;

@@ -7730,6 +7730,13 @@ pub export fn connect_mud(arg_ses: [*c]struct_session, arg_host: [*c]u8, arg_por
     optval = 1;
     if (setsockopt(sock, SOL_SOCKET, SO_KEEPALIVE, @ptrCast(@alignCast(&optval)), @truncate(@sizeOf(@TypeOf(optval)))) < @as(c_int, 0)) {
         syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("connect_mud: setsockopt:"))))))), .{});
+    } else {
+        optval = 300;
+        _ = setsockopt(sock, IPPROTO_TCP_KA, TCP_KEEPIDLE_KA, @ptrCast(@alignCast(&optval)), @truncate(@sizeOf(@TypeOf(optval))));
+        optval = 10;
+        _ = setsockopt(sock, IPPROTO_TCP_KA, TCP_KEEPINTVL_KA, @ptrCast(@alignCast(&optval)), @truncate(@sizeOf(@TypeOf(optval))));
+        optval = 5;
+        _ = setsockopt(sock, IPPROTO_TCP_KA, TCP_KEEPCNT_KA, @ptrCast(@alignCast(&optval)), @truncate(@sizeOf(@TypeOf(optval))));
     }
     if (gts.*.connect_retry == @as(c_ulonglong, 0)) {
         ses.*.connect_error = connect(sock, address.*.ai_addr, address.*.ai_addrlen);
@@ -17383,7 +17390,7 @@ pub const SOCK_SEQPACKET = @as(c_int, 5);
 pub const SO_DEBUG = @as(c_int, 0x0001);
 pub const SO_ACCEPTCONN = @as(c_int, 0x0002);
 pub const SO_REUSEADDR = @as(c_int, 0x0004);
-pub const SO_KEEPALIVE = @as(c_int, 0x0008);
+pub const SO_KEEPALIVE: c_int = if (@import("builtin").os.tag == .linux) 9 else 0x0008;
 pub const SO_DONTROUTE = @as(c_int, 0x0010);
 pub const SO_BROADCAST = @as(c_int, 0x0020);
 pub const SO_USELOOPBACK = @as(c_int, 0x0040);
@@ -17442,7 +17449,12 @@ pub const CONNECT_RESUME_ON_READ_WRITE = @as(c_int, 0x1);
 pub const CONNECT_DATA_IDEMPOTENT = @as(c_int, 0x2);
 pub const CONNECT_DATA_AUTHENTICATED = @as(c_int, 0x4);
 pub const SONPX_SETOPTSHUT = @as(c_int, 0x000000001);
-pub const SOL_SOCKET = __helpers.promoteIntLiteral(c_int, 0xffff, .hex);
+pub const SOL_SOCKET: c_int = if (@import("builtin").os.tag == .linux) 1 else 0xffff;
+const keep_linux = @import("builtin").os.tag == .linux;
+const IPPROTO_TCP_KA: c_int = 6;
+const TCP_KEEPIDLE_KA: c_int = if (keep_linux) 4 else 0x10; // Darwin: TCP_KEEPALIVE
+const TCP_KEEPINTVL_KA: c_int = if (keep_linux) 5 else 0x101;
+const TCP_KEEPCNT_KA: c_int = if (keep_linux) 6 else 0x102;
 pub const AF_UNSPEC = @as(c_int, 0);
 pub const AF_UNIX = @as(c_int, 1);
 pub const AF_LOCAL = AF_UNIX;
