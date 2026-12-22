@@ -191,5 +191,18 @@ if [[ $(grep -c '^EVT DESTROYED dc$' <<<"$CLEAN") != 1 ]]; then
 fi
 echo "Nest/class regression test passed!"
 
+echo "Running show_critical regression test..."
+MAPDIR=$(mktemp -d)
+printf 'C 100\n\nR {500} {0} {} {} { } {} {} {} {} {} {1.0} {}\n' > "$MAPDIR/bad.map"
+printf '#map read %s/bad.map\n#end\n' "$MAPDIR" > "$MAPDIR/bad.tin"
+OUTPUT=$(timeout 20 ./zig-out/bin/tt++ -H "$MAPDIR/bad.tin" < /dev/null 2>&1) || true
+rm -rf "$MAPDIR"
+if ! grep -aq 'MAP CREATE_ROOM 500: INVALID VNUM' <<<"$OUTPUT"; then
+    echo "Missing show_critical diagnostic for invalid room vnum"
+    echo "$OUTPUT"
+    exit 1
+fi
+echo "show_critical regression test passed!"
+
 echo "All tests completed successfully."
 exit 0

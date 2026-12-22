@@ -2865,6 +2865,7 @@ extern void dispose_session(struct session *ses);
 extern void show_message(struct session *ses, int index, char *format, ...);
 extern void show_error(struct session *ses, int index, char *format, ...);
 extern void show_critical(struct session *ses, char *format, ...);
+extern char *format(char *fmt, ...);
 extern void show_debug(struct session *ses, int index, struct listnode *node, char *format, ...);
 extern void show_info(struct session *ses, int index, char *format, ...);
 extern void tintin_header(struct session *ses, int width, char *format, ...);

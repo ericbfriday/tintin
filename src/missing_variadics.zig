@@ -276,6 +276,8 @@ pub export fn push_call(format: [*c]const u8, ...) void {
     gtd.*.memory.*.debug_len += 1;
 }
 
+var stack_warning: @TypeOf(@as(missing.struct_tintin_data, undefined).time) = 0;
+
 pub export fn push_call_printf(format: [*c]const u8, ...) c_int {
     const len = gtd.*.memory.*.debug_len;
 
@@ -298,14 +300,20 @@ pub export fn push_call_printf(format: [*c]const u8, ...) c_int {
     gtd.*.memory.*.debug[@intCast(len)].*.index = gtd.*.memory.*.stack_len;
 
     gtd.*.memory.*.debug_len += 1;
-    if (gtd.*.memory.*.debug_len - 1 == 100) {
-        tintin_printf2(gtd.*.ses, "\x1b[1;31merror: push_call_printf: stack size is going past 100.");
 
-        tintin_printf2(gtd.*.ses, "\x1b[1;32mDEBUG_STACK[\x1b[1;31m%03d\x1b[1;32m] [%03d] = \x1b[1;31m%s\x1b[0m", len, gtd.*.memory.*.debug[@intCast(len)].*.index, gtd.*.memory.*.debug[@intCast(len)].*.name);
+    if (gtd.*.memory.*.debug_len > 100 and stack_warning < gtd.*.time) {
+        gtd.*.level.*.verbose += 1;
 
-        return FALSE;
-    }
-    if (gtd.*.memory.*.debug_len > 500) {
+        tintin_printf2(gtd.*.ses, "\x1b[1;31merror: push_call_printf: stack size is going past 100.\n");
+
+        for (0..20) |i| {
+            const entry = gtd.*.memory.*.debug[i];
+            tintin_printf2(gtd.*.ses, "\x1b[1;32mDEBUG_STACK[\x1b[0;36m%03d\x1b[1;32m] [\x1b[0;36m%03d\x1b[1;32m] = \x1b[0;36m%s\x1b[0m", @as(c_int, @intCast(i)), entry.*.index, entry.*.name);
+        }
+        gtd.*.level.*.verbose -= 1;
+
+        stack_warning = gtd.*.time + 3600;
+    } else if (gtd.*.memory.*.debug_len > 300) {
         return FALSE;
     }
     return TRUE;
@@ -375,6 +383,37 @@ pub export fn tintin_printf3(ses: [*c]struct_session, format: [*c]const u8, ...)
     @cVaEnd(&args);
 
     tintin_puts3(ses, buffer, FALSE);
+
+    free(buffer);
+
+    pop_call();
+}
+
+pub export fn show_critical(ses: [*c]struct_session, format_in: [*c]const u8, ...) void {
+    var format_str = format_in;
+
+    push_call(cstr("show_critical(%p,%p)"), ses, format_str);
+
+    if (HAS_BIT(gtd.*.event_flags, missing.EVENT_FLAG_REFORMAT) and check_all_events(ses, missing.EVENT_FLAG_REFORMAT, 1, 0, cstr("REFORMAT %s"), format_str) != 0) {
+        format_str = get_variable_def(ses, cstr("result"), @ptrCast(@constCast(format_str)));
+    }
+
+    var args = @cVaStart();
+    var buffer: [*c]u8 = null;
+    if (vasprintf(&buffer, format_str, &args) == -1) {
+        syserr_printf(ses, cstr("show_critical: vasprintf:"));
+
+        pop_call();
+        return;
+    }
+    @cVaEnd(&args);
+
+    _ = check_all_events(ses, missing.SUB_SEC | missing.EVENT_FLAG_SYSTEM, 0, 1, cstr("RECEIVED ERROR"), buffer);
+
+    // Unlike show_error, printed regardless of list message/debug settings.
+    gtd.*.level.*.verbose += 1;
+    tintin_puts2(ses, buffer);
+    gtd.*.level.*.verbose -= 1;
 
     free(buffer);
 
@@ -660,6 +699,31 @@ pub export fn print_lines(ses: [*c]struct_session, flags: c_int, color: [*c]u8, 
 // main.c
 // ------------------------------------------------------------------
 
+// Formats into a shared static buffer, overwritten by the next call.
+comptime {
+    @export(&format_static, .{ .name = "format" });
+}
+
+fn format_static(fmt: [*c]const u8, ...) callconv(.c) [*c]u8 {
+    const S = struct {
+        var out: [100000]u8 = undefined; // STRING_SIZE
+    };
+
+    var args = @cVaStart();
+    const size = vsnprintf(&S.out, S.out.len, fmt, &args);
+    @cVaEnd(&args);
+
+    if (size < 0) {
+        syserr_printf(gtd.*.ses, cstr("format(%s, ...):"), fmt);
+        return cstr("(formatting error)");
+    }
+
+    if (size >= S.out.len) {
+        tintin_printf2(gtd.*.ses, "#TINTIN ERROR: format(%s, ...): FORMAT LENGTH OF %d EXCEEDS STRING_SIZE.", fmt, size);
+    }
+    return &S.out;
+}
+
 pub export fn syserr_printf(ses: [*c]struct_session, fmt: [*c]const u8, ...) void {
     var buf: [BUFFER_SIZE]u8 = undefined;
     var name: [BUFFER_SIZE]u8 = undefined;
@@ -934,6 +998,12 @@ pub export fn create_room(ses: [*c]struct_session, format: [*c]const u8, ...) [*
 
     newroom.*.vnum = atoi(&arg1);
 
+    if (newroom.*.vnum < 0 or newroom.*.vnum >= ses.*.map.*.size) {
+        show_critical(ses, cstr("#ERROR: #MAP CREATE_ROOM %.100s: INVALID VNUM."), @as([*c]u8, &arg1));
+
+        return newroom;
+    }
+
     if (HAS_BIT(ses.*.map.*.flags, missing.MAP_FLAG_SYNC) and ses.*.map.*.room_list[@intCast(newroom.*.vnum)] != null) {
         const vnum = newroom.*.vnum;
 
@@ -1014,6 +1084,13 @@ pub export fn create_exit(ses: [*c]struct_session, vnum: c_int, format: [*c]cons
     @cVaEnd(&args);
 
     const newexit: [*c]struct_exit_data = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_exit_data))));
+
+    if (vnum <= 0 or vnum >= ses.*.map.*.size or ses.*.map.*.room_list[@intCast(vnum)] == null) {
+        show_critical(ses, cstr("#ERROR: #MAP CREATE_EXIT %d: INVALID VNUM"), vnum);
+
+        pop_call();
+        return null;
+    }
 
     const room = ses.*.map.*.room_list[@intCast(vnum)];
 

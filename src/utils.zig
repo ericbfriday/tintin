@@ -432,11 +432,11 @@ pub export fn ftos(arg_number: f64) [*c]u8 {
 // ---------------------------------------------------------------------------
 // ntos — number to string
 // ---------------------------------------------------------------------------
-var ntos_outbuf: [10][100]u8 = undefined; // NUMBER_SIZE = 100
+var ntos_outbuf: [16][100]u8 = undefined; // NUMBER_SIZE = 100
 var ntos_cnt: usize = 0;
 
 pub export fn ntos(arg_number: c_longlong) [*c]u8 {
-    ntos_cnt = (ntos_cnt + 1) % 10;
+    ntos_cnt = (ntos_cnt + 1) % 16;
     _ = sprintf(&ntos_outbuf[ntos_cnt], "%lld", arg_number);
     return &ntos_outbuf[ntos_cnt];
 }
@@ -444,18 +444,12 @@ pub export fn ntos(arg_number: c_longlong) [*c]u8 {
 // ---------------------------------------------------------------------------
 // indent_one — pad string with spaces
 // ---------------------------------------------------------------------------
-var indent_one_outbuf: [10][1000]u8 = undefined; // STACK_SIZE = 1000
-var indent_one_cnt: usize = 0;
+var indent_one_spaces: [1000:0]u8 = [_:0]u8{' '} ** 1000;
 
 pub export fn indent_one(arg_len: c_int) [*c]u8 {
-    indent_one_cnt = (indent_one_cnt + 1) % 10;
+    const len: usize = @intCast(std.math.clamp(arg_len, 0, 1000));
 
-    const len: usize = @intCast(if (arg_len < 1) 1 else arg_len);
-    
-    _ = memset(&indent_one_outbuf[indent_one_cnt], ' ', len);
-    indent_one_outbuf[indent_one_cnt][len] = 0;
-
-    return &indent_one_outbuf[indent_one_cnt];
+    return @ptrCast(&indent_one_spaces[1000 - len]);
 }
 
 // ---------------------------------------------------------------------------
@@ -486,6 +480,13 @@ pub export fn ins_cpy(arg_dest: [*c]u8, arg_str: [*c]u8) void {
     _ = strcpy(&tmp, arg_dest);
     _ = strcpy(arg_dest, arg_str);
     _ = strcat(arg_dest, &tmp);
+}
+
+test "utils indent_one clamps length" {
+    try std.testing.expectEqual(0, std.mem.len(indent_one(-5)));
+    try std.testing.expectEqual(0, std.mem.len(indent_one(0)));
+    try std.testing.expectEqual(3, std.mem.len(indent_one(3)));
+    try std.testing.expectEqual(1000, std.mem.len(indent_one(100000)));
 }
 
 test "utils hex_digit" {
