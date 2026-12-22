@@ -7216,6 +7216,12 @@ pub const struct_substitution_type = extern struct {
     name: [*c]u8 = null,
     bitvector: c_int = 0,
 };
+pub const struct_suggestion_type = extern struct {
+    name: [*c]u8 = null,
+    sug1: [*c]u8 = null,
+    sug2: [*c]u8 = null,
+    sug3: [*c]u8 = null,
+};
 pub const struct_timer_type = extern struct {
     name: [*c]u8 = null,
 };
@@ -8234,6 +8240,80 @@ pub export var substitution_table: [11]struct_substitution_type = [11]struct_sub
     struct_substitution_type{
         .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
         .bitvector = 0,
+    },
+};
+pub export var suggestion_table: [12]struct_suggestion_type = [12]struct_suggestion_type{
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("connect"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("session"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("run"))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("disconnect"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("end"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("zap"))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("exit"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("end"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("zap"))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("forall"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("foreach"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("load"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("read"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("quit"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("end"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("zap"))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("say"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("showme"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("echo"))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("sleep"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("delay"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("tls"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("ssl"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("trigger"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("action"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("info"))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("wait"))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("delay"))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+    },
+    struct_suggestion_type{
+        .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+        .sug1 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+        .sug2 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
+        .sug3 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
     },
 };
 pub export var charset_table: [19]struct_charset_type = [19]struct_charset_type{
@@ -24846,5 +24926,6 @@ pub const pulse_type = struct_pulse_type;
 pub const rank_type = struct_rank_type;
 pub const stamp_type = struct_stamp_type;
 pub const substitution_type = struct_substitution_type;
+pub const suggestion_type = struct_suggestion_type;
 pub const timer_type = struct_timer_type;
 pub const telopt_type = struct_telopt_type;

@@ -72,5 +72,24 @@ else
     exit 1
 fi
 
+echo "Running parser regression test..."
+OUTPUT=$(timeout 15 $TT_BIN -H "tests/parse_test.tin" 2>&1)
+
+if echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'connect'. SUGGESTION: 'session' OR 'run'" \
+&& echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'forall'. SUGGESTION: 'foreach'" \
+&& echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'trigger'. SUGGESTION: 'action' OR 'info'" \
+&& echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'nosuchcmd'." \
+&& echo "$OUTPUT" | grep -q "1;4H" \
+&& echo "$OUTPUT" | grep -q "1;7H" \
+&& echo "$OUTPUT" | grep -q "7;4H" \
+&& echo "$OUTPUT" | grep -q "1;6H" \
+&& echo "$OUTPUT" | grep -q "6;6H"; then
+    echo "Parser regression test passed!"
+else
+    echo "Parser regression test failed. Output:"
+    echo "$OUTPUT"
+    exit 1
+fi
+
 echo "All tests completed successfully."
 exit 0
