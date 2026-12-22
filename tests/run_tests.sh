@@ -163,5 +163,9 @@ for expected in 'UNKNOWN ARGUMENT {%64}' FORMAT_SURVIVED 'DIV[0]' MATCH_OK 'TIME
 done
 echo "Math and format regression test passed!"
 
+echo "Running upstream validator and pack/unpack regression test..."
+bash tests/validate.sh || exit 1
+echo "Upstream validation passed!"
+
 echo "All tests completed successfully."
 exit 0

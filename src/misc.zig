@@ -359,48 +359,123 @@ pub export fn do_nop(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c
     _ = &arg4;
     return ses;
 } // /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/secure/_string.h:172:3: warning: TODO implement function '__builtin___strcpy_chk' in std.zig.c_builtins
-pub export fn do_test(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
-    var ses = arg_ses;
-    var arg = arg_arg;
-    const arg1 = arg_arg1;
-    const arg2 = arg_arg2;
-    const arg3 = arg_arg3;
-    const arg4 = arg_arg4;
+extern var mask_table: [256]c_longlong;
+extern fn validate() void;
+extern fn create_regex_node(ses: [*c]struct_session, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_listnode;
+extern fn delete_regex_node(node: [*c]struct_listnode) void;
+
+// Read an embedded script as if it was a file.
+fn read_test_script(ses: [*c]struct_session, script: [*c]u8, name: [*c]u8) [*c]struct_session {
+    const file = tintin_c.fmemopen(script, strlen(script), "r");
+    if (file == null) {
+        return ses;
+    }
+    tintin_c.gtd.*.level.*.quiet += 1;
+    const result = read_file(ses, @ptrCast(file), name);
+    tintin_c.gtd.*.level.*.quiet -= 1;
+    _ = fclose(@ptrCast(file));
+    return result;
+}
+
+// Decode the packed script independently of the current session's variables,
+// regex captures and substitution settings. The payload includes a final NUL.
+fn loadValidator(script: *[BUFFER_SIZE]u8) bool {
+    var source: [BUFFER_SIZE]u8 = undefined;
+    var header: []const u8 = @embedFile("validate.h");
+    const file = tintin_c.fopen("validate.h", "r");
+    if (file != null) {
+        defer _ = fclose(file);
+        const size = tintin_c.fread(&source, 1, source.len, file);
+        if (size == source.len or tintin_c.ferror(file) != 0) return false;
+        header = source[0..size];
+    } else if (std.c._errno().* != tintin_c.ENOENT) {
+        return false;
+    }
+    const prefix = "char *tt_valid = \"";
+    header = std.mem.trim(u8, header, " \t\r\n");
+    if (!std.mem.startsWith(u8, header, prefix) or !std.mem.endsWith(u8, header, "\";") or header.len <= prefix.len + 2) return false;
+    const encoded = header[prefix.len .. header.len - 2];
+    const decoder = std.base64.standard.Decoder;
+    var compressed: [BUFFER_SIZE]u8 = undefined;
+    const count = decoder.calcSizeForSlice(encoded) catch return false;
+    if (count > compressed.len) return false;
+    decoder.decode(compressed[0..count], encoded) catch return false;
+    var len: tintin_c.uLongf = script.len;
+    if (tintin_c.uncompress(script, &len, &compressed, count) != Z_OK) return false;
+    return len > 1 and script[len - 1] == 0 and std.mem.indexOfScalar(u8, script[0 .. len - 1], 0) == null;
+}
+
+pub export fn do_test(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session {
+    const ses = arg_ses;
     _ = arg4;
 
-    arg = sub_arg_in_braces(ses, arg, arg1, GET_ONE, SUB_VAR | SUB_FUN);
+    // Single-item pointer: Zig 0.16 misindexes array fields through C pointers.
+    const state: *struct_session = @ptrCast(ses);
+    const arg = sub_arg_in_braces(ses, arg_arg, arg1, GET_ONE, SUB_VAR | SUB_FUN);
 
-    if (strcmp(arg1, @as([*c]const u8, @ptrCast("pointers"))) == 0) {
-        var data: u8 = 'X';
-        var test_ptr: [*c]u8 = @ptrCast(&data);
-        const idx: c_ulong = @intCast(@intFromPtr(test_ptr));
+    if (strcmp(arg1, "bla") == 0) {
+        var flag: c_longlong = 0;
+        const start: c_longlong = @bitCast(utime());
 
-        _ = printf("data %c index %lu test %c\n", data, idx, test_ptr[0]);
+        for (0..1000000) |_| {
+            for (0..256) |i| {
+                flag +%= mask_table[i];
+            }
+        }
+        const end: c_longlong = @bitCast(utime());
 
-        test_ptr = null;
-        _ = printf("data %c index %lu test %c\n", data, idx, test_ptr[idx]);
-    }
+        tintin_printf2(ses, "mask: %lld time: %lld", .{ flag, end - start });
 
-    if (strcmp(arg1, @as([*c]const u8, @ptrCast("gmcp"))) == 0) {
+        for (0..256) |i| {
+            const index: c_int = @intCast(i);
+            tintin_printf2(ses, "%3d  %1c:  %lld", .{ index, index, mask_table[i] });
+        }
+    } else if (strcmp(arg1, "bli") == 0) {
+        const root: [*c]tintin_c.struct_listroot = state.list[tintin_c.LIST_HISTORY];
+        var matched: c_int = 0;
+        const start: c_longlong = @bitCast(utime());
+        const node = create_regex_node(ses, @constCast("bla%*"), @constCast(""), @constCast(""), @constCast(""));
+
+        for (0..@intCast(root.*.used)) |i| {
+            const item = root.*.list[i];
+
+            if (item.*.mask & node.*.mask != node.*.mask) {
+                continue;
+            }
+            if (tintin_c.pcre2_match_8(@ptrCast(node.*.unnamed_0.regex), item.*.arg1, strlen(item.*.arg1), 0, 0, tintin_c.gtd.*.match_data, tintin_c.gtd.*.match_context) > 0) {
+                matched += 1;
+            }
+        }
+        delete_regex_node(node);
+
+        const end: c_longlong = @bitCast(utime());
+
+        tintin_printf2(ses, "matched: %d time: %lld", .{ matched, end - start });
+    } else if (strcmp(arg1, "gui") == 0) {
+        return read_test_script(ses, tt_gui, @constCast("tt_gui.h"));
+    } else if (strcmp(arg1, "gmcp") == 0) {
         _ = execute(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))))), .{@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#event {IAC SB GMCP} {#var {%0} {%1};#line debug #var {%0}}")))))))))});
+        test_gmcp(ses, @constCast("Char.Debug {\"a\":\"x\\\\\",\"b\":\"end\"}"));
         test_gmcp(ses, @as([*c]u8, @ptrCast(@constCast("Char.Defences.List [ { \"name\": \"boar tattoo\", \"desc\": \"boar tattoo\" }, { \"name\": \"moss tattoo\", \"desc\": \"moss tattoo\" } ]"))));
         test_gmcp(ses, @as([*c]u8, @ptrCast(@constCast("MG.room.info { \"exits\": [ ], \"short\": \"Dschungel.\", \"id\": \"1\"}"))));
         test_gmcp(ses, @as([*c]u8, @ptrCast(@constCast("char.combat_immunity {\"combat_immunity\": \"a tame dragon is immune to your attack\"}"))));
         test_gmcp(ses, @as([*c]u8, @ptrCast(@constCast("room.info { \"num\": 5922, \"name\": \"At the entrance of the park\", \"zone\": \"zoo\", \"terrain\": \"city\", \"exits\": { \"e\": 5920, \"s\": 5916, \"w\": 12611 }, \"coord\": { \"id\": 0, \"x\": 37, \"y\": 19, \"cont\": 0 } }"))));
-    }
-
-    if (strcmp(arg1, @as([*c]const u8, @ptrCast("bla"))) == 0) {
-        const a: c_int = 1;
-        var b: c_int = 0;
-        // avoid compile time panic
-        if (arg[0] == 'b') b = 1;
-        const c: c_int = @divTrunc(a, b);
-
-        _ = printf("%d", c);
-        tintin_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("len: %d"))))))))), .{strip_color_strlen(ses, arg)});
-    }
-
-    if (strcmp(arg1, @as([*c]const u8, @ptrCast("rain"))) == 0) {
+    } else if (strcmp(arg1, "pack") == 0) {
+        if (tintin_c.access("validate", R_OK) != 0) {
+            show_error(ses, LIST_COMMAND, "#TEST PACK: CANNOT READ validate.", .{});
+            return ses;
+        }
+        _ = command(tintin_c.gtd.*.ses, do_line, "ignore {variables;functions} #scan file validate {#format valid[z64] {%%+64z} {&0}}", .{});
+        const packed_script = tintin_c.search_nest_node(state.list[tintin_c.LIST_VARIABLE], @constCast("valid[z64]"));
+        if (packed_script == null or packed_script.*.arg2[0] == 0) {
+            show_error(ses, LIST_COMMAND, "#TEST PACK: NO ENCODED SCRIPT.", .{});
+            return ses;
+        }
+        _ = command(tintin_c.gtd.*.ses, do_line, "ignore {#log remove validate.h;#line sub var #line logverbatim validate.h {char *tt_valid = \"$valid[z64]\";}}", .{});
+    } else if (strcmp(arg1, "prompt") == 0) {
+        ses.*.telopts |= TELOPT_FLAG_PROMPT;
+        ses.*.config_flags |= CONFIG_FLAG_AUTOPROMPT;
+    } else if (strcmp(arg1, "rain") == 0) {
         _ = strcpy(arg2, @as([*c]const u8, @ptrCast("9")));
         _ = strcpy(arg3, @as([*c]const u8, @ptrCast("<f3c3>")));
         _ = strcpy(arg1, @as([*c]const u8, @ptrCast("1 9")));
@@ -417,39 +492,25 @@ pub export fn do_test(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
             }
         }
         _ = command(tintin_c.gtd.*.ses, do_line, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("quiet {#event {RECEIVED KEYPRESS} {#end \\};#screen cursor hide;#screen clear all;#event {SECOND} #loop 0 %s cnt #delay {$cnt / (1.0+%s)} #draw %s rain 1 1 -1 -1 rain %s}"))))))))), .{arg2, arg2, arg3, arg1});
-        return ses;
+    } else if (strcmp(arg1, "regex") == 0) {
+        return read_test_script(ses, tt_regex, @constCast("tt_regex.h"));
+    } else if (strcmp(arg1, "unpack") == 0 or strcmp(arg1, "validate") == 0) {
+        var script: [BUFFER_SIZE]u8 = undefined;
+        if (!loadValidator(&script)) {
+            show_error(ses, LIST_COMMAND, "#TEST: COULD NOT DECODE validate.h.", .{});
+            return ses;
+        }
+        if (strcmp(arg1, "unpack") == 0) {
+            _ = set_nest_node_ses(ses, @as([*c]u8, @constCast("v")), "%s", .{@as([*c]u8, &script)});
+            _ = command(ses, do_line, "quiet {#log remove validate.tin;#line sub var #line logverbatim validate.tin {$v};#system chmod 764 validate.tin}", .{});
+        } else {
+            validate();
+            tintin_c.gtd.*.level.*.quiet += 1;
+            defer tintin_c.gtd.*.level.*.quiet -= 1;
+            _ = command(ses, do_line, "quiet {#kill;#var yml 1}", .{});
+            _ = read_test_script(ses, &script, arg1);
+        }
     }
-
-    if (strcmp(arg1, @as([*c]const u8, @ptrCast("gui"))) == 0) {
-        var data: [BUFFER_SIZE]u8 = undefined;
-        _ = strcpy(@as([*c]u8, @ptrCast(&data)), tt_gui);
-        const len = strlen(@as([*c]const u8, @ptrCast(&data)));
-        const file = fmemopen(@as([*c]u8, @ptrCast(&data)), len, @as([*c]const u8, @ptrCast("r")));
-        tintin_c.gtd.*.level.*.quiet += 1;
-        ses = read_file(ses, file, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("tt_gui.h"))))))))));
-        tintin_c.gtd.*.level.*.quiet -= 1;
-        _ = fclose(file);
-        return ses;
-    }
-
-    if (strcmp(arg1, @as([*c]const u8, @ptrCast("regex"))) == 0) {
-        var data: [BUFFER_SIZE]u8 = undefined;
-        _ = strcpy(@as([*c]u8, @ptrCast(&data)), tt_regex);
-        const len = strlen(@as([*c]const u8, @ptrCast(&data)));
-        const file = fmemopen(@as([*c]u8, @ptrCast(&data)), len, @as([*c]const u8, @ptrCast("r")));
-        tintin_c.gtd.*.level.*.quiet += 1;
-        ses = read_file(ses, file, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("tt_regex.h"))))))))));
-        tintin_c.gtd.*.level.*.quiet -= 1;
-        _ = fclose(file);
-        return ses;
-    }
-
-    if (strcmp(arg1, @as([*c]const u8, @ptrCast("prompt"))) == 0) {
-        ses.*.telopts |= TELOPT_FLAG_PROMPT;
-        ses.*.config_flags |= CONFIG_FLAG_AUTOPROMPT;
-        return ses;
-    }
-
     return ses;
 }
 pub extern fn init_msdp_table() void;
@@ -935,7 +996,7 @@ pub extern fn strip_vt102_strstr(str: [*c]u8, buf: [*c]u8, len: [*c]c_int) [*c]u
 pub extern fn interpret_vt102_codes(ses: [*c]struct_session, str: [*c]u8, real: c_int) c_int;
 pub extern fn catch_vt102_codes(ses: [*c]struct_session, str: [*c]u8, cplen: c_int) c_int;
 pub export var tt_gui: [*c]u8 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#line quiet #port init gui 0\n#function gui_link\n{\n\t#format gui[link] {%+11h} {%3};\n\t#replace gui[link] {#} { };\n\t#line sub esc #var gui[link] {\x1b]68;2;%1;%2\x07\x1b[4;24m$gui[link]\x1b[24m};\n\t#return $gui[link]\n}\n#function gui_profile_link\n{\n\t#format gui[link] {%-24.24s} {%3};\n\t#line sub esc #var gui[link] {\x1b]68;2;%1;%2\x07\x1b[4;24m$gui[link]\x1b[24m};\n\t#return $gui[link]\n}\n#event {PRESSED SECURE LINK COMMAND MOUSE BUTTON ONE} {%4}\n#event {PRESSED SECURE LINK COMMAND MOUSE BUTTON THREE}\n{\n\t#line ignore #showme {<138>Group<178>: %6 <138>Command<178>: %4}\n}\n#event {PRESSED SECURE LINK WORLD MOUSE BUTTON ONE}\n{\n\tworld_click {%4}\n}\n#event {PRESSED SECURE LINK WORLD MOUSE BUTTON THREE}\n{\n\t#line ignore #showme {<138>Group<178>: %6 <138>Command<178>: %4}\n}\n#event {DOUBLE-CLICKED SECURE LINK WORLD MOUSE BUTTON ONE} {gui_connect}\n#button {-2 28 -2 -28;PRESSED MOUSE BUTTON ONE}\n{\n\tprofile_tab_update;\n\t#screen inputregion -2 28 -2 -28 profile_tab_INPUT;\n\tprofile_tab_set INPUT\n}\n#alias {gui_worlds}   {world_tab worlds}\n#alias {gui_sponsors} {world_tab sponsors}\n#alias {world_tab}\n{\n\t#var gui[world_tab] %1;\n\t#class world_tab kill;\n\t#if {{$gui[world_tab]} == {worlds}}\n\t{\n\t\t#draw jade Yellow rounded calign box 1  1 3 13 {@gui_link{COMMAND;{profile_tab_cancel;world_tab worlds;draw_worlds};worlds}};\n\t\t#draw jade Azure  rounded calign box 1 14 3 26 {@gui_link{COMMAND;{profile_tab_cancel;world_tab sponsors;draw_sponsors};sponsors}}\n\t};\n\t#else\n\t{\n\t\t#draw jade Azure  rounded calign box 1  1 3 13 {@gui_link{COMMAND;{profile_tab_cancel;world_tab worlds;draw_worlds};worlds}};\n\t\t#draw jade Yellow rounded calign box 1 14 3 26 {@gui_link{COMMAND;{profile_tab_cancel;world_tab sponsors;draw_sponsors};sponsors}}\n\t};\n\t#draw jade Green rounded calign box -3  1 -1 13 {@gui_link{COMMAND;gui_new;new}};\n\t#draw jade Green rounded calign box -3 14 -1 26 {@gui_link{COMMAND;#delay 0 #end;exit}}\n}\n#alias {draw_world}\n{\n\t#if {{%2} == {%3}}\n\t{\n\t\t#draw jade Yellow rounded TALIGN tile %1*2+3 2 %1*2+3 25 @gui_profile_link{WORLD;%2;%2};\n\t};\n\t#else\n\t{\n\t\t#draw jade  Azure rounded TALIGN tile %1*2+3 2 %1*2+3 25 @gui_profile_link{WORLD;%2;%2}\n\t}\n}\n#alias {world_click}\n{\n\t#var gui[active] {%1};\n\t#nop profile_tab_cancel;\n\t#if {{$gui[world_tab]} == {worlds}}\n\t{\n\t\t#var gui[new] {$worldlist[%1]};\n\t\tdraw_worlds\n\t};\n\t#else\n\t{\n\t\t#var gui[new] {$info[BANNERS][%1]} {{SSL}{off}} {{FILE}{}} {{CHARACTER}{}} {{PASSWORD}{}} {{INPUT}{}};\n\t\tdraw_sponsors\n\t};\n\treload_profile_tab;\n\t#buffer end\n}\n#function {gui_size_left}\n{\n\t#if {{$gui[world_tab]} == {worlds}}\n\t{\n\t\t#return &worldlist[];\n\t};\n\t#else\n\t{\n\t\t#return &info[BANNERS][];\n\t}\n}\n#alias {gui_draw_left}\n{\n\t#if {{$gui[world_tab]} == {worlds}}\n\t{\n\t\tdraw_worlds\n\t};\n\t#else\n\t{\n\t\tdraw_sponsors\n\t}\n}\n#alias {draw_worlds}\n{\n\t#class world_tab kill;\n\t#class profile_tab kill;\n\t#draw tile 4 1 -4 26 { };\n\t#if {&worldlist[] == 0}\n\t{\n\t\t#return;\n\t};\n\t#local index $gui[index];\n\t#local offset 1;\n       #local rows 0;\n       #if {&worldlist[] * 2 - $index * 2 > $gui[rows] - 9}\n       {\n\t\t#math rows ($gui[rows] - 3) & ~1;\n\t}\n\t{\n\t\t#math rows 6 + &worldlist[] * 2 - $index * 2;\n\t};\n       #draw jade Azure rounded grid table 4 1 $rows 26 { }$worldlist[];\n\t#loop $gui[index] &worldlist[] index\n\t{\n\t\tdraw_world {$offset} {$worldlist[+$index][NAME]} {$gui[active]};\n\t\t#math offset $offset + 1;\n\t\t#if {$offset * 2 + 1 > $gui[rows] - 6}\n\t\t{\n\t\t\t#break;\n\t\t};\n\t}\n}\n#alias {draw_sponsors}\n{\n\t#class world_tab kill;\n\t#class profile_tab kill;\n\t#draw tile 4 1 -4 26 { };\n\t#if {&info[BANNERS][] == 0}\n\t{\n\t\t#line ignore #showme <faa>Sponsors: No banners found.;\n\t\t#return;\n\t};\n\t#local index $gui[index];\n\t#local offset 1;\n       #local rows 0;\n       #if {&info[BANNERS][] * 2 - $index * 2 > $gui[rows] - 9}\n       {\n\t\t#math rows ($gui[rows] - 3) & ~1;\n\t}\n\t{\n\t\t#math rows 6 + &info[BANNERS][] * 2 - $index * 2;\n\t};\n       #draw jade Azure rounded grid table 4 1 $rows 26 { }$info[BANNERS][];\n\t#loop $gui[index] &info[BANNERS][] index\n\t{\n\t\tdraw_world {$offset} {$info[BANNERS][+$index][NAME]} {$gui[active]};\n\t\t#math offset $offset + 1;\n\t\t#if {$offset * 2 + 1 > $gui[rows] - 6}\n\t\t{\n\t\t\t#break\n\t\t}\n\t}\n}\n#alias {gui_tab_forward}\n{\n\t#screen get INPUT_NAME input_name;\n\t#switch {{$input_name}}\n\t{\n\t\t#case {{profile_tab_NAME}}      {profile_tab_cycle ALIAS NAME};\n\t\t#case {{profile_tab_ALIAS}}     {profile_tab_cycle HOST ALIAS};\n\t\t#case {{profile_tab_HOST}}      {profile_tab_cycle PORT HOST};\n\t\t#case {{profile_tab_PORT}}      {profile_tab_cycle FILE PORT};\n\t\t#case {{profile_tab_FILE}}      {profile_tab_cycle CHARACTER FILE};\n\t\t#case {{profile_tab_CHARACTER}} {profile_tab_cycle PASSWORD CHARACTER};\n\t\t#case {{profile_tab_PASSWORD}}  {profile_tab_cycle INPUT PASSWORD};\n\t\t#case {{profile_tab_INPUT}}     {profile_tab_cycle NAME INPUT};\n\t}\n}\n#alias {gui_tab_backward}\n{\n\t#screen get INPUT_NAME input_name;\n\t#switch {{$input_name}}\n\t{\n\t\t#case {{profile_tab_NAME}}      {profile_tab_cycle INPUT NAME};\n\t\t#case {{profile_tab_ALIAS}}     {profile_tab_cycle NAME ALIAS};\n\t\t#case {{profile_tab_HOST}}      {profile_tab_cycle ALIAS HOST};\n\t\t#case {{profile_tab_PORT}}      {profile_tab_cycle HOST PORT};\n\t\t#case {{profile_tab_FILE}}      {profile_tab_cycle PORT FILE};\n\t\t#case {{profile_tab_CHARACTER}} {profile_tab_cycle FILE CHARACTER};\n\t\t#case {{profile_tab_PASSWORD}}  {profile_tab_cycle CHARACTER PASSWORD};\n\t\t#case {{profile_tab_INPUT}}     {profile_tab_cycle PASSWORD INPUT};\n\t}\n}\n#alias {profile_tab_cycle}\n{\n\tprofile_tab_pull %2;\n\t#screen inputregion $gui[input][%1][top_row] $gui[input][%1][top_col] $gui[input][%1][bot_row] $gui[input][%1][bot_col] profile_tab_%1;\n\tprofile_tab_set %1;\n}\n#alias {profile_tab_pull}\n{\n\t#if {{%1} == {PASSWORD}}\n\t{\n\t\t#cursor get temp;\n\t\t#var gui[new][%1] {@b64z{$temp}};\n\t\t#unvar temp\n\t};\n\t#else\n\t{\n\t\t#cursor get {gui[new][%1]};\n\t};\n\t#cursor clear;\n\tprofile_tab %1\n}\n#alias {profile_tab_update}\n{\n\t#screen get INPUT_NAME input_name;\n\t#regex {$input_name} {profile_tab_{NAME|ALIAS|INPUT|HOST|PORT|FILE|CHARACTER|PASSWORD}}\n\t{\n\t\tprofile_tab_pull &1\n\t}\n}\n#function gui_toggle\n{\n\t#if {{%1} == {%2}}\n\t{\n\t\t#return %3\n\t};\n\t#return %2\n}\n#alias {profile_tab_set}\n{\n\t#if {{%1} == {PASSWORD}}\n\t{\n\t\t#local temp {};\n\t\t#format temp %+64Z {$gui[new][%1]};\n\t\t#cursor set {$temp}\n\t};\n\t#else\n\t{\n\t\t#cursor set {$gui[new][%1]};\n\t}\n}\n#alias {profile_tab_input}\n{\n\t#var gui[input][%5] {{top_row}{%1}{top_col}{%2}{bot_row}{%3}{bot_col}{%4}};\n\t#if {{%6} == {toggle}}\n\t{\n\t\t#button {%1 %2 %3 %4;PRESSED MOUSE BUTTON ONE}\n\t\t{\n\t\t\t#var gui[new][%5] @gui_toggle{$gui[new][%5];on;off};\n\t\t\tprofile_tab %5\n\t\t}\n\t};\n\t#else\n\t{\n\t\t#button {%1 %2 %3 %4;PRESSED MOUSE BUTTON ONE}\n\t\t{\n\t\t\tprofile_tab_update;\n\t\t\t#screen inputregion %1 %2 %3 %4 profile_tab_%5;\n\t\t\tprofile_tab_set %5;\n\t\t};\n\t\t#event {CATCH RECEIVED INPUT profile_tab_%5}\n\t\t{\n\t\t\tprofile_tab_pull %5;\n\t\t\t#screen inputregion -2 28 -2 -28 profile_tab_INPUT;\n\t\t}\n\t}\n}\n#function b64z\n{\n\t#if {{%0} === {}}\n\t{\n\t\t#return {}\n\t};\n\t#local temp {};\n\t#format temp %+64z {%0};\n\t#return $temp\n}\n#function b64Z\n{\n\t#if {{%0} === {}}\n\t{\n\t\t#return {}\n\t};\n\t#local temp {};\n\t#format temp %+64Z {%0};\n\t#return $temp\n}\n#function starout\n{\n\t#local temp {%0};\n\t#replace temp {%.} {*};\n\t#return $temp\n}\n#alias {profile_tab_draw}\n{\n\t#if {{%5} == {PASSWORD}}\n\t{\n\t\t#var temp @b64Z{$gui[new][%5]};\n\t\t#draw jade Silver rounded talign box %1 %2 %3 %4 {@starout{$temp}};\n\t\t#unvar temp\n\t};\n\t#else\n\t{\n\t\t#draw jade Silver rounded talign box %1 %2 %3 %4 {$gui[new][%5]};\n\t};\n\t#draw jade Azure scaled tile %1 %2+2 %1 %2+3 *gui[new][%5];\n\t#class profile_tab assign\n\t{\n\t\tprofile_tab_input %1+1 %2+1 %1+1 %4-1 %5 %6\n\t};\n}\n#alias {profile_tab}\n{\n\t#switch {{%1}}\n\t{\n\t\t#case {{NAME}}      {profile_tab_draw 1 -26 3 -1 NAME};\n\t\t#case {{ALIAS}}     {profile_tab_draw 4 -26 6 -1 ALIAS};\n\t\t#case {{HOST}}      {profile_tab_draw 7 -26 9 -1 HOST};\n\t\t#case {{PORT}}      {profile_tab_draw 10 -26 12 -9 PORT};\n\t\t#case {{SSL}}       {profile_tab_draw 10 -7 12 -1 SSL toggle};\n\t\t#case {{FILE}}      {profile_tab_draw 13 -26 15 -1 FILE};\n\t\t#case {{CHARACTER}} {profile_tab_draw 16 -26 18 -1 CHARACTER};\n\t\t#case {{PASSWORD}}  {profile_tab_draw 19 -26 21 -1 PASSWORD}\n\t};\n}\n#alias {profile_tab_cancel}\n{\n\t#screen get INPUT_NAME input_name;\n\t#regex {$input_name} {profile_tab_{NAME|ALIAS|HOST|PORT|SSL|FILE|CHARACTER|PASSWORD}}\n\t{\n\t\tprofile_tab_cycle INPUT &1\n\t};\n\t#screen clear square 1 -26 -1 -1;\n\t#var gui[profile_tab] 0;\n\t#math gui[index] 1\n}\n#alias {profile_tab_save}\n{\n\t#screen get INPUT_NAME input_name;\n\t#regex {$input_name} {profile_tab_{NAME|ALIAS|INPUT|HOST|PORT|SSL|FILE|CHARACTER|PASSWORD}}\n\t{\n\t\tprofile_tab_pull &1\n\t}\n}\n#alias {gui_new}\n{\n\t#class profile_tab kill;\n\t#var gui[new] {{NAME}{} {ALIAS}{} {HOST}{} {PORT}{} {SSL}{off} {FILE}{} {CHARACTER}{} {PASSWORD}{} {INPUT}{}};\n\treload_profile_tab\n}\n#alias {gui_connect}\n{\n\t#if {&gui[new] == 0}\n\t{\n\t\t#line ignore #showme <faa>Connect: No world selected;#return;\n\t};\n\tprofile_tab_update;\n\t#screen inputregion -2 28 -2 -28 profile_tab_INPUT;\n\t#cursor clear;\n\t#if {{$gui[new][ALIAS]} == {}}\n\t{\n\t\t#line ignore #showme <faa>Connect: No alias set;\n\t\t#return\n\t};\n\t#if {{$gui[new][HOST]} == {}}\n\t{\n\t\t#line ignore #showme <faa>Connect: No host set;\n\t\t#return\n\t};\n\t#if {{$gui[new][PORT]} == {}}\n\t{\n\t\t#line ignore #showme <faa>Connect: No port set;\n\t\t#return\n\t};\n\t#line ignore #showme {<acf>Connecting to <ffa>$gui[new][NAME]<acf>..};\n\t#config mouse off;\n\t#buffer refresh;\n\t#if {{$gui[new][SSL]} == {off}}\n\t{\n\t\t#session $gui[new][ALIAS] $gui[new][HOST] $gui[new][PORT] $gui[new][FILE];\n\t};\n\t#else\n\t{\n\t\t#ssl $gui[new][ALIAS] $gui[new][HOST] $gui[new][PORT] $gui[new][FILE];\n\t};\n\t#info SESSION save;\n\t#if {{$info[SESSION][NAME]} !== {gui}}\n\t{\n\t\t#if {{@gui{$gui[new][CHARACTER]}} !== {}}\n\t\t{\n\t\t\t@gui{$gui[new][CHARACTER]};\n\t\t\t#if {{@gui{$gui[new][PASSWORD]}} !== {}}\n\t\t\t{\n\t\t\t\t@gui{@b64Z{$gui[new][PASSWORD]}}\n\t\t\t}\n\t\t}\n\t};\n\t#else\n\t{\n\t\t#line ignore #showme <faa>Connect: Failed to connect to <ffa>$gui[new][NAME]<faa>.\n\t}\n}\n#alias {gui_save}\n{\n\t#if {&gui[new] == 0}\n\t{\n\t\t#CLASS WORLDS WRITE $info[SYSTEM][TINTIN]/worlds.tin;\n\t\t#showme {<acf>Saving worlds.};\n\t\t#return;\n\t};\n\tprofile_tab_update;\n\t#if {{$gui[new][NAME]} === {}}\n\t{\n\t\t#showme {<faa>Save: No profile name set.};\n\t\t#return;\n\t};\n\t#screen inputregion -2 28 -2 -28 profile_tab_INPUT;\n\t#var {worldlist[$gui[new][NAME]]} {$gui[new]};\n\t#unvar {worldlist[$gui[new][NAME]][DESC]};\n\tgui_worlds;\n\tdraw_worlds;\n\treload_profile_tab;\n\t#line ignore #showme {<acf>World <ffa>$gui[new][NAME]<acf> saved.};\n\t#CLASS WORLDS WRITE $info[SYSTEM][TINTIN]/worlds.tin;\n}\n#alias {gui_remove}\n{\n\t#if {&gui[new] == 0}\n\t{\n\t\t#showme {<faa>Remove: No profile loaded.};\n\t\t#return;\n\t};\n\t#if {{$gui[new][NAME]} === {}}\n\t{\n\t\t#showme {<faa>Remove: No profile name set.};\n\t\t#return;\n\t};\n\tprofile_tab_save;\n\t#unvar {worldlist[$gui[new][NAME]]};\n\tprofile_tab_cancel;\n\tdraw_worlds;\n\t#line ignore #showme {<acf>World <ffa>$gui[new][NAME]<acf> removed.};\n\t#CLASS WORLDS WRITE $info[SYSTEM][TINTIN]/worlds.tin;\n}\n#alias {reload_profile_tab}\n{\n\t#var gui[profile_tab] 1;\n\tprofile_tab NAME;\n\tprofile_tab ALIAS;\n\tprofile_tab HOST;\n\tprofile_tab PORT;\n\tprofile_tab SSL;\n\tprofile_tab FILE;\n\tprofile_tab CHARACTER;\n\tprofile_tab PASSWORD;\n\t#buffer clear;\n\t#if {&gui[new][DESC] && $gui[cols] >= 26}\n\t{\n\t\t#draw jade bumped ualign rounded scaled calign scroll box 1 1 1 $gui[cols] {<ffa>$gui[new][NAME] <fff>- <ffa>\x1b]8;;$gui[new][WEBSITE]\x07\x1b[04m$gui[new][WEBSITE]\x1b[24m\x1b]8;;\x07};\n\t\t#draw jade Silver ualign rounded scaled scroll box 1 1 1 $gui[cols] {$gui[new][DESC]}\n\t};\n\t#draw jade Green rounded calign box -3 14 -1 26 {@gui_link{COMMAND;gui_connect;connect}};\n\t#draw jade Green rounded calign box -3 -26 -1 -14 {@gui_link{COMMAND;gui_save;save}};\n\t#if {{$gui[world_tab]} !== {sponsors}}\n\t{\n\t\t#draw jade Green rounded calign box -3 -13 -1 -1  {@gui_link{COMMAND;gui_remove;remove}};\n\t};\n\t#macro {\\t} {gui_tab_forward};\n\t#macro {\\e[Z} {gui_tab_backward};\n}\n#event {SESSION ACTIVATED}\n{\n\tgui_reload\n}\n#alias {gui_reload}\n{\n\t#split 1 3 27 27;\n\t#config mouse on;\n\t#screen clear split;\n\t#screen inputregion -2 28 -2 -28 profile_tab_INPUT;\n\t#screen get rows gui[rows];\n\t#screen get cols gui[cols];\n\t#math gui[cols] $gui[cols] - 54;\n\t#var gui[index] 1;\n\t#draw Orange rounded box -3 27 -1 -27;\n\t#draw Orange rounded box 1 27 -4 -27;\n\tworld_tab $gui[world_tab];\n\t#switch {{$gui[world_tab]}}\n\t{\n\t\t#case {{worlds}}   {draw_worlds};\n\t\t#case {{sponsors}} {draw_sponsors}\n\t};\n\t#if {$gui[profile_tab] == 1}\n\t{\n\t\treload_profile_tab\n\t}\n}\n#alias {gui_init}\n{\n\t#config scroll_lock off;\n\t#class WORLDS assign #variable {worldlist} {};\n\t#info system save;\n\t#banner save;\n\t#line quiet #read $info[SYSTEM][TINTIN]/worlds.tin;\n\t#var gui[pause] 0;\n\t#var gui[profile_tab] 0;\n\t#var gui[world_tab] worlds;\n\t#screen inputregion -2 28 -2 -28 profile_tab_INPUT;\n\t#var gui[input][INPUT] {{top_row}{-2}{top_col}{28}{bot_row}{-2}{bot_col}{-28}};\n\tgui_reload;\n\t#if {$gui[cols] > 75}\n\t{\n\t\t#draw Silver huge traced scroll tile 1 1 6 73 { TINTIN++};\n\t\t#draw Silver calign scroll tile 1 1 2 75 {}{$info[SYSTEM][CLIENT_VERSION]};\n\t\t#draw Silver calign scroll tile 1 1 3 75 {}{Code by Peter Unold, Bill Reiss, and Igor van den Hoven}\n\t};\n\t#elseif {$gui[cols] > 40}\n\t{\n\t\t#draw Silver huge traced scroll tile 1 1 6 40 { TT++};\n\t\t#draw Silver calign scroll tile 1 1 2 40 {}{$info[SYSTEM][CLIENT_VERSION]};\n\t\t#draw Silver calign scroll tile 1 1 4 40 {}{Code by Peter Unold, Bill Reiss,}{}{and Igor van den Hoven}\n\t};\n\t#elseif {$gui[cols] > 18}\n\t{\n\t\t#draw Silver calign scroll tile 1 1 14 $gui[cols] {T I N T I N + +}{}{$info[SYSTEM][CLIENT_VERSION]}{}{Code by}{}{Peter Unold}{}{Bill Reiss}{}{and}{}{Igor van den Hoven};\n\t};\n\t#elseif {$gui[cols] > 8}\n\t{\n\t\t#draw Silver huge traced scroll tile 1 1 6 9 {T};\n\t\t#draw Silver huge traced scroll tile 1 1 6 9 {T};\n\t\t#draw Silver huge traced scroll tile 1 1 6 9 {+};\n\t\t#draw Silver huge traced scroll tile 1 1 6 9 {+};\n\t\t#draw Silver calign scroll tile 1 1 1 9 {$info[SYSTEM][CLIENT_VERSION]}\n\t};\n\t#elseif {$gui[cols] > 1}\n\t{\n\t\t#draw Silver calign scroll tile 1 1 8 $gui[cols] {T}{i}{n}{T}{i}{n}{+}{+}\n\t}\n}\n#EVENT {SCREEN RESIZE}\n{\n\t#delay {gui_reload} {gui_reload;#buffer end} {0.1}\n}\n#EVENT {SESSION DESTROYED} {#gts #delay 0 #end}\n#event {SCROLLED MOUSE WHEEL UP}\n{\n\t#if {%1 <= 26}\n\t{\n\t\t#if {$gui[profile_tab] >= 0 && $gui[index] > 1}\n\t\t{\n\t\t\t#math gui[index] $gui[index] - 1;\n\t\t\tgui_draw_left\n\t\t}\n\t};\n\t#elseif {$gui[profile_tab] && %3 >= -26}\n\t{\n\t\t#if {$gui[pause] == 1}\n\t\t{\n\t\t\t#return;\n\t\t};\n\t\tgui_tab_backward;\n\t\t#var gui[pause] 1;\n\t\t#delay 0.2 #var gui[pause] 0\n\t};\n\t#else\n\t{\n\t\t#buffer up 1\n\t}\n}\n#event {SCROLLED MOUSE WHEEL DOWN}\n{\n\t#if {%1 <= 26}\n\t{\n\t\t#if {$gui[profile_tab] >= 0 && $gui[index] < @gui_size_left{} && @gui_size_left{} > $gui[rows] / 3 - 6}\n\t\t{\n\t\t\t#math gui[index] $gui[index] + 1;\n\t\t\tgui_draw_left\n\t\t}\n\t};\n\t#elseif {$gui[profile_tab] && %3 >= -26}\n\t{\n\t\t#if {$gui[pause] == 1}\n\t\t{\n\t\t\t#return;\n\t\t};\n\t\tgui_tab_forward;\n\t\t#var gui[pause] 1;\n\t\t#delay 0.2 #var gui[pause] 0\n\t};\n\t#else\n\t{\n\t\t#buffer down 1;\n\t}\n}\n#delay 0 gui_init\n")))))));
-pub export var tt_regex: [*c]u8 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#event {PROGRAM START}\n{\n\t#var tab {{i}{0}{0}{}{1}{}};\n\t#info matches save;\n\tdraw_gui;\n\t#config mouse on\n}\n\n#event {SCREEN RESIZE}\n{\n\tdraw_gui;\n\t#buffer end\n}\n\n#alias {draw_gui}\n{\n\t#screen clear scroll;\n\t#screen scroll 7 1 -4 -1;\n\t#draw jade Silver rounded talign box 1 1 3 -1;\n\t#draw jade Azure scaled tile 1 3 1 6 {REGULAR EXPRESSION};\n\t#draw jade Silver rounded talign box 4 1 6 -1;\n\t#draw jade Azure scaled tile 4 3 4 6 {TEST STRING};\n\t#draw jade Green rounded calign box -3 -6 -1 -1 {exit};\n\t#draw jade Green rounded calign box -3 -12 -1 -7 {help};\n\n\t#screen inputregion 5 2 5 -2 TAB_2;\n\tnext_tab;\n\tnext_tab\n}\n\n#alias {next_tab}\n{\n\t#if {$tab[i] == 0}\n\t{\n\t\t#screen inputregion 5 2 5 -2 TAB_2;\n\t\t#cursor clear;\n\t\t#cursor set $tab[1];\n\t};\n\t#if {$tab[i] == 1}\n\t{\n\t\t#screen inputregion 2 2 2 -2 TAB_1;\n\t\t#cursor clear;\n\t\t#cursor set $tab[0];\n\t};\n\t#math tab[i] ($tab[i] + 1) % 2;\n}\n\n#alias {mouse_tab}\n{\n\t#var tab[i] %1;\n\t#if {%1 == 0}\n\t{\n\t\t#screen inputregion 2 2 2 -2;\n\t\t#cursor clear;\n\t\t#cursor set $tab[0]\n\t};\n\t#if {%1 == 1}\n\t{\n\t\t#screen inputregion 5 2 5 -2;\n\t\t#cursor clear;\n\t\t#cursor set $tab[1]\n\t};\n\t#cursor position %2\n}\n\n#button {2;2;2;-2;PRESSED MOUSE BUTTON ONE} {mouse_tab 0 %3-1}\n#button {5;2;5;-2;PRESSED MOUSE BUTTON ONE} {mouse_tab 1 %3-1}\n#button {-3;-6;-1;-1} {#end}\n#button {-3;-12;-1;-7} {#buffer clear;#help regex}\n\n#event {SCROLLED MOUSE WHEEL DOWN} {#buffer down 3}\n#event {SCROLLED MOUSE WHEEL UP} {#buffer up 3}\n\n#macro {\t}\n{\n\tnext_tab\n}\n\n#alias {matches}\n{\n\t#var result {};\n\n\t#foreach {*info[MATCHES][]} {index}\n\t{\n\t\t#format temp {\\n%+3s %s} {<138>%$index} {<178>$info[MATCHES][$index]};\n\t\t#cat result {$temp}\n\t};\n\t#if {{$last} === {$result}}\n\t{\n\t\t#return\n\t};\n\t#buffer clear;\n\t#screen clear scroll;\n\t#line ignore #showme {$result};\n\n\t#var last {$result}\n}\n\n#event {GAG NO SESSION ACTIVE} {#nop}\n\n#event {PROCESSED KEYPRESS}\n{\n\t#cursor get temp;\n\t#replace temp {\\\\x7B%*\\\\x7D} {{&1}};\n\t#replace temp {\\\\x7B%*\\\\x7D} {{&1}};\n\n\t#if {{$temp} !== {$tab[$tab[i]]}}\n\t{\n\t\t#cursor get tab[$tab[i]];\n\t\t#delay {input} {input_update} {0.1}\n\t}\n}\n\n#alias {input_update}\n{\n\t#replace tab[0] {\\\\x7B%*\\\\x7D} {{&1}};\n\t#replace tab[0] {\\\\x7B%*\\\\x7D} {{&1}};\n\t#replace tab[1] {\\\\x7B%*\\\\x7D} {{&1}};\n\t#replace tab[1] {\\\\x7B%*\\\\x7D} {{&1}};\n\n\t#regex {$tab[1]} {$tab[0]}\n\t{\n\t\t#info matches save\n\t}\n\t{\n\t\t#if {{$last} !== {}}\n\t\t{\n\t\t\t#buffer clear;\n\t\t\t#screen clear scroll;\n\t\t\t#line ignore #showme {<118>The regular expression does not match the test string.\n};\n\t\t\t#var last {}\n\t\t};\n\t\t#return\n\t};\n\tmatches\n}\n")))))));
+pub export var tt_regex: [*c]u8 = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#event {PROGRAM START}\n{\n\t#var tab {{i}{0}{0}{}{1}{}};\n\t#info matches save;\n\tdraw_gui;\n\t#config mouse on\n}\n\n#event {SCREEN RESIZE}\n{\n\tdraw_gui;\n\t#buffer end\n}\n\n#alias {draw_gui}\n{\n\t#screen clear scroll;\n\t#screen scroll 7 1 -4 -1;\n\t#draw jade Silver rounded talign box 1 1 3 -1;\n\t#draw jade Azure scaled tile 1 3 1 6 {REGULAR EXPRESSION};\n\t#draw jade Silver rounded talign box 4 1 6 -1;\n\t#draw jade Azure scaled tile 4 3 4 6 {TEST STRING};\n\t#draw jade Green rounded calign box -3 -6 -1 -1 {exit};\n\t#draw jade Green rounded calign box -3 -12 -1 -7 {help};\n\n\t#screen inputregion 5 2 5 -2 TAB_2;\n\tnext_tab;\n\tnext_tab\n}\n\n#alias {next_tab}\n{\n\t#if {$tab[i] == 0}\n\t{\n\t\t#screen inputregion 5 2 5 -2 TAB_2;\n\t\t#cursor clear;\n\t\t#cursor set $tab[1];\n\t};\n\t#if {$tab[i] == 1}\n\t{\n\t\t#screen inputregion 2 2 2 -2 TAB_1;\n\t\t#cursor clear;\n\t\t#cursor set $tab[0];\n\t};\n\t#math tab[i] ($tab[i] + 1) % 2;\n}\n\n#alias {mouse_tab}\n{\n\t#var tab[i] %1;\n\t#if {%1 == 0}\n\t{\n\t\t#screen inputregion 2 2 2 -2;\n\t\t#cursor clear;\n\t\t#cursor set $tab[0]\n\t};\n\t#if {%1 == 1}\n\t{\n\t\t#screen inputregion 5 2 5 -2;\n\t\t#cursor clear;\n\t\t#cursor set $tab[1]\n\t};\n\t#cursor position %2\n}\n\n#button {2;2;2;-2;PRESSED MOUSE BUTTON ONE} {mouse_tab 0 %3-1}\n#button {5;2;5;-2;PRESSED MOUSE BUTTON ONE} {mouse_tab 1 %3-1}\n#button {-3;-6;-1;-1} {#end}\n#button {-3;-12;-1;-7} {#buffer clear;#help regex}\n\n#event {SCROLLED MOUSE WHEEL DOWN} {#buffer down 3}\n#event {SCROLLED MOUSE WHEEL UP} {#buffer up 3}\n\n#macro {\t}\n{\n\tnext_tab\n}\n\n#alias {matches}\n{\n\t#var result {};\n\n\t#foreach {*info[MATCHES][]} {index}\n\t{\n\t\t#format temp {\\n%+3s %s} {<138>%$index} {<178>$info[MATCHES][$index]};\n\t\t#cat result {$temp}\n\t};\n\t#if {{$last} === {$result}}\n\t{\n\t\t#return\n\t};\n\t#buffer clear;\n\t#screen clear scroll;\n\t#line ignore #showme {$result};\n\n\t#var last {$result}\n}\n\n#event {GAG NO SESSION ACTIVE} {#nop}\n\n#event {PROCESSED KEYPRESS}\n{\n\t#cursor get temp;\n\t#replace temp {\\\\x7B%*\\\\x7D} {{&1}};\n\t#replace temp {\\\\x7B%*\\\\x7D} {{&1}};\n\n\t#if {{$temp} !== {$tab[$tab[i]]}}\n\t{\n\t\t#cursor get tab[$tab[i]];\n\t\t#delay {input} {input_update} {0.1}\n\t}\n}\n\n#alias {input_update}\n{\n       #var {reg} {$tab[0]};\n\t#replace reg {\\\\x7B%*\\\\x7D} {{&1}};\n\t#replace reg {\\\\x7B%*\\\\x7D} {{&1}};\n       #replace reg {\\\\\\\\} {\\};\n\t#replace tab[1] {\\\\x7B%*\\\\x7D} {{&1}};\n\t#replace tab[1] {\\\\x7B%*\\\\x7D} {{&1}};\n\n\t#regex {$tab[1]} {$reg}\n\t{\n\t\t#info matches save\n\t}\n\t{\n\t\t#if {{$last} !== {}}\n\t\t{\n\t\t\t#buffer clear;\n\t\t\t#screen clear scroll;\n\t\t\t#line ignore #showme {<118>The regular expression does not match the test string.\n};\n\t\t\t#var last {}\n\t\t};\n\t\t#return\n\t};\n\tmatches\n}\n")))))));
 pub export fn do_bell(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
     var ses = arg_ses;
     _ = &ses;
@@ -1006,23 +1067,14 @@ pub export fn do_cr(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]
     write_mud(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), @as(c_int, 1) << @intCast(@as(c_int, 8)));
     return ses;
 }
-pub export fn do_send(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8, arg_arg4: [*c]u8) [*c]struct_session {
-    var ses = arg_ses;
-    _ = &ses;
-    var arg = arg_arg;
-    _ = &arg;
-    var arg1 = arg_arg1;
-    _ = &arg1;
-    var arg2 = arg_arg2;
-    _ = &arg2;
-    var arg3 = arg_arg3;
-    _ = &arg3;
-    var arg4 = arg_arg4;
-    _ = &arg4;
-    push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("do_send(%p,%p)"))))))), .{ses, arg});
-    _ = get_arg_in_braces(ses, arg, arg1, GET_ALL);
-    write_mud(ses, arg1, (((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 7)))) | (@as(c_int, 1) << @intCast(@as(c_int, 8))));
-    pop_call();
+pub export fn do_send(ses: [*c]struct_session, arg_arg: [*c]u8, arg1: [*c]u8, _: [*c]u8, _: [*c]u8, _: [*c]u8) [*c]struct_session {
+    const arg = space_out(sub_arg_in_braces(ses, arg_arg, arg1, GET_ALL, SUB_VAR | SUB_FUN));
+
+    if (arg.* != 0) {
+        show_message(ses, LIST_COMMAND, "#WARNING: #SEND {%s} (%s): THE SEND COMMAND SHOULD NOT HAVE A SECOND ARGUMENT.", .{ arg1, arg });
+    }
+    write_mud(ses, arg1, SUB_ESC | SUB_EOL);
+
     return ses;
 }
 

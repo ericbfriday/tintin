@@ -208,6 +208,8 @@ extern fn breaklooptoken(token: [*c]struct_scriptnode) void;
 extern fn breakparsetoken(token: [*c]struct_scriptnode) void;
 extern fn resetforeachtoken(ses: [*c]struct_session, token: [*c]struct_scriptnode) void;
 extern fn resetlooptoken(ses: [*c]struct_session, token: [*c]struct_scriptnode) void;
+extern fn get_arg_parse(ses: [*c]struct_session, token: [*c]struct_scriptnode) [*c]u8;
+extern fn get_arg_foreach(root: [*c]struct_scriptroot, token: [*c]struct_scriptnode) [*c]u8;
 extern fn resetparsetoken(ses: [*c]struct_session, token: [*c]struct_scriptnode) void;
 extern fn handlereturntoken(ses: [*c]struct_session, token: [*c]struct_scriptnode) void;
 extern fn handleswitchtoken(ses: [*c]struct_session, token: [*c]struct_scriptnode) void;
@@ -1545,6 +1547,7 @@ pub export fn parse_script(root: [*c]struct_scriptroot, lvl: c_int, token_in: [*
                     if (token.*.unnamed_0.data.*.arg[0] == 0) {
                         token = skipPast(token, lvl);
                     } else {
+                        _ = missing.set_nest_node_ses(root.*.ses, token.*.str, "%s", .{get_arg_foreach(root, token)});
                         if (token.*.unnamed_0.data.*.arg[0] == 0) {
                             token.*.type += 1;
                         }
@@ -1571,6 +1574,7 @@ pub export fn parse_script(root: [*c]struct_scriptroot, lvl: c_int, token_in: [*
                         resetlooptoken(root.*.ses, token);
                     }
 
+                    _ = missing.set_nest_node_ses(root.*.ses, token.*.str, "%lld", .{token.*.unnamed_0.data.*.cnt});
                     token.*.unnamed_0.data.*.cnt += token.*.unnamed_0.data.*.inc;
 
                     if (token.*.unnamed_0.data.*.cnt == token.*.unnamed_0.data.*.max + token.*.unnamed_0.data.*.inc) {
@@ -1593,6 +1597,7 @@ pub export fn parse_script(root: [*c]struct_scriptroot, lvl: c_int, token_in: [*
                         }
                     }
 
+                    _ = missing.set_nest_node_ses(root.*.ses, token.*.str, "%s", .{get_arg_parse(root.*.ses, token)});
                     if (token.*.unnamed_0.data.*.arg[0] == 0) {
                         token.*.type += 1;
                     }

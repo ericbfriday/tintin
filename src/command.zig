@@ -7396,15 +7396,6 @@ pub export fn init_commands() void {
     var ref: c_int = undefined;
     _ = &ref;
     {
-        index_1 = 1;
-        while (@as(c_int, command_table[@bitCast(@as(isize, @intCast(index_1)))].name.*) != 0) : (index_1 += 1) {
-            if (strcmp(command_table[@bitCast(@as(isize, @intCast(index_1 - @as(c_int, 1))))].name, command_table[@bitCast(@as(isize, @intCast(index_1)))].name) > @as(c_int, 0)) {
-                print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[1;31minit_tintin() unsorted command table %s vs %s."))))))), command_table[@bitCast(@as(isize, @intCast(index_1 - @as(c_int, 1))))].name, command_table[@bitCast(@as(isize, @intCast(index_1)))].name);
-                exit(1);
-            }
-        }
-    }
-    {
         ref = 0;
         while (ref < @as(c_int, 32)) : (ref += 1) {
             {
@@ -8711,7 +8702,7 @@ pub export var command_table: [100]struct_command_type = [100]struct_command_typ
     struct_command_type{
         .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("send"))))))),
         .command = do_send,
-        .args = 1,
+        .args = 2,
         .type = TOKEN_TYPE_COMMAND,
     },
     struct_command_type{
@@ -8891,7 +8882,7 @@ pub export var command_table: [100]struct_command_type = [100]struct_command_typ
     struct_command_type{
         .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("variable"))))))),
         .command = do_variable,
-        .args = 1,
+        .args = 2,
         .type = TOKEN_TYPE_COMMAND,
     },
     struct_command_type{

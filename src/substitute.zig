@@ -8327,12 +8327,12 @@ pub export fn is_color_name(arg_string: [*c]u8) c_int {
     _ = &cnt;
     var skip: c_int = undefined;
     _ = &skip;
-    while (@as(c_int, string.*) != 0) {
+    colors: while (@as(c_int, string.*) != 0) {
         while (true) {
             switch (@as(c_int, string.*)) {
                 @as(c_int, ' '), @as(c_int, ';'), @as(c_int, ',') => {
                     string += 1;
-                    continue;
+                    continue :colors;
                 },
                 @as(c_int, '<') => {
                     skip = is_color_code(string);
@@ -8340,7 +8340,7 @@ pub export fn is_color_name(arg_string: [*c]u8) c_int {
                         return FALSE;
                     }
                     string += @as(usize, @bitCast(@as(isize, @intCast(skip))));
-                    continue;
+                    continue :colors;
                 },
                 @as(c_int, '\\') => {
                     skip = find_escaped_color_code(string);
@@ -8348,7 +8348,7 @@ pub export fn is_color_name(arg_string: [*c]u8) c_int {
                         return FALSE;
                     }
                     string += @as(usize, @bitCast(@as(isize, @intCast(skip))));
-                    continue;
+                    continue :colors;
                 },
                 @as(c_int, '\x1b') => {
                     skip = find_color_code(string);
@@ -8356,7 +8356,7 @@ pub export fn is_color_name(arg_string: [*c]u8) c_int {
                         return FALSE;
                     }
                     string += @as(usize, @bitCast(@as(isize, @intCast(skip))));
-                    continue;
+                    continue :colors;
                 },
                 else => {},
             }
@@ -10419,12 +10419,12 @@ pub export fn get_color_names(arg_ses: [*c]struct_session, arg_string: [*c]u8, a
     var skip: c_int = undefined;
     _ = &skip;
     result.* = 0;
-    while (@as(c_int, string.*) != 0) {
+    colors: while (@as(c_int, string.*) != 0) {
         while (true) {
             switch (@as(c_int, string.*)) {
                 @as(c_int, ' '), @as(c_int, ';'), @as(c_int, ',') => {
                     string += 1;
-                    continue;
+                    continue :colors;
                 },
                 @as(c_int, '<') => {
                     skip = is_color_code(string);
@@ -10433,7 +10433,7 @@ pub export fn get_color_names(arg_ses: [*c]struct_session, arg_string: [*c]u8, a
                     }
                     string += @as(usize, @bitCast(@as(isize, @intCast(sprintf(result, "%.*s", skip, string)))));
                     result += @as(usize, @bitCast(@as(isize, @intCast(substitute(ses, result, result, @as(c_int, 1) << @intCast(@as(c_int, 6)))))));
-                    continue;
+                    continue :colors;
                 },
                 @as(c_int, '\\') => {
                     skip = find_escaped_color_code(string);
@@ -10455,7 +10455,7 @@ pub export fn get_color_names(arg_ses: [*c]struct_session, arg_string: [*c]u8, a
                     }
                     string += @as(usize, @bitCast(@as(isize, @intCast(sprintf(result, "%.*s", skip, string)))));
                     result += @as(usize, @bitCast(@as(isize, @intCast(substitute(ses, result, result, @as(c_int, 1) << @intCast(@as(c_int, 7)))))));
-                    continue;
+                    continue :colors;
                 },
                 @as(c_int, '\x1b') => {
                     skip = find_color_code(string);
@@ -10464,7 +10464,7 @@ pub export fn get_color_names(arg_ses: [*c]struct_session, arg_string: [*c]u8, a
                     }
                     result += @as(usize, @bitCast(@as(isize, @intCast(sprintf(result, "%.*s", skip, string)))));
                     string += @as(usize, @bitCast(@as(isize, @intCast(skip))));
-                    continue;
+                    continue :colors;
                 },
                 else => {},
             }

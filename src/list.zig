@@ -444,8 +444,8 @@ pub export fn array_explode(arg_ses: [*c]struct_session, arg_list: [*c]struct_li
 // array_filter
 // ---------------------------------------------------------------------------
 pub export fn array_filter(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
-    _ = sub_arg_in_braces(arg_ses, arg_arg, arg_arg1, GET_ONE, SUB_VAR | SUB_FUN);
-    _ = sub_arg_in_braces(arg_ses, arg_arg, arg_arg2, GET_ONE, SUB_VAR | SUB_FUN);
+    const remaining = sub_arg_in_braces(arg_ses, arg_arg, arg_arg1, GET_ONE, SUB_VAR | SUB_FUN);
+    _ = sub_arg_in_braces(arg_ses, remaining, arg_arg2, GET_ONE, SUB_VAR | SUB_FUN);
 
     if (arg_arg1.* == 0 and arg_arg2.* == 0) {
         show_error(arg_ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #LIST <VARIABLE> FILTER <KEEP> [REMOVE]"))))))))), .{});
@@ -595,8 +595,8 @@ pub export fn array_indexate(arg_ses: [*c]struct_session, arg_list: [*c]struct_l
 // ---------------------------------------------------------------------------
 pub export fn array_insert(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
     _ = arg_var;
-    _ = sub_arg_in_braces(arg_ses, arg_arg, arg_arg1, GET_ONE, SUB_VAR | SUB_FUN);
-    _ = sub_arg_in_braces(arg_ses, arg_arg, arg_arg2, GET_ALL, SUB_VAR | SUB_FUN);
+    const remaining = sub_arg_in_braces(arg_ses, arg_arg, arg_arg1, GET_ONE, SUB_VAR | SUB_FUN);
+    _ = sub_arg_in_braces(arg_ses, remaining, arg_arg2, GET_ALL, SUB_VAR | SUB_FUN);
 
     if (arg_list.*.root == null) {
         arg_list.*.root = init_list(arg_ses, LIST_VARIABLE, LIST_SIZE);
@@ -729,8 +729,8 @@ pub export fn array_reverse(arg_ses: [*c]struct_session, arg_list: [*c]struct_li
 // array_set
 // ---------------------------------------------------------------------------
 pub export fn array_set(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
-    _ = sub_arg_in_braces(arg_ses, arg_arg, arg_arg1, GET_ONE, SUB_VAR | SUB_FUN);
-    _ = sub_arg_in_braces(arg_ses, arg_arg, arg_arg2, GET_ALL, SUB_VAR | SUB_FUN);
+    const remaining = sub_arg_in_braces(arg_ses, arg_arg, arg_arg1, GET_ONE, SUB_VAR | SUB_FUN);
+    _ = sub_arg_in_braces(arg_ses, remaining, arg_arg2, GET_ALL, SUB_VAR | SUB_FUN);
 
     if (arg_list.*.root != null) {
         const index = get_list_index(arg_ses, arg_list.*.root, arg_arg1);
@@ -820,8 +820,8 @@ pub export fn array_size(arg_ses: [*c]struct_session, arg_list: [*c]struct_listn
 // array_swap
 // ---------------------------------------------------------------------------
 pub export fn array_swap(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
-    _ = sub_arg_in_braces(arg_ses, arg_arg, arg_arg1, GET_ONE, SUB_VAR | SUB_FUN);
-    _ = sub_arg_in_braces(arg_ses, arg_arg, arg_arg2, GET_ALL, SUB_VAR | SUB_FUN);
+    const remaining = sub_arg_in_braces(arg_ses, arg_arg, arg_arg1, GET_ONE, SUB_VAR | SUB_FUN);
+    _ = sub_arg_in_braces(arg_ses, remaining, arg_arg2, GET_ALL, SUB_VAR | SUB_FUN);
 
     if (arg_list.*.root != null) {
         const index1 = get_list_index(arg_ses, arg_list.*.root, arg_arg1);

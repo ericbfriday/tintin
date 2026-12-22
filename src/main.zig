@@ -7659,7 +7659,7 @@ pub fn main(arg_argc: c_int, arg_argv: [*c][*c]u8) callconv(.c) c_int {
     });
     if (argc > @as(c_int, 1)) {
         while ((blk: {
-            const tmp = getopt(argc, argv, "a: e: g G h l H M:: r: R:: s t: T v V");
+            const tmp = getopt(argc, argv, "a: e: g G h H l: M:: r: R:: s t: T v V");
             c = tmp;
             break :blk tmp;
         }) != -@as(c_int, 1)) {
@@ -7674,7 +7674,7 @@ pub fn main(arg_argc: c_int, arg_argv: [*c][*c]u8) callconv(.c) c_int {
                         _ = printf("  -G  Don't show the greeting screen.\n");
                         _ = printf("  -h  This help section.\n");
                         _ = printf("  -H  Nohup compatible mode.\n");
-                        _ = printf("  -l  <rain|regex>\n");
+                        _ = printf("  -l  <rain|regex|validate>\n");
                         _ = printf("  -r  Read given file.\n");
                         _ = printf("  -R  Reattach to daemonized process.\n");
                         _ = printf("  -s  Enable screen reader mode.\n");
@@ -7774,8 +7774,19 @@ pub fn main(arg_argc: c_int, arg_argv: [*c][*c]u8) callconv(.c) c_int {
                             _ = command(gts, do_test, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("rain %s"))))))), .{if (optarg != null) optarg else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))});
                         } else if (!(strcasecmp(optarg, "regex") != 0)) {
                             gtd_p.ses = command(gtd_p.ses, do_test, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("regex"))))))), .{});
+                        } else if (strcasecmp(optarg, "validate") == 0) {
+                            gtd_p.ses = command(gtd_p.ses, do_test, @constCast("validate"), .{});
+                            const errors = search_node_list(gtd_p.ses[0].list[LIST_VARIABLE], @constCast("error"));
+                            if (errors == null) {
+                                _ = printf("Validation did not produce an error count.\n");
+                                _ = fflush(stdout());
+                                return 1;
+                            }
+                            const count = errors.*.arg2;
+                            _ = printf(CLIENT_NAME ++ " " ++ CLIENT_VERSION ++ " Invalid: %s\n", if (atoi(count) == 0) @as([*c]const u8, "zero") else count);
+                            quitmsg(@constCast(""));
                         } else {
-                            tintin_printf2(null, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Option arguments are: -l <rain|regex>."))))))), .{});
+                            tintin_printf2(null, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Option arguments are: -l <rain|regex|validate>."))))))), .{});
                             exit(1);
                         }
                         break;

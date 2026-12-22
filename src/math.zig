@@ -743,14 +743,30 @@ pub export fn is_math(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_int {
 }
 // /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/secure/_string.h:172:3: warning: TODO implement function '__builtin___strcpy_chk' in std.zig.c_builtins
 
-// src/math.c:157:5: warning: unable to translate function, demoted to extern
-pub export fn get_ellipsis(arg_ses: [*c]struct_session, arg_size: c_uint, arg_name: [*c]u8, arg_min: [*c]c_int, arg_max: [*c]c_int) callconv(.c) c_int {
-    _ = arg_ses;
-    _ = arg_size;
-    _ = arg_name;
-    _ = arg_min;
-    _ = arg_max;
-    return 0; // TODO: Implement
+// TinTin ranges are inclusive. Positive indices start at one, negative
+// indices count back from the end, and either direction is valid.
+fn rangeIndex(ses: [*c]struct_session, expr: []const u8, size: c_int, fallback: c_int) c_int {
+    var buf: [tintin_c.BUFFER_SIZE]u8 = undefined;
+    if (expr.len == 0 or expr.len >= buf.len) return fallback;
+    @memcpy(buf[0..expr.len], expr);
+    buf[expr.len] = 0;
+    const value = @trunc(get_number(ses, &buf));
+    if (!std.math.isFinite(value)) return fallback;
+    const limit: c_longdouble = @floatFromInt(size);
+    const index: c_int = @intFromFloat(std.math.clamp(value, -limit, limit));
+    return if (index > 0) index - 1 else @min(size - 1, size + index);
+}
+
+pub export fn get_ellipsis(ses: [*c]struct_session, arg_size: c_uint, name: [*c]u8, first: [*c]c_int, last: [*c]c_int) c_int {
+    first.* = 0;
+    last.* = 0;
+    if (arg_size == 0) return 0;
+    const size: c_int = @intCast(@min(arg_size, std.math.maxInt(c_int)));
+    const range = std.mem.span(name);
+    const split = std.mem.indexOf(u8, range, "..") orelse return 0;
+    first.* = rangeIndex(ses, range[0..split], size, 0);
+    last.* = rangeIndex(ses, range[split + 2 ..], size, size - 1);
+    return 1 + @as(c_int, @intCast(@abs(last.* - first.*)));
 }
 pub export fn get_number(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_longdouble {
     var ses = arg_ses;

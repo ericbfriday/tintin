@@ -9180,21 +9180,10 @@ pub export fn basetostringz(arg_str: [*c]u8, arg_base: [*c]u8) void {
     return;
 }
 pub export fn generate_hash_key(arg_str: [*c]u8) c_ulonglong {
-    var str = arg_str;
-    _ = &str;
-    var len: c_ulonglong = undefined;
-    _ = &len;
     var h: c_ulonglong = 4321;
-    _ = &h;
-    {
-        len = 0;
-        str += 1;
-        while (@as(c_int, str.*) != @as(c_int, 0)) : (len +%= 1) {
-            h = ((h << @intCast(@as(c_ulonglong, 5))) +% h) +% @as(c_ulonglong, @bitCast(@as(c_longlong, @as(c_int, str.*))));
-        }
-    }
-    h +%= len;
-    return h;
+    const bytes = @import("std").mem.span(arg_str);
+    for (bytes) |byte| h = h *% 33 +% byte;
+    return h +% bytes.len;
 }
 pub export fn charactertohex(arg_ses: [*c]struct_session, arg_str: [*c]u8) void {
     var ses = arg_ses;

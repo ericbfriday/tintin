@@ -9275,10 +9275,10 @@ pub export fn map_legend(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
         if ((legend < map_legend_group_table[@as(c_int, 0)].start) or (legend >= map_legend_group_table[@as(c_int, 0)].end)) {
             show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #MAP LEGEND {%d - %d} [SYMBOL]"))))), .{map_legend_group_table[@as(c_int, 0)].start, map_legend_group_table[@as(c_int, 0)].end});
         } else if (@as(c_int, arg2.*) == @as(c_int, 0)) {
-            if (strip_vt102_strlen(ses, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(legend)))]))) > @as(c_int, 1)) {
-                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" [%-22s] [%-20s] [%3d] [ %12s ] [ %s]"))))), .{map_legend_table[@bitCast(@as(isize, @intCast(legend)))].group, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(legend)))])))});
+            if (strip_vt102_strlen(ses, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(legend)))]))) > @as(c_int, 1)) {
+                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" [%-22s] [%-20s] [%3d] [ %12s ] [ %s]"))))), .{map_legend_table[@bitCast(@as(isize, @intCast(legend)))].group, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(legend)))])))});
             } else {
-                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" [%-22s] [%-20s] [%3d] [ %12s ] [ %s ]"))))), .{map_legend_table[@bitCast(@as(isize, @intCast(legend)))].group, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(legend)))])))});
+                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" [%-22s] [%-20s] [%3d] [ %12s ] [ %s ]"))))), .{map_legend_table[@bitCast(@as(isize, @intCast(legend)))].group, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(legend)))])))});
             }
         } else {
             map_legend_index(ses, arg2, legend, legend + @as(c_int, 1));
@@ -9304,10 +9304,10 @@ pub export fn map_legend(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
         {
             legend = map_legend_group_table[@bitCast(@as(isize, @intCast(group)))].start;
             while (legend < map_legend_group_table[@bitCast(@as(isize, @intCast(group)))].end) : (legend += 1) {
-                if (strip_vt102_strlen(ses, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(legend)))]))) > @as(c_int, 1)) {
-                    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" [%-22s] [%-20s] [%3d] [ %12s ] [ %s]"))))), .{map_legend_table[@bitCast(@as(isize, @intCast(legend)))].group, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(legend)))])))});
+                if (strip_vt102_strlen(ses, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(legend)))]))) > @as(c_int, 1)) {
+                    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" [%-22s] [%-20s] [%3d] [ %12s ] [ %s]"))))), .{map_legend_table[@bitCast(@as(isize, @intCast(legend)))].group, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(legend)))])))});
                 } else {
-                    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" [%-22s] [%-20s] [%3d] [ %12s ] [ %s ]"))))), .{map_legend_table[@bitCast(@as(isize, @intCast(legend)))].group, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(legend)))])))});
+                    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" [%-22s] [%-20s] [%3d] [ %12s ] [ %s ]"))))), .{map_legend_table[@bitCast(@as(isize, @intCast(legend)))].group, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(legend)))])))});
                 }
             }
         }
@@ -9324,7 +9324,7 @@ pub export fn map_legend(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
         while (legend < map_legend_group_table[@bitCast(@as(isize, @intCast(group)))].end) : (legend += 1) {
             if (!(strcasecmp(space_out(arg2), space_out(map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name)) != 0)) {
                 if (@as(c_int, arg3.*) == @as(c_int, 0)) {
-                    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("  [%-22s]  [%-20s]  [%3d]  [ %8s ]  [ %s ]"))))), .{map_legend_group_table[@bitCast(@as(isize, @intCast(group)))].name, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(legend)))])))});
+                    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("  [%-22s]  [%-20s]  [%3d]  [ %8s ]  [ %s ]"))))), .{map_legend_group_table[@bitCast(@as(isize, @intCast(group)))].name, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(legend)))])))});
                 } else {
                     map_legend_index(ses, arg3, legend, legend + @as(c_int, 1));
                 }
@@ -9338,7 +9338,7 @@ pub export fn map_legend(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
             while (legend < map_legend_group_table[@bitCast(@as(isize, @intCast(group)))].end) : (legend += 1) {
                 if (is_abbrev(space_out(arg2), space_out(map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name)) != 0) {
                     if (@as(c_int, arg3.*) == @as(c_int, 0)) {
-                        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("  [%-22s]  [%-20s]  [%3d]  [ %8s ]  [ %s ]"))))), .{map_legend_group_table[@bitCast(@as(isize, @intCast(group)))].name, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(legend)))])))});
+                        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("  [%-22s]  [%-20s]  [%3d]  [ %8s ]  [ %s ]"))))), .{map_legend_group_table[@bitCast(@as(isize, @intCast(group)))].name, map_legend_table[@bitCast(@as(isize, @intCast(legend)))].name, legend, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend_raw[@bitCast(@as(isize, @intCast(legend)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(legend)))])))});
                     } else {
                         map_legend_index(ses, arg3, legend, legend + @as(c_int, 1));
                     }
@@ -11016,7 +11016,7 @@ pub export fn map_write(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     {
         index_2 = 0;
         while (map_legend_table[@bitCast(@as(isize, @intCast(index_2)))].name != null) : (index_2 += 1) {
-            _ = fprintf(file, "L {%s} {%s} {%s}\n", map_legend_table[@bitCast(@as(isize, @intCast(index_2)))].group, map_legend_table[@bitCast(@as(isize, @intCast(index_2)))].name, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend_raw[@bitCast(@as(isize, @intCast(index_2)))]))));
+            _ = fprintf(file, "L {%s} {%s} {%s}\n", map_legend_table[@bitCast(@as(isize, @intCast(index_2)))].group, map_legend_table[@bitCast(@as(isize, @intCast(index_2)))].name, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend_raw[@bitCast(@as(isize, @intCast(index_2)))]))));
         }
     }
     _ = fprintf(file, "\n\n");
@@ -13769,11 +13769,11 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                 _ = color_gradient(@ptrCast(@alignCast(&static_local_color_buf.color_buf)), @as(c_int, 6) - abs(room.*.z), 6);
             }
             if ((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 5)))) != 0) {
-                _ = sprintf(@ptrCast(@alignCast(&static_local_room_left.room_left)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RL_CURVED]))));
-                _ = sprintf(@ptrCast(@alignCast(&static_local_room_right.room_right)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RR_CURVED]))));
+                _ = sprintf(@ptrCast(@alignCast(&static_local_room_left.room_left)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RL_CURVED]))));
+                _ = sprintf(@ptrCast(@alignCast(&static_local_room_right.room_right)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RR_CURVED]))));
             } else {
-                _ = sprintf(@ptrCast(@alignCast(&static_local_room_left.room_left)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RL]))));
-                _ = sprintf(@ptrCast(@alignCast(&static_local_room_right.room_right)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RR]))));
+                _ = sprintf(@ptrCast(@alignCast(&static_local_room_left.room_left)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RL]))));
+                _ = sprintf(@ptrCast(@alignCast(&static_local_room_right.room_right)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RR]))));
             }
         }
         room_n = ses.*.map.*.grid_rooms[@bitCast(@as(isize, @intCast((x + @as(c_int, 0)) + (map_grid_x * (y + @as(c_int, 1))))))];
@@ -13827,69 +13827,69 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_SE) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE]))));
                                 _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 2, x, y, flags));
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_NE) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NE]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NE]))));
                                 _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 2, x, y, flags));
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_SE | UNICODE_DIR_NE) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), if (room_nw.*.length < room_w.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NE]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), if (room_nw.*.length < room_w.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NE]))));
                                 _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 2, x, y, flags));
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_SE | UNICODE_DIR_NW) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), if (room_nw.*.length < room.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), if (room_nw.*.length < room.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NW]))));
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_NE | UNICODE_DIR_SW) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), if (room_w.*.length < room_n.*.length) get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]) else get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NE) + UNICODE_DIR_SW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), if (room_w.*.length < room_n.*.length) get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]) else get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NE) + UNICODE_DIR_SW]))));
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_NE | UNICODE_DIR_NW) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NE]))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NE]))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW]))));
                                 break;
                             },
                             @as(c_longlong, (UNICODE_DIR_NE | UNICODE_DIR_SW) | UNICODE_DIR_NW) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NE]))), if (room_n.*.length < room.*.length) get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW) + UNICODE_DIR_SW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NE]))), if (room_n.*.length < room.*.length) get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW) + UNICODE_DIR_SW]))));
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_SE | UNICODE_DIR_SW) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE]))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE]))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SW]))));
                                 break;
                             },
                             @as(c_longlong, (UNICODE_DIR_SE | UNICODE_DIR_SW) | UNICODE_DIR_NW) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE]))), if (room_n.*.length < room.*.length) get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW) + UNICODE_DIR_SW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE]))), if (room_n.*.length < room.*.length) get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW) + UNICODE_DIR_SW]))));
                                 break;
                             },
                             @as(c_longlong, (UNICODE_DIR_SE | UNICODE_DIR_NE) | UNICODE_DIR_SW) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), if (room_nw.*.length < room_w.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NE]))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), if (room_nw.*.length < room_w.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NE]))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SW]))));
                                 break;
                             },
                             @as(c_longlong, (UNICODE_DIR_SE | UNICODE_DIR_NE) | UNICODE_DIR_NW) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), if (room_nw.*.length < room_w.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NE]))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), if (room_nw.*.length < room_w.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NE]))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW]))));
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_SW) => {
                                 _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 1, x, y, flags));
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SW]))));
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_NW) => {
                                 _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 1, x, y, flags));
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW]))));
                                 break;
                             },
                             @as(c_longlong, UNICODE_DIR_SW | UNICODE_DIR_NW) => {
                                 _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 1, x, y, flags));
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), if (room_n.*.length < room.*.length) get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SW) + UNICODE_DIR_NW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), if (room_n.*.length < room.*.length) get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SW) + UNICODE_DIR_NW]))));
                                 break;
                             },
                             @as(c_longlong, ((UNICODE_DIR_NW | UNICODE_DIR_SE) | UNICODE_DIR_NE) | UNICODE_DIR_SW) => {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), if (room_nw.*.length < room_w.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NE]))), if (room_n.*.length < room.*.length) get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW) + UNICODE_DIR_SW]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), if (room_nw.*.length < room_w.*.length) get_exit_color(ses, 0, room_nw[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SE))]) else get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NE))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_SE) + UNICODE_DIR_NE]))), if (room_n.*.length < room.*.length) get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_SW))]) else get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_NW))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[(LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NW) + UNICODE_DIR_SW]))));
                                 break;
                             },
                             else => {
@@ -13904,22 +13904,22 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                         _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 4, x, y, @as(c_int, 1) << @intCast(@as(c_int, 10))));
                     } else {
                         if ((exit_n & (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_D)))) != 0) {
-                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_D))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_D]))));
+                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_D))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_D]))));
                         } else {
                             _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 3, x, y, flags));
                         }
                         while (true) {
                             switch (exit_n & ((@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_N))) | (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_S))))) {
                                 @as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_N)) => {
-                                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_N))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_N]))));
+                                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_N))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_N]))));
                                     break;
                                 },
                                 @as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_S)) => {
-                                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_S))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_S]))));
+                                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room_n[0].exit_grid[@as(usize, @intCast(EXIT_GRID_S))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_S]))));
                                     break;
                                 },
                                 (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_N))) | (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_S))) => {
-                                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, room.*.vnum, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_N))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NS]))));
+                                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, room.*.vnum, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_N))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_NS]))));
                                     break;
                                 },
                                 else => {
@@ -13931,7 +13931,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                         }
                     }
                     if ((room != null) and (room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_U))] != null)) {
-                        _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_U))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_U]))));
+                        _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_U))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_U]))));
                     } else {
                         _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 5, x, y, flags));
                     }
@@ -13941,7 +13941,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                     static_local_buf.buf[@as(c_int, 0)] = 0;
                     if ((@as(?*anyopaque, @ptrCast(@alignCast(room))) == @as(?*anyopaque, null)) or (room.*.vnum == @as(c_int, 0))) {
                         if ((exit_w & (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_E)))) != 0) {
-                            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_E]))), draw_terrain_symbol(ses, room, line, 2, x, y, flags));
+                            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_E]))), draw_terrain_symbol(ses, room, line, 2, x, y, flags));
                         } else {
                             _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 1, x, y, @as(c_int, 1) << @intCast(@as(c_int, 10))));
                             _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), draw_terrain_symbol(ses, room, line, 2, x, y, @as(c_int, 1) << @intCast(@as(c_int, 10))));
@@ -13964,18 +13964,18 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                                     break;
                                 },
                                 @as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_E)) => {
-                                    _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_E]))), draw_terrain_symbol(ses, room, line, 2, x, y, flags));
+                                    _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_E]))), draw_terrain_symbol(ses, room, line, 2, x, y, flags));
                                     break;
                                 },
                                 @as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_W)) => {
-                                    _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_W))]), draw_terrain_symbol(ses, room, line, 1, x, y, flags), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_W]))));
+                                    _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_W))]), draw_terrain_symbol(ses, room, line, 1, x, y, flags), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_W]))));
                                     break;
                                 },
                                 (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_E))) | (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_W))) => {
                                     if ((room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_W))].*.vnum == room_w.*.vnum) and (room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))].*.vnum == room.*.vnum)) {
-                                        _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s%s", get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_EW]))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_W))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_EW]))));
+                                        _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s%s", get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_EW]))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_W))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_EW]))));
                                     } else {
-                                        _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s%s", get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_E]))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_W))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_W]))));
+                                        _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s%s", get_exit_color(ses, 0, room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_E]))), get_exit_color(ses, 0, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_W))]), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_W]))));
                                     }
                                     break;
                                 },
@@ -13988,7 +13988,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                         }
                     }
                     if (room.*.vnum == ses.*.map.*.in_room) {
-                        _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_left.room_left))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_right.room_right))));
+                        _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_left.room_left))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_right.room_right))));
                     } else if (symsize > @as(c_int, 1)) {
                         if (symsize > @as(c_int, 3)) {
                             _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s"))))), static_local_symbol_color.symbol_color, @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))), if (symsize == @as(c_int, 4)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" "))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))));
@@ -14321,18 +14321,18 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                         _ = color_gradient(@ptrCast(@alignCast(&static_local_color_buf.color_buf)), @as(c_int, 6) - abs(room.*.z), 6);
                     }
                     if ((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 5)))) != 0) {
-                        _ = sprintf(@ptrCast(@alignCast(&static_local_room_left.room_left)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RL_CURVED]))));
-                        _ = sprintf(@ptrCast(@alignCast(&static_local_room_right.room_right)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RR_CURVED]))));
+                        _ = sprintf(@ptrCast(@alignCast(&static_local_room_left.room_left)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RL_CURVED]))));
+                        _ = sprintf(@ptrCast(@alignCast(&static_local_room_right.room_right)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RR_CURVED]))));
                     } else {
-                        _ = sprintf(@ptrCast(@alignCast(&static_local_room_left.room_left)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RL]))));
-                        _ = sprintf(@ptrCast(@alignCast(&static_local_room_right.room_right)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RR]))));
+                        _ = sprintf(@ptrCast(@alignCast(&static_local_room_left.room_left)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RL]))));
+                        _ = sprintf(@ptrCast(@alignCast(&static_local_room_right.room_right)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[LEGEND_UNICODE_GRAPHICS + UNICODE_DIR_RR]))));
                     }
                     if (!((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) and ((symsize <= @as(c_int, 3)) or (room.*.vnum == ses.*.map.*.in_room))) {
                         _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))), get_exit_color(ses, room.*.vnum, room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_W))]), if (room[0].exit_grid[@as(usize, @intCast(EXIT_GRID_W))] != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("-"))))) else draw_terrain_symbol(ses, room, line, 1, x, y, flags));
                     }
                     if (room.*.vnum == ses.*.map.*.in_room) {
                         if (!((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
-                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_left.room_left))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_right.room_right))));
+                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_left.room_left))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_right.room_right))));
                         } else {
                             if ((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 12)))) != 0) {
                                 _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%5.1f%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), room.*.length, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_EXIT]))));
@@ -14503,9 +14503,9 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
             index_1 = 16;
         }
         if ((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 5)))) != 0) {
-            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))));
+            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))));
         } else {
-            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))));
+            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))));
         }
         pop_call();
         return @ptrCast(@alignCast(&static_local_buf.buf));
@@ -14580,7 +14580,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                     break;
                 }
             }
-            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", static_local_room_color.room_color, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(room1)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(room2)))]))));
+            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", static_local_room_color.room_color, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(room1)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(room2)))]))));
         }
     } else {
         if ((((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 7)))) != 0) and (@as(c_int, static_local_room_symbol.room_symbol[@as(c_int, 0)]) != 0)) and (@as(c_int, static_local_room_symbol.room_symbol[@as(c_int, 0)]) != @as(c_int, ' '))) {
@@ -14590,7 +14590,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
             _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s", if (static_local_symbol_color.symbol_color.* != 0) static_local_room_color.room_color else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))));
         } else {
             if (((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 3)))) != 0) and ((exits == (MAP_EXIT_N + MAP_EXIT_S)) or (exits == (MAP_EXIT_E + MAP_EXIT_W)))) {
-                _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s", static_local_room_color.room_color, if (exits == (MAP_EXIT_N + MAP_EXIT_S)) @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast((offset + @as(c_int, 16)) + @as(c_int, 2))))]))) else @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast((offset + @as(c_int, 16)) + @as(c_int, 3))))]))));
+                _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s", static_local_room_color.room_color, if (exits == (MAP_EXIT_N + MAP_EXIT_S)) @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast((offset + @as(c_int, 16)) + @as(c_int, 2))))]))) else @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast((offset + @as(c_int, 16)) + @as(c_int, 3))))]))));
             } else {
                 if ((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 5)))) != 0) {
                     while (true) {
@@ -14616,7 +14616,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                         break;
                     }
                 }
-                _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s", static_local_room_color.room_color, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(offset + exits)))]))));
+                _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s", static_local_room_color.room_color, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + exits)))]))));
             }
         }
     }
@@ -15619,8 +15619,8 @@ pub export fn map_legend_index(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg
             if (is_number(@ptrCast(@alignCast(&esc))) != 0) {
                 numbertocharacter(ses, @ptrCast(@alignCast(&esc)));
             }
-            _ = sprintf(@ptrCast(@alignCast(&ses.*.map.*.legend[@bitCast(@as(isize, @intCast(cnt)))])), "%.*s", LEGEND_SIZE - @as(c_int, 1), @as([*c]u8, @ptrCast(@alignCast(&esc))));
-            _ = sprintf(@ptrCast(@alignCast(&ses.*.map.*.legend_raw[@bitCast(@as(isize, @intCast(cnt)))])), "%.*s", LEGEND_SIZE - @as(c_int, 1), @as([*c]u8, @ptrCast(@alignCast(&raw))));
+            _ = sprintf(@ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(cnt)))])), "%.*s", LEGEND_SIZE - @as(c_int, 1), @as([*c]u8, @ptrCast(@alignCast(&esc))));
+            _ = sprintf(@ptrCast(@alignCast(&ses.*.map[0].legend_raw[@bitCast(@as(isize, @intCast(cnt)))])), "%.*s", LEGEND_SIZE - @as(c_int, 1), @as([*c]u8, @ptrCast(@alignCast(&raw))));
             if (@as(c_int, arg.*) == @as(c_int, 0)) {
                 break;
             }
