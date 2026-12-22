@@ -744,13 +744,38 @@ pub export fn is_math(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_int {
 // /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/secure/_string.h:172:3: warning: TODO implement function '__builtin___strcpy_chk' in std.zig.c_builtins
 
 // src/math.c:157:5: warning: unable to translate function, demoted to extern
-pub export fn get_ellipsis(arg_ses: [*c]struct_session, arg_size: c_uint, arg_name: [*c]u8, arg_min: [*c]c_int, arg_max: [*c]c_int) callconv(.c) c_int {
-    _ = arg_ses;
-    _ = arg_size;
-    _ = arg_name;
-    _ = arg_min;
-    _ = arg_max;
-    return 0; // TODO: Implement
+extern "c" fn sscanf(str: [*c]const u8, format: [*c]const u8, ...) c_int;
+
+// Resolve a {min..max} range query (1-based, negative counts from the end)
+// into clamped 0-based indices; returns the number of elements covered.
+pub export fn get_ellipsis(ses: [*c]struct_session, size: c_uint, name: [*c]u8, min: [*c]c_int, max: [*c]c_int) callconv(.c) c_int {
+    var strmin = [_]u8{0} ** 100000;
+    var strmax = [_]u8{0} ** 100000;
+
+    push_call("get_ellipsis(%p,%d,%p,%p,%p)", .{ ses, size, name, min, max });
+
+    const len = strlen(name);
+
+    if (len > 0 and name[len - 1] == '.') {
+        name[len] = '-';
+        name[len + 1] = '1';
+        name[len + 2] = 0;
+    }
+
+    _ = sscanf(name, "%[^.]..%[^.]", @as([*c]u8, &strmin), @as([*c]u8, &strmax));
+
+    const isize_: c_int = @bitCast(size);
+    const lo: c_int = @intFromFloat(get_number(ses, &strmin));
+    const hi: c_int = @intFromFloat(get_number(ses, &strmax));
+
+    min.* = if (lo > 0) lo - 1 else isize_ + lo;
+    max.* = if (hi > 0) hi - 1 else isize_ + hi;
+
+    min.* = @max(0, @min(min.*, isize_ - 1));
+    max.* = @max(0, @min(max.*, isize_ - 1));
+
+    pop_call();
+    return 1 + (if (min.* < max.*) max.* - min.* else min.* - max.*);
 }
 pub export fn get_number(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_longdouble {
     var ses = arg_ses;
@@ -1189,8 +1214,8 @@ pub extern fn view_nest_node_json(node: [*c]struct_listnode, str_result: [*c][*c
 pub extern fn view_nest_node(node: [*c]struct_listnode, str_result: [*c][*c]u8, nest: c_int, initialize: c_int, color: c_int) void;
 pub fn set_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node_ses(arg0, arg1, arg_format, args))))); }
 pub fn add_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node_ses(arg0, arg1, arg_format, args))))); }
-pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
-pub fn add_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg_format, args))))); }
+pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg2))))); }
+pub fn add_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg2))))); }
 pub extern fn copy_nest_node(dst_root: [*c]struct_listroot, dst: [*c]struct_listnode, src: [*c]struct_listnode) void;
 pub extern fn connect_mud(ses: [*c]struct_session, host: [*c]u8, port: [*c]u8) c_int;
 pub extern fn write_line_mud(ses: [*c]struct_session, line: [*c]u8, size: c_int) void;
