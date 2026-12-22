@@ -7828,7 +7828,7 @@ pub export fn do_session(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
         {
             sesptr = gts.*.next;
             while (sesptr != null) : (sesptr = sesptr.*.next) {
-                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%-10s %18s:%-5s %5s %6s %10s %7s %5s"))))))))))))), .{sesptr.*.name, sesptr.*.session_host, sesptr.*.session_port, if (sesptr == gtd.*.ses) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(ats)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))))))))), if (sesptr.*.ssl != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(ssl)"))))))))))))) else if (sesptr.*.port != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(port)"))))))))))))) else if ((sesptr.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 8)))) != 0) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" (run)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))))))))), if ((sesptr.*.mccp2 != null) and (sesptr.*.mccp3 != null)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(mccp 2+3)"))))))))))))) else if (sesptr.*.mccp2 != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(mccp 2)"))))))))))))) else if (sesptr.*.mccp3 != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(mccp 3)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))))))))), if ((sesptr.*.flags & ((@as(c_int, 1) << @intCast(@as(c_int, 11))) | (@as(c_int, 1) << @intCast(@as(c_int, 12))))) != 0) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(snoop)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))))))))), if (sesptr.*.log.*.file != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(log)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))))))))});
+                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%-10s %18s:%-5s %5s %6s %10s %7s %5s"))))))))))))), .{sesptr.*.name, sesptr.*.session_host, sesptr.*.session_port, if (sesptr == gtd.*.ses) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(ats)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))))))))), if (sesptr.*.ssl != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(ssl)"))))))))))))) else if (sesptr.*.port != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(port)"))))))))))))) else if ((sesptr.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 8)))) != 0) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" (run)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))))))))), if ((sesptr.*.mccp2 != null) and (sesptr.*.mccp3 != null)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(mccp 2+3)"))))))))))))) else if (sesptr.*.mccp2 != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(mccp 2)"))))))))))))) else if (sesptr.*.mccp4 != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(mccp 4)"))))))))))))) else if (sesptr.*.mccp3 != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(mccp 3)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))))))))), if ((sesptr.*.flags & ((@as(c_int, 1) << @intCast(@as(c_int, 11))) | (@as(c_int, 1) << @intCast(@as(c_int, 12))))) != 0) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(snoop)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))))))))), if (sesptr.*.log.*.file != null) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(log)"))))))))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))))))))))))});
             }
         }
     } else if ((@as(c_int, arg1.*) != 0) and (@as(c_int, arg.*) == @as(c_int, 0))) {
@@ -8310,6 +8310,7 @@ pub export fn cleanup_session(arg_ses: [*c]struct_session) void {
     }
     client_end_mccp2(ses);
     client_end_mccp3(ses);
+    client_end_mccp4(ses);
     if ((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) {
         ses.*.flags &= ~(@as(c_int, 1) << @intCast(@as(c_int, 2)));
         if (!(check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 5)), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("GAG SESSION DESTROYED"))))))))))))), .{ses.*.name, ses.*.session_host, ses.*.session_ip, ses.*.session_port}) != 0)) {
@@ -8379,14 +8380,14 @@ pub export fn dispose_session(arg_ses: [*c]struct_session) void {
     if (ses.*.log.*.line_file != null) {
         _ = fclose(ses.*.log.*.line_file);
     }
-    if (ses.*.map != null) {
-        _ = delete_map(ses);
-    }
     {
         index_1 = 0;
         while (index_1 < LIST_MAX) : (index_1 += 1) {
             kill_list(@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(index_1)))]);
         }
+    }
+    if (ses.*.map != null) {
+        _ = delete_map(ses);
     }
     {
         index_1 = 0;
@@ -8545,6 +8546,7 @@ pub extern fn write_mccp2(ses: [*c]struct_session, buddy: [*c]struct_port_data, 
 pub extern fn client_end_mccp2(ses: [*c]struct_session) void;
 pub extern fn end_mccp2(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
 pub extern fn client_end_mccp3(ses: [*c]struct_session) void;
+pub extern fn client_end_mccp4(ses: [*c]struct_session) void;
 pub extern fn end_mccp3(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
 pub extern fn init_terminal(ses: [*c]struct_session) void;
 pub extern fn reset_terminal(ses: [*c]struct_session) void;

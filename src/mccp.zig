@@ -7566,6 +7566,329 @@ pub export fn zlib_free(arg_opaque: ?*anyopaque, arg_address: ?*anyopaque) void 
     _ = &address;
     free(address);
 }
+// telnet.h
+pub const IAC = @as(c_int, 255);
+pub const DONT = @as(c_int, 254);
+pub const DO = @as(c_int, 253);
+pub const WONT = @as(c_int, 252);
+pub const WILL = @as(c_int, 251);
+pub const SB = @as(c_int, 250);
+pub const SE = @as(c_int, 240);
+pub const TELOPT_MCCP1 = @as(c_int, 85);
+pub const TELOPT_MCCP2 = @as(c_int, 86);
+pub const TELOPT_MCCP3 = @as(c_int, 87);
+pub const TELOPT_MCCP4 = @as(c_int, 88);
+pub const MCCP4_ACCEPT_ENCODING = @as(c_int, 1);
+pub const MCCP4_BEGIN_ENCODING = @as(c_int, 2);
+pub const MCCP4_WONT = @as(c_int, 252);
+// zstd.h
+const ZSTD_inBuffer = extern struct {
+    src: ?*const anyopaque = null,
+    size: usize = 0,
+    pos: usize = 0,
+};
+const ZSTD_outBuffer = extern struct {
+    dst: ?*anyopaque = null,
+    size: usize = 0,
+    pos: usize = 0,
+};
+pub extern fn ZSTD_createDStream() ?*anyopaque;
+pub extern fn ZSTD_initDStream(zds: ?*anyopaque) usize;
+pub extern fn ZSTD_freeDStream(zds: ?*anyopaque) usize;
+pub extern fn ZSTD_decompressStream(zds: ?*anyopaque, output: [*c]ZSTD_outBuffer, input: [*c]ZSTD_inBuffer) usize;
+pub extern fn ZSTD_isError(code: usize) c_uint;
+pub extern fn ZSTD_getErrorName(code: usize) [*c]const u8;
+pub extern fn client_telopt_debug(ses: [*c]struct_session, format: [*c]const u8, ...) void;
+
+// MCCP2
+pub export fn client_recv_will_mccp2(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var cplen = arg_cplen;
+    _ = &cplen;
+    var cpsrc = arg_cpsrc;
+    _ = &cpsrc;
+    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC WILL MCCP2"))))))), .{});
+    if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC WILL MCCP2"))))))), .{}) != 0) {
+        return 3;
+    }
+    if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) {
+        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DO, TELOPT_MCCP2);
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DO MCCP2"))))))));
+    } else {
+        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DONT, TELOPT_MCCP2);
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DONT MCCP2 (#CONFIG MCCP HAS BEEN DISABLED)"))))))));
+    }
+    return 3;
+}
+pub export fn client_send_dont_mccp2(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var cplen = arg_cplen;
+    _ = &cplen;
+    var cpsrc = arg_cpsrc;
+    _ = &cpsrc;
+    telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DONT, TELOPT_MCCP2);
+    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT DONT MCCP2"))))))));
+    return 3;
+}
+pub export fn client_init_mccp2(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var cplen = arg_cplen;
+    _ = &cplen;
+    var cpsrc = arg_cpsrc;
+    _ = &cpsrc;
+    if (ses.*.mccp2 != null) {
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP2 ALREADY INITIALIZED"))))))));
+        return 5;
+    }
+    ses.*.mccp2 = @ptrCast(@alignCast(calloc(1, @sizeOf(z_stream))));
+    ses.*.mccp2.*.data_type = Z_TEXT;
+    ses.*.mccp2.*.zalloc = zlib_alloc;
+    ses.*.mccp2.*.zfree = zlib_free;
+    ses.*.mccp2.*.@"opaque" = null;
+    if (inflateInit_(ses.*.mccp2, "1.2.12", @bitCast(@as(c_uint, @truncate(@sizeOf(z_stream))))) != Z_OK) {
+        tintin_puts2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP2: FAILED TO INITIALIZE"))))))));
+        _ = client_send_dont_mccp2(ses, 0, null);
+        free(@ptrCast(@alignCast(ses.*.mccp2)));
+        ses.*.mccp2 = null;
+    } else {
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP2 INITIALIZED"))))))));
+    }
+    return 5;
+}
+pub export fn client_end_mccp2(arg_ses: [*c]struct_session) void {
+    var ses = arg_ses;
+    _ = &ses;
+    if (@as(?*anyopaque, @ptrCast(@alignCast(ses.*.mccp2))) == @as(?*anyopaque, null)) {
+        return;
+    }
+    ses.*.mccp2.*.next_in = null;
+    ses.*.mccp2.*.avail_in = 0;
+    ses.*.mccp2.*.next_out = gtd.*.mccp_buf;
+    ses.*.mccp2.*.avail_out = @bitCast(@as(c_int, gtd.*.mccp_len));
+    if (inflateEnd(ses.*.mccp2) == -@as(c_int, 2)) {
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP2: inflateEnd failed:"))))))));
+    }
+    free(@ptrCast(@alignCast(ses.*.mccp2)));
+    ses.*.mccp2 = null;
+    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP2: COMPRESSION END, DISABLING MCCP2"))))))));
+    return;
+}
+
+// MCCP3
+pub export fn client_recv_will_mccp3(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var cplen = arg_cplen;
+    _ = &cplen;
+    var cpsrc = arg_cpsrc;
+    _ = &cpsrc;
+    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC WILL MCCP3"))))))), .{});
+    if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC WILL MCCP3"))))))), .{}) != 0) {
+        return 3;
+    }
+    if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) {
+        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DO, TELOPT_MCCP3);
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DO MCCP3"))))))));
+        _ = client_init_mccp3(ses);
+    } else {
+        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DONT, TELOPT_MCCP3);
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DONT MCCP3 (#CONFIG MCCP HAS BEEN DISABLED)"))))))));
+    }
+    return 3;
+}
+pub export fn client_recv_dont_mccp3(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var cplen = arg_cplen;
+    _ = &cplen;
+    var cpsrc = arg_cpsrc;
+    _ = &cpsrc;
+    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC DONT MCCP3"))))))), .{});
+    if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC DONT MCCP3"))))))), .{}) != 0) {
+        return 3;
+    }
+    if (ses.*.mccp3 != null) {
+        client_end_mccp3(ses);
+    }
+    return 3;
+}
+pub export fn client_recv_wont_mccp3(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var cplen = arg_cplen;
+    _ = &cplen;
+    var cpsrc = arg_cpsrc;
+    _ = &cpsrc;
+    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC WONT MCCP3"))))))), .{});
+    if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC WONT MCCP3"))))))), .{}) != 0) {
+        return 3;
+    }
+    if (ses.*.mccp3 != null) {
+        client_end_mccp3(ses);
+    }
+    return 3;
+}
+pub export fn client_init_mccp3(arg_ses: [*c]struct_session) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var stream: [*c]z_stream = undefined;
+    _ = &stream;
+    if (ses.*.mccp3 != null) {
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP3 ALREADY INITIALIZED"))))))));
+        return TRUE;
+    }
+    stream = @ptrCast(@alignCast(calloc(1, @sizeOf(z_stream))));
+    stream.*.next_in = null;
+    stream.*.avail_in = 0;
+    stream.*.next_out = gtd.*.mccp_buf;
+    stream.*.avail_out = @bitCast(@as(c_int, gtd.*.mccp_len));
+    stream.*.data_type = Z_TEXT;
+    stream.*.zalloc = zlib_alloc;
+    stream.*.zfree = zlib_free;
+    stream.*.@"opaque" = null;
+    if (deflateInit_(stream, Z_BEST_COMPRESSION, "1.2.12", @bitCast(@as(c_uint, @truncate(@sizeOf(z_stream))))) != Z_OK) {
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP3 FAILED TO INITIALIZE"))))))));
+        free(@ptrCast(@alignCast(stream)));
+        return FALSE;
+    }
+    telnet_printf(ses, 5, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c"))))))), IAC, SB, TELOPT_MCCP3, IAC, SE);
+    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB MCCP3 IAC SE"))))))));
+    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP3 INITIALIZED"))))))));
+    ses.*.mccp3 = stream;
+    return TRUE;
+}
+pub export fn client_end_mccp3(arg_ses: [*c]struct_session) void {
+    var ses = arg_ses;
+    _ = &ses;
+    if (@as(?*anyopaque, @ptrCast(@alignCast(ses.*.mccp3))) == @as(?*anyopaque, null)) {
+        return;
+    }
+    ses.*.mccp3.*.next_in = null;
+    ses.*.mccp3.*.avail_in = 0;
+    ses.*.mccp3.*.next_out = gtd.*.mccp_buf;
+    ses.*.mccp3.*.avail_out = @bitCast(@as(c_int, gtd.*.mccp_len));
+    if (deflate(ses.*.mccp3, Z_FINISH) != Z_STREAM_END) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP3: FAILED TO DEFLATE"))))))), .{});
+    }
+    if (deflateEnd(ses.*.mccp3) != Z_OK) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP3: FAILED TO DEFLATE_END"))))))), .{});
+    }
+    free(@ptrCast(@alignCast(ses.*.mccp3)));
+    ses.*.mccp3 = null;
+    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP3: COMPRESSION END, DISABLING MCCP3"))))))));
+    return;
+}
+
+// MCCP4
+pub export fn client_recv_will_mccp4(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var cplen = arg_cplen;
+    _ = &cplen;
+    var cpsrc = arg_cpsrc;
+    _ = &cpsrc;
+    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 15)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("IAC WILL MCCP4"))))))), .{});
+    if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH IAC WILL MCCP4"))))))), .{}) != 0) {
+        return 3;
+    }
+    if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) {
+        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DO, TELOPT_MCCP4);
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DO MCCP4"))))))));
+        telnet_printf(ses, 10, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%s%c%c"))))))), IAC, SB, TELOPT_MCCP4, MCCP4_ACCEPT_ENCODING, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("zstd"))))), IAC, SE);
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB MCCP4 ACCEPT_ENCODING zstd"))))))));
+    } else {
+        telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DONT, TELOPT_MCCP4);
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC DONT MCCP4 (#CONFIG MCCP HAS BEEN DISABLED)"))))))));
+    }
+    return 3;
+}
+pub export fn client_send_dont_mccp4(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var cplen = arg_cplen;
+    _ = &cplen;
+    var cpsrc = arg_cpsrc;
+    _ = &cpsrc;
+    telnet_printf(ses, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), IAC, DONT, TELOPT_MCCP4);
+    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT DONT MCCP4"))))))));
+    return 3;
+}
+pub export fn client_init_mccp4(arg_ses: [*c]struct_session, arg_cplen: c_int, arg_cpsrc: [*c]u8) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var cplen = arg_cplen;
+    _ = &cplen;
+    var cpsrc = arg_cpsrc;
+    _ = &cpsrc;
+    if (ses.*.mccp4 != null) {
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP4 ALREADY INITIALIZED"))))))));
+        return 10;
+    }
+    ses.*.mccp4 = ZSTD_createDStream();
+    if (ses.*.mccp4 == null) {
+        tintin_puts2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP4: FAILED TO ALLOCATE STREAM"))))))));
+        return 10;
+    }
+    if (ZSTD_isError(ZSTD_initDStream(ses.*.mccp4)) != 0) {
+        tintin_puts2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP4: FAILED TO INITIALIZE"))))))));
+        _ = client_send_dont_mccp4(ses, 0, null);
+        _ = ZSTD_freeDStream(ses.*.mccp4);
+        ses.*.mccp4 = null;
+    } else {
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP4 INITIALIZED"))))))));
+    }
+    return 10;
+}
+pub export fn client_end_mccp4(arg_ses: [*c]struct_session) void {
+    var ses = arg_ses;
+    _ = &ses;
+    if (ses.*.mccp4 == null) {
+        return;
+    }
+    if (ZSTD_isError(ZSTD_freeDStream(ses.*.mccp4)) != 0) {
+        client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP4: ZSTD_freeDStream failed"))))))));
+    }
+    ses.*.mccp4 = null;
+    client_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP4: COMPRESSION END, DISABLING MCCP4"))))))));
+    return;
+}
+
+// MCCP 3+5
+pub export fn client_write_compressed(arg_ses: [*c]struct_session, arg_txt: [*c]u8, arg_length: c_int) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var txt = arg_txt;
+    _ = &txt;
+    var length = arg_length;
+    _ = &length;
+    var result: c_int = undefined;
+    _ = &result;
+    ses.*.mccp3.*.next_in = @ptrCast(@alignCast(txt));
+    ses.*.mccp3.*.avail_in = @bitCast(@as(c_int, length));
+    ses.*.mccp3.*.next_out = gtd.*.mccp_buf;
+    ses.*.mccp3.*.avail_out = @bitCast(@as(c_int, gtd.*.mccp_len));
+    if (deflate(ses.*.mccp3, Z_SYNC_FLUSH) != Z_OK) {
+        syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("client_write_compressed: deflate"))))))), .{});
+        return 0;
+    }
+    if (ses.*.ssl != null) {
+        result = @truncate(gnutls_record_send(ses.*.ssl, @ptrCast(@alignCast(gtd.*.mccp_buf)), @as(uInt, @bitCast(@as(c_int, gtd.*.mccp_len))) -% ses.*.mccp3.*.avail_out));
+        while ((result == -@as(c_int, 52)) or (result == -@as(c_int, 28))) {
+            result = @truncate(gnutls_record_send(ses.*.ssl, null, 0));
+        }
+        return result;
+    } else {
+        result = @truncate(write(ses.*.socket, @ptrCast(@alignCast(gtd.*.mccp_buf)), @as(uInt, @bitCast(@as(c_int, gtd.*.mccp_len))) -% ses.*.mccp3.*.avail_out));
+    }
+    if (result == -@as(c_int, 1)) {
+        syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("client_write_compressed: write"))))))), .{});
+        return -@as(c_int, 1);
+    }
+    return result;
+}
 pub extern fn restring(point: [*c]u8, string: [*c]u8) [*c]u8;
 pub extern fn restringf(point: [*c]u8, fmt: [*c]u8, ...) [*c]u8;
 pub extern fn init_memory() void;
@@ -7915,14 +8238,11 @@ pub const map_legend_group_table: [*c]struct_map_legend_group_type = @extern([*c
 pub extern fn test_gmcp(ses: [*c]struct_session, buf: [*c]u8) void;
 pub extern fn get_mtts_val(ses: [*c]struct_session) c_int;
 pub extern fn client_translate_telopts(ses: [*c]struct_session, src: [*c]u8, cplen: c_int) c_int;
-pub extern fn client_write_compressed(ses: [*c]struct_session, txt: [*c]u8, length: c_int) c_int;
 pub extern fn client_send_sb_naws(ses: [*c]struct_session, cplen: c_int, cpsrc: [*c]u8) c_int;
 pub extern fn announce_support(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
 pub extern fn server_translate_telopts(ses: [*c]struct_session, buddy: [*c]struct_port_data, src: [*c]u8, srclen: c_int, out: [*c]u8, outlen: c_int) c_int;
 pub extern fn write_mccp2(ses: [*c]struct_session, buddy: [*c]struct_port_data, txt: [*c]u8, length: c_int) void;
-pub extern fn client_end_mccp2(ses: [*c]struct_session) void;
 pub extern fn end_mccp2(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
-pub extern fn client_end_mccp3(ses: [*c]struct_session) void;
 pub extern fn end_mccp3(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
 pub extern fn init_terminal(ses: [*c]struct_session) void;
 pub extern fn reset_terminal(ses: [*c]struct_session) void;

@@ -7605,6 +7605,51 @@ pub export fn init_msdp_table() void {
     }
     gtd.*.msdp_table_size = index_1;
 }
+pub export fn init_msdp_data(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data) void {
+    var ses = arg_ses;
+    _ = &ses;
+    var buddy = arg_buddy;
+    _ = &buddy;
+    var index_1: c_int = undefined;
+    _ = &index_1;
+    if (buddy.*.msdp_data != null) {
+        return;
+    }
+    buddy.*.msdp_data = @ptrCast(@alignCast(calloc(@bitCast(@as(c_long, gtd.*.msdp_table_size)), @sizeOf([*c]struct_msdp_data))));
+    {
+        index_1 = 0;
+        while (index_1 < gtd.*.msdp_table_size) : (index_1 += 1) {
+            buddy.*.msdp_data[@bitCast(@as(isize, @intCast(index_1)))] = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_msdp_data))));
+            buddy.*.msdp_data[@bitCast(@as(isize, @intCast(index_1)))].*.flags = msdp_table[@bitCast(@as(isize, @intCast(index_1)))].flags;
+            buddy.*.msdp_data[@bitCast(@as(isize, @intCast(index_1)))].*.value = strdup("");
+        }
+    }
+    // Easiest to handle variable initialization here.
+    msdp_update_var(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SPECIFICATION"))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("http://tintin.sourceforge.net/msdp"))))));
+    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_ROWS"))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))), .{gtd.*.screen.*.rows});
+    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_COLS"))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))), .{gtd.*.screen.*.cols});
+    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_HEIGHT"))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))), .{gtd.*.screen.*.height});
+    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_WIDTH"))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))), .{gtd.*.screen.*.width});
+    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_LOCATION_HEIGHT"))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))), .{gtd.*.screen.*.pos_height});
+    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_LOCATION_WIDTH"))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))), .{gtd.*.screen.*.pos_width});
+    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_FOCUS"))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))), .{gtd.*.screen.*.focus});
+    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_MINIMIZED"))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))), .{gtd.*.screen.*.minimized});
+    return;
+}
+pub export fn uninit_msdp_data(arg_buddy: [*c]struct_port_data) void {
+    var buddy = arg_buddy;
+    _ = &buddy;
+    var index_1: c_int = undefined;
+    _ = &index_1;
+    if (buddy.*.msdp_data != null) {
+        index_1 = 0;
+        while (index_1 < gtd.*.msdp_table_size) : (index_1 += 1) {
+            free(@ptrCast(@alignCast(buddy.*.msdp_data[@bitCast(@as(isize, @intCast(index_1)))].*.value)));
+            free(@ptrCast(@alignCast(buddy.*.msdp_data[@bitCast(@as(isize, @intCast(index_1)))])));
+        }
+        free(@ptrCast(@alignCast(buddy.*.msdp_data)));
+    }
+}
 pub export fn msdp_find(arg_var: [*c]u8) c_int {
     var @"var" = arg_var;
     _ = &@"var";

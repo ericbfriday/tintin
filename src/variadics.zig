@@ -135,6 +135,7 @@ const c = struct {
     extern fn add_nest_node(root: ?*anyopaque, arg1: [*c]u8, format: [*c]const u8, ...) ?*anyopaque;
     extern fn set_nest_node_ses(ses: ?*anyopaque, arg1: [*c]u8, format: [*c]const u8, ...) ?*anyopaque;
     extern fn add_nest_node_ses(ses: ?*anyopaque, arg1: [*c]u8, format: [*c]const u8, ...) ?*anyopaque;
+    extern fn client_telopt_debug(ses: ?*anyopaque, format: [*c]const u8, ...) void;
 };
 
 // ==========================================
@@ -155,6 +156,11 @@ pub fn tintin_printf3(arg0: anytype, format: [*c]const u8, args: anytype) void {
 
 pub fn syserr_printf(arg0: anytype, format: [*c]const u8, args: anytype) void {
     @call(.auto, c.syserr_printf, .{ toOpaque(arg0), format } ++ promoteTuple(args));
+}
+
+// telopt_client.zig (pub export fn, @cVaStart-based); real definition lives in src/mccp.c upstream
+pub fn client_telopt_debug(arg0: anytype, format: [*c]const u8, args: anytype) void {
+    @call(.auto, c.client_telopt_debug, .{ toOpaque(arg0), format } ++ promoteTuple(args));
 }
 
 pub fn show_error(arg0: anytype, arg1: anytype, format: [*c]const u8, args: anytype) void {

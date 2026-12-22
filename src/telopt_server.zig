@@ -6623,7 +6623,6 @@ pub const struct_session = extern struct {
     pub const skip_sb = __root.skip_sb;
     pub const server_telopt_debug_inner = __root.server_telopt_debug_inner;
     pub const server_telopt_debug = __root.server_telopt_debug;
-    pub const telopt_debug_inner = __root.telopt_debug_inner;
     pub const banner = __root.do_banner;
     pub const buffer = __root.do_buffer;
     pub const grep = __root.do_grep;
@@ -7622,6 +7621,8 @@ pub extern fn do_end(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [
 pub extern fn do_nop(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn do_test(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn init_msdp_table() void;
+pub extern fn init_msdp_data(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
+pub extern fn uninit_msdp_data(buddy: [*c]struct_port_data) void;
 pub extern fn msdp_find(@"var": [*c]u8) c_int;
 pub fn arachnos_devel(arg0: anytype, arg_format: [*c]const u8, args: anytype) void { @import("variadics.zig").arachnos_devel(arg0, arg_format, args); }
 pub fn arachnos_mudlist(arg0: anytype, arg_format: [*c]const u8, args: anytype) void { @import("variadics.zig").arachnos_mudlist(arg0, arg_format, args); }
@@ -7947,6 +7948,8 @@ pub export fn announce_support(arg_ses: [*c]struct_session, arg_buddy: [*c]struc
     var i: c_int = undefined;
     _ = &i;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("announce_support(%p,%p)"))))))), .{ses, buddy});
+    server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC WILL %s"))))))), telopt_table[TELOPT_MCCP4].name);
+    port_telnet_printf(ses, buddy, 3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), .{IAC, WILL, TELOPT_MCCP4});
     {
         i = 0;
         while (i < @as(c_int, 255)) : (i += 1) {
@@ -8005,7 +8008,7 @@ pub export fn server_translate_telopts(arg_ses: [*c]struct_session, arg_buddy: [
                             buddy.*.mccp3.*.next_out = gtd.*.mccp_buf + @as(usize, @bitCast(@as(isize, @intCast(@divTrunc(gtd.*.mccp_len, @as(c_int, 2))))));
                             continue;
                         } else {
-                            port_socket_printf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), .{IAC, DONT, TELOPT_MCCP3});
+                            port_socket_printf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), .{IAC, WONT, TELOPT_MCCP3});
                             _ = inflateEnd(buddy.*.mccp3);
                             free(@ptrCast(@alignCast(buddy.*.mccp3)));
                             buddy.*.mccp3 = null;
@@ -8048,7 +8051,7 @@ pub export fn server_translate_telopts(arg_ses: [*c]struct_session, arg_buddy: [
                     else => {
                         port_log_printf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MCCP3: Compression error, disabling MCCP3."))))))), .{});
                         syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("server_translate_telopts: inflate:"))))))), .{});
-                        port_socket_printf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), .{IAC, DONT, TELOPT_MCCP3});
+                        port_socket_printf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c"))))))), .{IAC, WONT, TELOPT_MCCP3});
                         _ = inflateEnd(buddy.*.mccp3);
                         free(@ptrCast(@alignCast(buddy.*.mccp3)));
                         buddy.*.mccp3 = null;
@@ -8433,7 +8436,6 @@ pub export fn unannounce_support(arg_ses: [*c]struct_session, arg_buddy: [*c]str
         }
     }
 } // src/telopt_server.c:431:6: warning: TODO unable to translate variadic function, demoted to extern
-pub extern fn telopt_debug(ses: [*c]struct_session, format: [*c]u8, ...) void;
 pub export fn debug_telopts(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) void {
     var ses = arg_ses;
     _ = &ses;
@@ -8453,7 +8455,7 @@ pub export fn debug_telopts(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_p
                 DO, DONT, WILL, WONT, SB => {
                     if (srclen > @as(c_int, 2)) {
                         if (@as(c_int, src[@as(c_int, 1)]) == SB) {
-                            if (skip_sb(ses, buddy, src, srclen) == (srclen + @as(c_int, 1))) {
+                            if (scan_sb(ses, buddy, src, srclen) == (srclen + @as(c_int, 1))) {
                                 server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RCVD IAC SB %s ?"))))))), telopt_table[src[@as(c_int, 2)]].name);
                             } else {
                                 server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RCVD IAC SB %s IAC SE"))))))), telopt_table[src[@as(c_int, 2)]].name);
@@ -8550,7 +8552,7 @@ pub export fn process_sb_ttype_is(arg_ses: [*c]struct_session, arg_buddy: [*c]st
     _ = &pto;
     var i: c_int = undefined;
     _ = &i;
-    if (skip_sb(ses, buddy, src, srclen) > srclen) {
+    if (scan_sb(ses, buddy, src, srclen) > srclen) {
         return srclen + @as(c_int, 1);
     }
     pto = @ptrCast(@alignCast(&val));
@@ -8620,7 +8622,7 @@ pub export fn process_sb_naws(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
         buddy.*.rows = tmp;
         break :blk tmp;
     };
-    if (skip_sb(ses, buddy, src, srclen) > srclen) {
+    if (scan_sb(ses, buddy, src, srclen) > srclen) {
         return srclen + @as(c_int, 1);
     }
     {
@@ -8713,7 +8715,7 @@ pub export fn process_sb_new_environ(arg_ses: [*c]struct_session, arg_buddy: [*c
     _ = &pto;
     var i: c_int = undefined;
     _ = &i;
-    if (skip_sb(ses, buddy, src, srclen) > srclen) {
+    if (scan_sb(ses, buddy, src, srclen) > srclen) {
         return srclen + @as(c_int, 1);
     }
     @"var"[@as(c_int, 0)] = blk: {
@@ -8829,7 +8831,7 @@ pub export fn process_sb_charset(arg_ses: [*c]struct_session, arg_buddy: [*c]str
     _ = &pto;
     var i: c_int = undefined;
     _ = &i;
-    if (skip_sb(ses, buddy, src, srclen) > srclen) {
+    if (scan_sb(ses, buddy, src, srclen) > srclen) {
         return srclen + @as(c_int, 1);
     }
     val[@as(c_int, 0)] = 0;
@@ -8884,30 +8886,11 @@ pub export fn process_do_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
     _ = &src;
     var srclen = arg_srclen;
     _ = &srclen;
-    var index_1: c_int = undefined;
-    _ = &index_1;
     if (buddy.*.msdp_data != null) {
         return 3;
     }
-    buddy.*.msdp_data = @ptrCast(@alignCast(calloc(@bitCast(@as(c_long, gtd.*.msdp_table_size)), @sizeOf([*c]struct_msdp_data))));
-    {
-        index_1 = 0;
-        while (index_1 < gtd.*.msdp_table_size) : (index_1 += 1) {
-            buddy.*.msdp_data[@bitCast(@as(isize, @intCast(index_1)))] = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_msdp_data))));
-            buddy.*.msdp_data[@bitCast(@as(isize, @intCast(index_1)))].*.flags = msdp_table[@bitCast(@as(isize, @intCast(index_1)))].flags;
-            buddy.*.msdp_data[@bitCast(@as(isize, @intCast(index_1)))].*.value = strdup("");
-        }
-    }
-    server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MSDP INITIALIZED"))))))));
-    msdp_update_var(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SPECIFICATION"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("http://tintin.sourceforge.net/msdp"))))))));
-    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_ROWS"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), .{gtd.*.screen.*.rows});
-    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_COLS"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), .{gtd.*.screen.*.cols});
-    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_HEIGHT"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), .{gtd.*.screen.*.height});
-    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_WIDTH"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), .{gtd.*.screen.*.width});
-    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_LOCATION_HEIGHT"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), .{gtd.*.screen.*.pos_height});
-    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_LOCATION_WIDTH"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), .{gtd.*.screen.*.pos_width});
-    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_FOCUS"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), .{gtd.*.screen.*.focus});
-    msdp_update_varf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN_MINIMIZED"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))), .{gtd.*.screen.*.minimized});
+    server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO INITIALIZING MSDP"))))))));
+    init_msdp_data(ses, buddy);
     return 3;
 }
 pub export fn process_sb_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
@@ -8929,7 +8912,7 @@ pub export fn process_sb_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
     _ = &i;
     var nest: c_int = undefined;
     _ = &nest;
-    if (skip_sb(ses, buddy, src, srclen) > srclen) {
+    if (scan_sb(ses, buddy, src, srclen) > srclen) {
         return srclen + @as(c_int, 1);
     }
     @"var"[@as(c_int, 0)] = blk: {
@@ -9080,7 +9063,7 @@ pub export fn start_mccp2(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_por
     _ = &buddy;
     var stream: [*c]z_stream = undefined;
     _ = &stream;
-    if (buddy.*.mccp2 != null) {
+    if ((buddy.*.mccp2 != null) or (buddy.*.mccp4 != null)) {
         return TRUE;
     }
     stream = @ptrCast(@alignCast(calloc(1, @sizeOf(z_stream))));
@@ -9177,6 +9160,185 @@ pub export fn process_sb_mccp3(arg_ses: [*c]struct_session, arg_buddy: [*c]struc
     }
     return 5;
 }
+// MCCP4
+pub export fn process_do_mccp4(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var buddy = arg_buddy;
+    _ = &buddy;
+    var src = arg_src;
+    _ = &src;
+    var srclen = arg_srclen;
+    _ = &srclen;
+    return 3;
+}
+pub export fn process_mccp4(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_len: c_int) void {
+    var ses = arg_ses;
+    _ = &ses;
+    var buddy = arg_buddy;
+    _ = &buddy;
+    var len = arg_len;
+    _ = &len;
+    if ((buddy.*.flags & PORT_FLAG_LINKLOST) != 0) {
+        return;
+    }
+    if (write(buddy.*.fd, @ptrCast(@alignCast(gtd.*.mccp_buf)), @bitCast(@as(c_long, len))) < @as(isize, 1)) {
+        syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("process_mccp4: write"))))))), .{});
+        buddy.*.comm_flags |= COMM_FLAG_DISCONNECT;
+    }
+}
+pub export fn write_mccp4(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_txt: [*c]u8, arg_length: c_int) void {
+    var ses = arg_ses;
+    _ = &ses;
+    var buddy = arg_buddy;
+    _ = &buddy;
+    var txt = arg_txt;
+    _ = &txt;
+    var length = arg_length;
+    _ = &length;
+    var input: ZSTD_inBuffer = .{ .src = @ptrCast(txt), .size = @bitCast(@as(c_long, length)), .pos = 0 };
+    var output: ZSTD_outBuffer = .{ .dst = @ptrCast(gtd.*.mccp_buf), .size = @bitCast(@as(c_long, gtd.*.mccp_len)), .pos = 0 };
+    if (ZSTD_isError(ZSTD_compressStream(buddy.*.mccp4, &output, &input)) != 0) {
+        return;
+    }
+    if (ZSTD_isError(ZSTD_flushStream(buddy.*.mccp4, &output)) != 0) { // Z_SYNC_FLUSH equivalent
+        return;
+    }
+    process_mccp4(ses, buddy, @truncate(@as(c_long, @bitCast(output.pos))));
+    return;
+}
+pub export fn end_mccp4(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data) void {
+    var ses = arg_ses;
+    _ = &ses;
+    var buddy = arg_buddy;
+    _ = &buddy;
+    if (buddy.*.mccp4 == null) {
+        return;
+    }
+    var output: ZSTD_outBuffer = .{ .dst = @ptrCast(gtd.*.mccp_buf), .size = @bitCast(@as(c_long, gtd.*.mccp_len)), .pos = 0 };
+    const remaining: usize = ZSTD_endStream(buddy.*.mccp4, &output);
+    if (ZSTD_isError(remaining) != 0) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("end_mccp4: failed to end ZSTD stream: %s"))))))), .{ZSTD_getErrorName(remaining)});
+    } else if (remaining > @as(usize, 0)) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("end_mccp4: stream not fully flushed, remaining: %d"))))))), .{@as(c_int, @intCast(remaining))});
+    }
+    if ((buddy.*.comm_flags & COMM_FLAG_DISCONNECT) == 0) {
+        process_mccp4(ses, buddy, @truncate(@as(c_long, @bitCast(output.pos))));
+    }
+    _ = ZSTD_freeCStream(buddy.*.mccp4);
+    buddy.*.mccp4 = null;
+    server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO MCCP4 COMPRESSION END"))))))));
+    return;
+}
+pub export fn start_mccp4(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var buddy = arg_buddy;
+    _ = &buddy;
+    var stream: ?*anyopaque = undefined;
+    _ = &stream;
+    var init_result: usize = undefined;
+    _ = &init_result;
+    if ((buddy.*.mccp2 != null) or (buddy.*.mccp4 != null)) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[1;31mERROR: MCCP2 OR MCCP4 ALREADY INITIALIZED"))))))), .{});
+        return TRUE;
+    }
+    stream = ZSTD_createCStream();
+    if (!(stream != null)) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("start_mccp4: failed ZSTD_createCStream"))))))), .{});
+        return FALSE;
+    }
+    init_result = ZSTD_initCStream(stream, @as(c_int, 1));
+    if (ZSTD_isError(init_result) != 0) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("start_mccp4: failed ZSTD_initCStream"))))))), .{});
+        _ = ZSTD_freeCStream(stream);
+        return FALSE;
+    }
+    if (ZSTD_isError(ZSTD_initCStream(stream, @as(c_int, 1))) != 0) { // fast
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO IAC SB MCCP4 FAILED TO INITIALIZE ZSTD"))))))), .{});
+        _ = ZSTD_freeCStream(stream);
+        return FALSE;
+    }
+    port_socket_printf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%s%c%c"))))))), .{IAC, SB, TELOPT_MCCP4, MCCP4_BEGIN_ENCODING, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("zstd"))))), IAC, SE});
+    server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB MCCP4 BEGIN_ENCODING zstd"))))))));
+    buddy.*.mccp4 = stream;
+    server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO IAC SB MCCP4 INITIALIZED"))))))));
+    return TRUE;
+}
+pub export fn process_sb_mccp4(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var buddy = arg_buddy;
+    _ = &buddy;
+    var src = arg_src;
+    _ = &src;
+    var srclen = arg_srclen;
+    _ = &srclen;
+    var @"var": [BUFFER_SIZE]u8 = undefined;
+    _ = &@"var";
+    var pto: [*c]u8 = undefined;
+    _ = &pto;
+    var i: c_int = undefined;
+    _ = &i;
+    var skip: c_int = undefined;
+    _ = &skip;
+    var subopt: c_int = undefined;
+    _ = &subopt;
+    skip = skip_sb(ses, buddy, src, srclen);
+    if (skip > srclen) {
+        return skip;
+    }
+    subopt = @as(c_int, src[@as(c_int, 3)]);
+    while (true) {
+        switch (subopt) {
+            MCCP4_ACCEPT_ENCODING, MCCP4_BEGIN_ENCODING => {},
+            else => {
+                port_socket_printf(ses, buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c%c%c%c%c%c"))))))), .{IAC, SB, TELOPT_MCCP4, MCCP4_WONT, subopt, IAC, SE});
+                server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RCVD IAC SB MCCP4 %d"))))))), subopt);
+                server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SENT IAC SB MCCP4 MCCP4_WONT %d"))))))), subopt);
+                return skip;
+            },
+        }
+        break;
+    }
+    @"var"[@as(c_int, 0)] = 0;
+    pto = @ptrCast(@alignCast(&@"var"));
+    i = 4;
+    while ((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != SE)) {
+        while (true) {
+            switch (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))])) {
+                IAC, @as(c_int, ',') => {
+                    pto.* = 0;
+                    if (strcasecmp(@ptrCast(@alignCast(&@"var")), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("zstd")))))) == 0) {
+                        if (subopt == MCCP4_ACCEPT_ENCODING) {
+                            server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RCVD IAC SB MCCP4 ACCEPT_ENCODING %s"))))))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))));
+                            _ = start_mccp4(ses, buddy);
+                        }
+                        return skip;
+                    }
+                    pto = @ptrCast(@alignCast(&@"var"));
+                    i += 1;
+                    break;
+                },
+                else => {
+                    (blk: {
+                        const ref = &pto;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk tmp;
+                    }).* = src[@bitCast(@as(isize, @intCast(blk: {
+                        const ref = &i;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk tmp;
+                    })))];
+                },
+            }
+            break;
+        }
+    }
+    return skip;
+}
 pub export fn skip_sb(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
     var ses = arg_ses;
     _ = &ses;
@@ -9189,7 +9351,31 @@ pub export fn skip_sb(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_da
     var i: c_int = undefined;
     _ = &i;
     {
-        i = 1;
+        i = 3;
+        while (i < srclen) : (i += 1) {
+            if ((@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == SE) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i - @as(c_int, 1))))]) == IAC)) {
+                return i + @as(c_int, 1);
+            }
+        }
+    }
+    return srclen + @as(c_int, 1);
+}
+pub export fn scan_sb(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var buddy = arg_buddy;
+    _ = &buddy;
+    var src = arg_src;
+    _ = &src;
+    var srclen = arg_srclen;
+    _ = &srclen;
+    var i: c_int = undefined;
+    _ = &i;
+    if ((@as(c_int, src[@bitCast(@as(isize, @intCast(srclen - @as(c_int, 1))))]) == SE) and (@as(c_int, src[@bitCast(@as(isize, @intCast(srclen - @as(c_int, 2))))]) == IAC)) {
+        return srclen;
+    }
+    {
+        i = 3;
         while (i < srclen) : (i += 1) {
             if ((@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == SE) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i - @as(c_int, 1))))]) == IAC)) {
                 return i + @as(c_int, 1);
@@ -9203,7 +9389,7 @@ pub const struct_iac_type = extern struct {
     code: [*c]u8 = null,
     func: ?*const fn (ses: [*c]struct_session, buddy: [*c]struct_port_data, src: [*c]u8, srclen: c_int) callconv(.c) c_int = null,
 };
-pub export var iac_server_table: [18]struct_iac_type = [18]struct_iac_type{
+pub export var iac_server_table: [20]struct_iac_type = [20]struct_iac_type{
     struct_iac_type{
         .size = 3,
         .code = @ptrCast(@constCast(&@as([4]u8, [4]u8{
@@ -9378,6 +9564,26 @@ pub export var iac_server_table: [18]struct_iac_type = [18]struct_iac_type{
         .func = &process_sb_mccp3,
     },
     struct_iac_type{
+        .size = 3,
+        .code = @ptrCast(@constCast(&@as([4]u8, [4]u8{
+            IAC,
+            DO,
+            TELOPT_MCCP4,
+            0,
+        }))),
+        .func = &process_do_mccp4,
+    },
+    struct_iac_type{
+        .size = 3,
+        .code = @ptrCast(@constCast(&@as([4]u8, [4]u8{
+            IAC,
+            SB,
+            TELOPT_MCCP4,
+            0,
+        }))),
+        .func = &process_sb_mccp4,
+    },
+    struct_iac_type{
         .size = 0,
         .code = null,
         .func = null,
@@ -9392,16 +9598,6 @@ pub export fn server_telopt_debug_inner(arg_ses: [*c]struct_session, arg_buf: [*
         tintin_puts(ses, buf);
     }
 } // src/telopt_server.c:107:6: warning: TODO unable to translate variadic function, demoted to extern
-
-pub export fn telopt_debug_inner(arg_ses: [*c]struct_session, arg_buf: [*c]u8) void {
-    var ses = arg_ses;
-    _ = &ses;
-    var buf = arg_buf;
-    _ = &buf;
-    if ((ses.*.telopts & (@as(c_int, 1) << @intCast(@as(c_int, 5)))) != 0) {
-        tintin_puts(ses, buf);
-    }
-}
 
 pub const __VERSION__ = "Aro aro-zig";
 pub const __Aro__ = "";
@@ -18933,6 +19129,29 @@ pub const TELOPT_MSSP = @as(c_int, 70);
 pub const TELOPT_MCCP1 = @as(c_int, 85);
 pub const TELOPT_MCCP2 = @as(c_int, 86);
 pub const TELOPT_MCCP3 = @as(c_int, 87);
+pub const TELOPT_MCCP4 = @as(c_int, 88);
+pub const MCCP4_ACCEPT_ENCODING = @as(c_int, 1);
+pub const MCCP4_BEGIN_ENCODING = @as(c_int, 2);
+pub const MCCP4_WONT = @as(c_int, 252);
+// zstd.h
+pub const ZSTD_inBuffer = extern struct {
+    src: ?*const anyopaque = null,
+    size: usize = 0,
+    pos: usize = 0,
+};
+pub const ZSTD_outBuffer = extern struct {
+    dst: ?*anyopaque = null,
+    size: usize = 0,
+    pos: usize = 0,
+};
+pub extern fn ZSTD_createCStream() ?*anyopaque;
+pub extern fn ZSTD_initCStream(zcs: ?*anyopaque, compressionLevel: c_int) usize;
+pub extern fn ZSTD_compressStream(zcs: ?*anyopaque, output: [*c]ZSTD_outBuffer, input: [*c]ZSTD_inBuffer) usize;
+pub extern fn ZSTD_flushStream(zcs: ?*anyopaque, output: [*c]ZSTD_outBuffer) usize;
+pub extern fn ZSTD_endStream(zcs: ?*anyopaque, output: [*c]ZSTD_outBuffer) usize;
+pub extern fn ZSTD_freeCStream(zcs: ?*anyopaque) usize;
+pub extern fn ZSTD_isError(code: usize) c_uint;
+pub extern fn ZSTD_getErrorName(code: usize) [*c]const u8;
 pub const TELOPT_MSP = @as(c_int, 90);
 pub const TELOPT_MXP = @as(c_int, 91);
 pub const TELOPT_ZMP = @as(c_int, 93);
