@@ -9105,6 +9105,7 @@ pub export fn basetostring(arg_str: [*c]u8, arg_base: [*c]u8) void {
         }
         break;
     }
+    free(@ptrCast(@alignCast(buf)));
     pop_call();
     return;
 }
@@ -9164,6 +9165,7 @@ pub export fn basetostringz(arg_str: [*c]u8, arg_base: [*c]u8) void {
         }
         break;
     }
+    free(@ptrCast(@alignCast(buf)));
     pop_call();
     return;
 }

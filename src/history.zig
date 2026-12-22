@@ -7630,6 +7630,10 @@ pub export fn history_get(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #HISTORY GET <VARIABLE> [LOWER BOUND] [UPPER BOUND]"))))))), .{});
         return;
     }
+    if (root.*.used == @as(c_int, 0)) {
+        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("HISTORY GET: THE HISTORY LIST IS EMPTY."))))))), .{});
+        return;
+    }
     arg = get_arg_in_braces(ses, arg, arg2, GET_ONE);
     min = @intFromFloat(get_number(ses, arg2));
     if (min < @as(c_int, 0)) {

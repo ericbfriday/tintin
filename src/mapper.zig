@@ -8065,6 +8065,9 @@ pub export fn delete_map(arg_ses: [*c]struct_session) c_int {
     delete_node(ses, LIST_ACTION, ses.*.map.*.search.*.name);
     delete_node(ses, LIST_ACTION, ses.*.map.*.search.*.note);
     delete_node(ses, LIST_ACTION, ses.*.map.*.search.*.terrain);
+    free(@ptrCast(@alignCast(ses.*.map.*.search.*.arg)));
+    free(@ptrCast(@alignCast(ses.*.map.*.search.*.exit_list)));
+    free(@ptrCast(@alignCast(ses.*.map.*.search.*.id)));
     free(@ptrCast(@alignCast(ses.*.map.*.search)));
     free(@ptrCast(@alignCast(ses.*.map)));
     ses.*.map = null;

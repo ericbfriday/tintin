@@ -7657,57 +7657,341 @@ pub export fn read_file(arg_ses: [*c]struct_session, arg_file: [*c]FILE, arg_fil
     _ = fseek(file, 0, SEEK_END);
     size = @truncate(ftell(file));
     _ = fseek(file, 0, SEEK_SET);
-    if ((@as(?*anyopaque, @ptrCast(@alignCast(blk: {
-        const tmp = @as([*c]u8, @ptrCast(@alignCast(calloc(1, @bitCast(@as(c_long, size + @as(c_int, 2)))))));
-        bufi = tmp;
-        break :blk tmp;
-    }))) == @as(?*anyopaque, null)) or (@as(?*anyopaque, @ptrCast(@alignCast(blk: {
-        const tmp = @as([*c]u8, @ptrCast(@alignCast(calloc(1, @bitCast(@as(c_long, size + @as(c_int, 2)))))));
-        bufo = tmp;
-        break :blk tmp;
-    }))) == @as(?*anyopaque, null))) {
-        _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ ERROR"))))))), .{filename, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("FAILED TO ALLOCATE MEMORY")))))))});
-        tintin_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #READ {%s}: FAILED TO ALLOCATE %d BYTES OF MEMORY."))))))), .{filename, size + @as(c_int, 2)});
-        return ses;
-    }
-    if (fread(@ptrCast(@alignCast(bufi)), 1, @bitCast(@as(c_long, size)), file) <= @as(usize, 0)) {
-        _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ ERROR"))))))), .{filename, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("FREAD FAILURE")))))))});
-        tintin_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #READ {%s}: FREAD FAILURE."))))))), .{filename});
-        return ses;
-    }
-    pti = bufi;
-    pto = bufo;
-    lvl = blk: {
-        const tmp = blk_1: {
-            const tmp_2 = blk_2: {
-                const tmp_3 = blk_3: {
-                    const tmp_4 = @as(c_int, 0);
-                    ok = tmp_4;
-                    break :blk_3 tmp_4;
+    end: {
+        bufi = @ptrCast(@alignCast(calloc(1, @bitCast(@as(c_long, size + @as(c_int, 2))))));
+        bufo = @ptrCast(@alignCast(calloc(1, @bitCast(@as(c_long, size + @as(c_int, 2))))));
+        if (bufi == null or bufo == null) {
+            _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ ERROR"))))))), .{filename, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("FAILED TO ALLOCATE MEMORY")))))))});
+            tintin_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #READ {%s}: FAILED TO ALLOCATE %d BYTES OF MEMORY."))))))), .{filename, size + @as(c_int, 2)});
+        break :end;
+        }
+        if (fread(@ptrCast(@alignCast(bufi)), 1, @bitCast(@as(c_long, size)), file) <= @as(usize, 0)) {
+            _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ ERROR"))))))), .{filename, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("FREAD FAILURE")))))))});
+            tintin_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #READ {%s}: FREAD FAILURE."))))))), .{filename});
+        break :end;
+        }
+        pti = bufi;
+        pto = bufo;
+        lvl = blk: {
+            const tmp = blk_1: {
+                const tmp_2 = blk_2: {
+                    const tmp_3 = blk_3: {
+                        const tmp_4 = @as(c_int, 0);
+                        ok = tmp_4;
+                        break :blk_3 tmp_4;
+                    };
+                    fix = tmp_3;
+                    break :blk_2 tmp_3;
                 };
-                fix = tmp_3;
-                break :blk_2 tmp_3;
+                lnc = tmp_2;
+                break :blk_1 tmp_2;
             };
-            lnc = tmp_2;
-            break :blk_1 tmp_2;
+            com = tmp;
+            break :blk tmp;
         };
-        com = tmp;
-        break :blk tmp;
-    };
-    while (@as(c_int, pti.*) != 0) {
-        if (com == @as(c_int, 0)) {
-            if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pti) != 0)) {
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = (blk: {
-                    const ref = &pti;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).*;
+        while (@as(c_int, pti.*) != 0) {
+            if (com == @as(c_int, 0)) {
+                if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pti) != 0)) {
+                    (blk: {
+                        const ref = &pto;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk tmp;
+                    }).* = (blk: {
+                        const ref = &pti;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk tmp;
+                    }).*;
+                    (blk: {
+                        const ref = &pto;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk tmp;
+                    }).* = (blk: {
+                        const ref = &pti;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk tmp;
+                    }).*;
+                    continue;
+                }
+                while (true) {
+                    switch (@as(c_int, pti.*)) {
+                        DEFAULT_OPEN => {
+                            (blk: {
+                                const ref = &pto;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).* = (blk: {
+                                const ref = &pti;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).*;
+                            lvl += 1;
+                            last = DEFAULT_OPEN;
+                            break;
+                        },
+                        DEFAULT_CLOSE => {
+                            (blk: {
+                                const ref = &pto;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).* = (blk: {
+                                const ref = &pti;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).*;
+                            lvl -= 1;
+                            last = DEFAULT_CLOSE;
+                            break;
+                        },
+                        COMMAND_SEPARATOR => {
+                            (blk: {
+                                const ref = &pto;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).* = (blk: {
+                                const ref = &pti;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).*;
+                            last = COMMAND_SEPARATOR;
+                            break;
+                        },
+                        @as(c_int, ' ') => {
+                            (blk: {
+                                const ref = &pto;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).* = (blk: {
+                                const ref = &pti;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).*;
+                            break;
+                        },
+                        @as(c_int, '/') => {
+                            if ((lvl == @as(c_int, 0)) and (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, '*'))) {
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
+                                com += 1;
+                            } else {
+                                (blk: {
+                                    const ref = &pto;
+                                    const tmp = ref.*;
+                                    ref.* += 1;
+                                    break :blk tmp;
+                                }).* = (blk: {
+                                    const ref = &pti;
+                                    const tmp = ref.*;
+                                    ref.* += 1;
+                                    break :blk tmp;
+                                }).*;
+                            }
+                            break;
+                        },
+                        @as(c_int, '\t') => {
+                            (blk: {
+                                const ref = &pto;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).* = (blk: {
+                                const ref = &pti;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).*;
+                            break;
+                        },
+                        @as(c_int, '\r') => {
+                            pti += 1;
+                            break;
+                        },
+                        @as(c_int, '\n') => {
+                            lnc += 1;
+                            pto -= 1;
+                            while (@as(c_int, is_space(pto.*)) != 0) {
+                                pto -= 1;
+                            }
+                            pto += 1;
+                            if ((fix == @as(c_int, 0)) and (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, gtd.*.tintin_char))) {
+                                if (lvl == @as(c_int, 0)) {
+                                    ok = lnc + @as(c_int, 1);
+                                } else {
+                                    fix = lnc;
+                                }
+                            }
+                            if (lvl != 0) {
+                                pti += 1;
+                                while (@as(c_int, is_space(pti.*)) != 0) {
+                                    if (@as(c_int, pti.*) == @as(c_int, '\n')) {
+                                        lnc += 1;
+                                        if ((fix == @as(c_int, 0)) and (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, gtd.*.tintin_char))) {
+                                            fix = lnc;
+                                        }
+                                    }
+                                    pti += 1;
+                                }
+                                if ((@as(c_int, last) != COMMAND_SEPARATOR) and (@as(c_int, last) != DEFAULT_OPEN)) {
+                                    if (@as(c_int, pti.*) == @as(c_int, gtd.*.tintin_char)) {
+                                        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: #READ {%s}: MISSING SEMICOLON ON LINE %d."))))))), .{filename, lnc});
+                                    }
+                                }
+                                if ((@as(c_int, pti.*) != DEFAULT_CLOSE) and (@as(c_int, last) == @as(c_int, 0))) {
+                                    (blk: {
+                                        const ref = &pto;
+                                        const tmp = ref.*;
+                                        ref.* += 1;
+                                        break :blk tmp;
+                                    }).* = ' ';
+                                }
+                            } else {
+                                cnt = 1;
+                                while (true) : (cnt += 1) {
+                                    if (@as(c_int, pti[@bitCast(@as(isize, @intCast(cnt)))]) == @as(c_int, 0)) {
+                                        (blk: {
+                                            const ref = &pto;
+                                            const tmp = ref.*;
+                                            ref.* += 1;
+                                            break :blk tmp;
+                                        }).* = (blk: {
+                                            const ref = &pti;
+                                            const tmp = ref.*;
+                                            ref.* += 1;
+                                            break :blk tmp;
+                                        }).*;
+                                        break;
+                                    }
+                                    if (@as(c_int, pti[@bitCast(@as(isize, @intCast(cnt)))]) == DEFAULT_OPEN) {
+                                        pti += 1;
+                                        while (@as(c_int, is_space(pti.*)) != 0) {
+                                            pti += 1;
+                                        }
+                                        (blk: {
+                                            const ref = &pto;
+                                            const tmp = ref.*;
+                                            ref.* += 1;
+                                            break :blk tmp;
+                                        }).* = ' ';
+                                        break;
+                                    }
+                                    if (!(@as(c_int, is_space(pti[@bitCast(@as(isize, @intCast(cnt)))])) != 0)) {
+                                        (blk: {
+                                            const ref = &pto;
+                                            const tmp = ref.*;
+                                            ref.* += 1;
+                                            break :blk tmp;
+                                        }).* = (blk: {
+                                            const ref = &pti;
+                                            const tmp = ref.*;
+                                            ref.* += 1;
+                                            break :blk tmp;
+                                        }).*;
+                                        break;
+                                    }
+                                }
+                            }
+                            break;
+                        },
+                        else => {
+                            (blk: {
+                                const ref = &pto;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).* = (blk: {
+                                const ref = &pti;
+                                const tmp = ref.*;
+                                ref.* += 1;
+                                break :blk tmp;
+                            }).*;
+                            last = 0;
+                            break;
+                        },
+                    }
+                    break;
+                }
+            } else {
+                while (true) {
+                    switch (@as(c_int, pti.*)) {
+                        @as(c_int, '/') => {
+                            if (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, '*')) {
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
+                                com += 1;
+                            } else {
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(1))));
+                            }
+                            break;
+                        },
+                        @as(c_int, '*') => {
+                            if (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, '/')) {
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
+                                com -= 1;
+                            } else {
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(1))));
+                            }
+                            break;
+                        },
+                        @as(c_int, '\n') => {
+                            lnc += 1;
+                            pti += 1;
+                            break;
+                        },
+                        else => {
+                            pti += 1;
+                            break;
+                        },
+                    }
+                    break;
+                }
+            }
+        }
+        (blk: {
+            const ref = &pto;
+            const tmp = ref.*;
+            ref.* += 1;
+            break :blk tmp;
+        }).* = '\n';
+        pto.* = '\x00';
+        if (lvl != 0) {
+            _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ ERROR"))))))), .{filename, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MISSING BRACE OPEN OR CLOSE")))))))});
+            tintin_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #READ {%s}: MISSING %d '%c' BETWEEN LINE %d AND %d."))))))), .{filename, abs(lvl), if (lvl < @as(c_int, 0)) @as(c_int, DEFAULT_OPEN) else @as(c_int, DEFAULT_CLOSE), if (fix == @as(c_int, 0)) @as(c_int, 1) else ok, if (fix == @as(c_int, 0)) lnc + @as(c_int, 1) else fix});
+        break :end;
+        }
+        if (com != 0) {
+            _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ ERROR"))))))), .{filename, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MISSING COMMENT OPEN OR CLOSE")))))))});
+            tintin_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #READ {%s}: MISSING %d '%s'"))))))), .{filename, abs(com), if (com < @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("/*"))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("*/")))))))});
+        break :end;
+        }
+        _ = sprintf(@ptrCast(@alignCast(&temp)), "#CONFIG {TINTIN CHAR} {%c}", bufo[@as(c_int, 0)]);
+        if (@as(c_int, bufo[@as(c_int, 0)]) != @as(c_int, gtd.*.tintin_char)) {
+            gtd.*.level.*.verbose +%= 1;
+            gtd.*.level.*.debug +%= 1;
+            show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: #READ {%s}: SETTING THE COMMAND CHARACTER TO '%c' BECAUSE IT'S THE FIRST CHARACTER IN THE FILE."))))))), .{filename, bufo[@as(c_int, 0)]});
+            gtd.*.level.*.debug -%= 1;
+            gtd.*.level.*.verbose -%= 1;
+            gtd.*.level.*.quiet +%= 1;
+            _ = script_driver(ses, LIST_COMMAND, null, @ptrCast(@alignCast(&temp)));
+            gtd.*.level.*.quiet -%= 1;
+        }
+        verbose = if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 17)))) != 0) @as(c_int, 1) else @as(c_int, 0);
+        gtd.*.level.*.input +%= 1;
+        gtd.*.level.*.verbose +%= @bitCast(@as(c_int, verbose));
+        lvl = 0;
+        lnc = 0;
+        pti = bufo;
+        pto = bufi;
+        while (@as(c_int, pti.*) != 0) {
+            if (@as(c_int, pti.*) != @as(c_int, '\n')) {
                 (blk: {
                     const ref = &pto;
                     const tmp = ref.*;
@@ -7721,341 +8005,49 @@ pub export fn read_file(arg_ses: [*c]struct_session, arg_file: [*c]FILE, arg_fil
                 }).*;
                 continue;
             }
-            while (true) {
-                switch (@as(c_int, pti.*)) {
-                    DEFAULT_OPEN => {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = (blk: {
-                            const ref = &pti;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).*;
-                        lvl += 1;
-                        last = DEFAULT_OPEN;
-                        break;
-                    },
-                    DEFAULT_CLOSE => {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = (blk: {
-                            const ref = &pti;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).*;
-                        lvl -= 1;
-                        last = DEFAULT_CLOSE;
-                        break;
-                    },
-                    COMMAND_SEPARATOR => {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = (blk: {
-                            const ref = &pti;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).*;
-                        last = COMMAND_SEPARATOR;
-                        break;
-                    },
-                    @as(c_int, ' ') => {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = (blk: {
-                            const ref = &pti;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).*;
-                        break;
-                    },
-                    @as(c_int, '/') => {
-                        if ((lvl == @as(c_int, 0)) and (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, '*'))) {
-                            pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                            com += 1;
-                        } else {
-                            (blk: {
-                                const ref = &pto;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            }).* = (blk: {
-                                const ref = &pti;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            }).*;
-                        }
-                        break;
-                    },
-                    @as(c_int, '\t') => {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = (blk: {
-                            const ref = &pti;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).*;
-                        break;
-                    },
-                    @as(c_int, '\r') => {
-                        pti += 1;
-                        break;
-                    },
-                    @as(c_int, '\n') => {
-                        lnc += 1;
-                        pto -= 1;
-                        while (@as(c_int, is_space(pto.*)) != 0) {
-                            pto -= 1;
-                        }
-                        pto += 1;
-                        if ((fix == @as(c_int, 0)) and (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, gtd.*.tintin_char))) {
-                            if (lvl == @as(c_int, 0)) {
-                                ok = lnc + @as(c_int, 1);
-                            } else {
-                                fix = lnc;
-                            }
-                        }
-                        if (lvl != 0) {
-                            pti += 1;
-                            while (@as(c_int, is_space(pti.*)) != 0) {
-                                if (@as(c_int, pti.*) == @as(c_int, '\n')) {
-                                    lnc += 1;
-                                    if ((fix == @as(c_int, 0)) and (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, gtd.*.tintin_char))) {
-                                        fix = lnc;
-                                    }
-                                }
-                                pti += 1;
-                            }
-                            if ((@as(c_int, last) != COMMAND_SEPARATOR) and (@as(c_int, last) != DEFAULT_OPEN)) {
-                                if (@as(c_int, pti.*) == @as(c_int, gtd.*.tintin_char)) {
-                                    show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: #READ {%s}: MISSING SEMICOLON ON LINE %d."))))))), .{filename, lnc});
-                                }
-                            }
-                            if ((@as(c_int, pti.*) != DEFAULT_CLOSE) and (@as(c_int, last) == @as(c_int, 0))) {
-                                (blk: {
-                                    const ref = &pto;
-                                    const tmp = ref.*;
-                                    ref.* += 1;
-                                    break :blk tmp;
-                                }).* = ' ';
-                            }
-                        } else {
-                            cnt = 1;
-                            while (true) : (cnt += 1) {
-                                if (@as(c_int, pti[@bitCast(@as(isize, @intCast(cnt)))]) == @as(c_int, 0)) {
-                                    (blk: {
-                                        const ref = &pto;
-                                        const tmp = ref.*;
-                                        ref.* += 1;
-                                        break :blk tmp;
-                                    }).* = (blk: {
-                                        const ref = &pti;
-                                        const tmp = ref.*;
-                                        ref.* += 1;
-                                        break :blk tmp;
-                                    }).*;
-                                    break;
-                                }
-                                if (@as(c_int, pti[@bitCast(@as(isize, @intCast(cnt)))]) == DEFAULT_OPEN) {
-                                    pti += 1;
-                                    while (@as(c_int, is_space(pti.*)) != 0) {
-                                        pti += 1;
-                                    }
-                                    (blk: {
-                                        const ref = &pto;
-                                        const tmp = ref.*;
-                                        ref.* += 1;
-                                        break :blk tmp;
-                                    }).* = ' ';
-                                    break;
-                                }
-                                if (!(@as(c_int, is_space(pti[@bitCast(@as(isize, @intCast(cnt)))])) != 0)) {
-                                    (blk: {
-                                        const ref = &pto;
-                                        const tmp = ref.*;
-                                        ref.* += 1;
-                                        break :blk tmp;
-                                    }).* = (blk: {
-                                        const ref = &pti;
-                                        const tmp = ref.*;
-                                        ref.* += 1;
-                                        break :blk tmp;
-                                    }).*;
-                                    break;
-                                }
-                            }
-                        }
-                        break;
-                    },
-                    else => {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = (blk: {
-                            const ref = &pti;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).*;
-                        last = 0;
-                        break;
-                    },
-                }
-                break;
+            lnc += 1;
+            pto.* = 0;
+            if (@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(bufi))), @sizeOf(u8)) >= @as(c_long, BUFFER_SIZE)) {
+                show_debug(ses, LIST_COMMAND, null, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: #READ {%s}: POSSIBLE BUFFER OVERFLOW AT COMMAND: %.30s"))))))), .{filename, bufi});
             }
-        } else {
-            while (true) {
-                switch (@as(c_int, pti.*)) {
-                    @as(c_int, '/') => {
-                        if (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, '*')) {
-                            pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                            com += 1;
-                        } else {
-                            pti += @as(usize, @bitCast(@as(isize, @intCast(1))));
-                        }
-                        break;
-                    },
-                    @as(c_int, '*') => {
-                        if (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, '/')) {
-                            pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                            com -= 1;
-                        } else {
-                            pti += @as(usize, @bitCast(@as(isize, @intCast(1))));
-                        }
-                        break;
-                    },
-                    @as(c_int, '\n') => {
-                        lnc += 1;
-                        pti += 1;
-                        break;
-                    },
-                    else => {
-                        pti += 1;
-                        break;
-                    },
-                }
-                break;
+            if (@as(c_int, bufi[@as(c_int, 0)]) != 0) {
+                ses = script_driver(ses, LIST_COMMAND, null, bufi);
             }
+            pto = bufi;
+            pti += 1;
         }
-    }
-    (blk: {
-        const ref = &pto;
-        const tmp = ref.*;
-        ref.* += 1;
-        break :blk tmp;
-    }).* = '\n';
-    pto.* = '\x00';
-    if (lvl != 0) {
-        _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ ERROR"))))))), .{filename, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MISSING BRACE OPEN OR CLOSE")))))))});
-        tintin_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #READ {%s}: MISSING %d '%c' BETWEEN LINE %d AND %d."))))))), .{filename, abs(lvl), if (lvl < @as(c_int, 0)) @as(c_int, DEFAULT_OPEN) else @as(c_int, DEFAULT_CLOSE), if (fix == @as(c_int, 0)) @as(c_int, 1) else ok, if (fix == @as(c_int, 0)) lnc + @as(c_int, 1) else fix});
-        free(@ptrCast(@alignCast(bufi)));
-        free(@ptrCast(@alignCast(bufo)));
-        return ses;
-    }
-    if (com != 0) {
-        _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ ERROR"))))))), .{filename, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MISSING COMMENT OPEN OR CLOSE")))))))});
-        tintin_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #READ {%s}: MISSING %d '%s'"))))))), .{filename, abs(com), if (com < @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("/*"))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("*/")))))))});
-        free(@ptrCast(@alignCast(bufi)));
-        free(@ptrCast(@alignCast(bufo)));
-        return ses;
-    }
-    _ = sprintf(@ptrCast(@alignCast(&temp)), "#CONFIG {TINTIN CHAR} {%c}", bufo[@as(c_int, 0)]);
-    if (@as(c_int, bufo[@as(c_int, 0)]) != @as(c_int, gtd.*.tintin_char)) {
-        gtd.*.level.*.verbose +%= 1;
-        gtd.*.level.*.debug +%= 1;
-        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: #READ {%s}: SETTING THE COMMAND CHARACTER TO '%c' BECAUSE IT'S THE FIRST CHARACTER IN THE FILE."))))))), .{filename, bufo[@as(c_int, 0)]});
-        gtd.*.level.*.debug -%= 1;
-        gtd.*.level.*.verbose -%= 1;
-        gtd.*.level.*.quiet +%= 1;
-        _ = script_driver(ses, LIST_COMMAND, null, @ptrCast(@alignCast(&temp)));
-        gtd.*.level.*.quiet -%= 1;
-    }
-    verbose = if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 17)))) != 0) @as(c_int, 1) else @as(c_int, 0);
-    gtd.*.level.*.input +%= 1;
-    gtd.*.level.*.verbose +%= @bitCast(@as(c_int, verbose));
-    lvl = 0;
-    lnc = 0;
-    pti = bufo;
-    pto = bufi;
-    while (@as(c_int, pti.*) != 0) {
-        if (@as(c_int, pti.*) != @as(c_int, '\n')) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-            continue;
-        }
-        lnc += 1;
-        pto.* = 0;
-        if (@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(bufi))), @sizeOf(u8)) >= @as(c_long, BUFFER_SIZE)) {
-            show_debug(ses, LIST_COMMAND, null, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: #READ {%s}: POSSIBLE BUFFER OVERFLOW AT COMMAND: %.30s"))))))), .{filename, bufi});
-        }
-        if (@as(c_int, bufi[@as(c_int, 0)]) != 0) {
-            ses = script_driver(ses, LIST_COMMAND, null, bufi);
-        }
-        pto = bufi;
-        pti += 1;
-    }
-    gtd.*.level.*.verbose -%= @bitCast(@as(c_int, verbose));
-    gtd.*.level.*.input -%= 1;
-    if (!((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 17)))) != 0)) {
-        {
-            cnt = 0;
-            while (cnt < LIST_MAX) : (cnt += 1) {
-                if ((list_table[@bitCast(@as(isize, @intCast(cnt)))].flags & (@as(c_int, 1) << @intCast(@as(c_int, 7)))) != 0) {
-                    while (true) {
-                        switch (@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(cnt)))].*.used - counter[@bitCast(@as(isize, @intCast(cnt)))]) {
-                            @as(c_int, 0) => {
-                                break;
-                            },
-                            @as(c_int, 1) => {
-                                show_message(ses, cnt, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: %3d %s LOADED."))))))), .{@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(cnt)))].*.used - counter[@bitCast(@as(isize, @intCast(cnt)))], list_table[@bitCast(@as(isize, @intCast(cnt)))].name});
-                                break;
-                            },
-                            else => {
-                                show_message(ses, cnt, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: %3d %s LOADED."))))))), .{@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(cnt)))].*.used - counter[@bitCast(@as(isize, @intCast(cnt)))], list_table[@bitCast(@as(isize, @intCast(cnt)))].name_multi});
-                                break;
-                            },
+        gtd.*.level.*.verbose -%= @bitCast(@as(c_int, verbose));
+        gtd.*.level.*.input -%= 1;
+        if (!((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 17)))) != 0)) {
+            {
+                cnt = 0;
+                while (cnt < LIST_MAX) : (cnt += 1) {
+                    if ((list_table[@bitCast(@as(isize, @intCast(cnt)))].flags & (@as(c_int, 1) << @intCast(@as(c_int, 7)))) != 0) {
+                        while (true) {
+                            switch (@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(cnt)))].*.used - counter[@bitCast(@as(isize, @intCast(cnt)))]) {
+                                @as(c_int, 0) => {
+                                    break;
+                                },
+                                @as(c_int, 1) => {
+                                    show_message(ses, cnt, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: %3d %s LOADED."))))))), .{@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(cnt)))].*.used - counter[@bitCast(@as(isize, @intCast(cnt)))], list_table[@bitCast(@as(isize, @intCast(cnt)))].name});
+                                    break;
+                                },
+                                else => {
+                                    show_message(ses, cnt, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: %3d %s LOADED."))))))), .{@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[@bitCast(@as(isize, @intCast(cnt)))].*.used - counter[@bitCast(@as(isize, @intCast(cnt)))], list_table[@bitCast(@as(isize, @intCast(cnt)))].name_multi});
+                                    break;
+                                },
+                            }
+                            break;
                         }
-                        break;
                     }
                 }
             }
         }
+        _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ FILE"))))))), .{filename});
+        _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 1, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ FILE %s"))))))), .{filename, filename});
     }
     free(@ptrCast(@alignCast(bufi)));
     free(@ptrCast(@alignCast(bufo)));
-    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ FILE"))))))), .{filename});
-    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 1, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("READ FILE %s"))))))), .{filename, filename});
     return ses;
 }
 pub export fn write_node(arg_ses: [*c]struct_session, arg_list: c_int, arg_node: [*c]struct_listnode, arg_file: [*c]FILE) void {
