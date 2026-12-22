@@ -6530,12 +6530,13 @@ pub const struct_session = extern struct {
     pub const substitute = __root.substitute;
     pub const match = __root.match;
     pub const find = __root.find;
-    pub const regexp_compare = __root.regexp_compare;
+    pub const tintin_regex_compare = __root.tintin_regex_compare;
+    pub const tintin_regex_match = __root.tintin_regex_match;
+    pub const tintin_regex_free = __root.tintin_regex_free;
     pub const check_one_regexp = __root.check_one_regexp;
-    pub const tintin_regexp_check = __root.tintin_regexp_check;
-    pub const tintin_regexp = __root.tintin_regexp;
-    pub const regexp_compile = __root.regexp_compile;
-    pub const tintin_regexp_compile = __root.tintin_regexp_compile;
+    pub const tintin_regex_check = __root.tintin_regex_check;
+    pub const tintin_match_data = __root.tintin_match_data;
+    pub const tintin_regex_compile = __root.tintin_regex_compile;
     pub const init_local = __root.init_local;
     pub const push_script_stack = __root.push_script_stack;
     pub const local_list = __root.local_list;
@@ -6825,9 +6826,9 @@ pub const struct_session = extern struct {
     pub const size = __root.init_terminal_size;
     pub const cols = __root.get_scroll_cols;
     pub const regexp = __root.do_regexp;
-    pub const compare = __root.regexp_compare;
-    pub const check = __root.tintin_regexp_check;
-    pub const compile = __root.regexp_compile;
+    pub const compare = __root.tintin_regex_compare;
+    pub const check = __root.tintin_regex_check;
+    pub const compile = __root.tintin_regex_compile;
     pub const stack = __root.push_script_stack;
     pub const driver = __root.script_driver;
     pub const script = __root.view_script;
@@ -11554,12 +11555,13 @@ pub extern fn do_regexp(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2
 pub extern fn substitute(ses: [*c]struct_session, string: [*c]u8, result: [*c]u8, flags: c_int) c_int;
 pub extern fn match(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, flags: c_int) c_int;
 pub extern fn find(ses: [*c]struct_session, str: [*c]u8, exp: [*c]u8, sub: c_int, flag: c_int) c_int;
-pub extern fn regexp_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
+pub extern fn tintin_regex_compare(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
+pub extern fn tintin_regex_match(ses: [*c]struct_session, regex: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
 pub extern fn check_one_regexp(ses: [*c]struct_session, node: [*c]struct_listnode, line: [*c]u8, original: [*c]u8, option: c_int) c_int;
-pub extern fn tintin_regexp_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
-pub extern fn tintin_regexp(ses: [*c]struct_session, pcre: ?*pcre2_code_8, str: [*c]u8, exp: [*c]u8, option: c_int, flag: c_int) c_int;
-pub extern fn regexp_compile(ses: [*c]struct_session, exp: [*c]u8, option: c_int) ?*pcre2_code_8;
-pub extern fn tintin_regexp_compile(ses: [*c]struct_session, node: [*c]struct_listnode, exp: [*c]u8, option: c_int) ?*pcre2_code_8;
+pub extern fn tintin_regex_check(ses: [*c]struct_session, exp: [*c]u8) c_int;
+pub extern fn tintin_match_data(ses: [*c]struct_session, exp: [*c]u8) c_int;
+pub extern fn tintin_regex_free(node: [*c]struct_listnode) void;
+pub extern fn tintin_regex_compile(ses: [*c]struct_session, node: [*c]struct_listnode, exp: [*c]u8, option: c_int) ?*pcre2_code_8;
 pub extern fn tintin_macro_compile(input: [*c]u8, output: [*c]u8) void;
 pub extern fn init_local(ses: [*c]struct_session) void;
 pub extern fn push_script_stack(ses: [*c]struct_session, list: c_int) [*c]struct_scriptroot;
@@ -12012,13 +12014,10 @@ pub export fn map_search_compile(arg_ses: [*c]struct_session, arg_arg: [*c]u8, a
     } else {
         search.*.arg = null;
     }
-    if (search.*.name.*.unnamed_0.regex != null) {
-        pcre2_code_free_8(search.*.name.*.unnamed_0.regex);
-        search.*.name.*.unnamed_0.regex = null;
-    }
+    tintin_regex_free(search.*.name);
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&buf))).*) != 0) {
         _ = strcat(@ptrCast(@alignCast(&buf)), "$");
-        search.*.name.*.unnamed_0.regex = tintin_regexp_compile(ses, search.*.name, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
+        search.*.name.*.unnamed_0.regex = tintin_regex_compile(ses, search.*.name, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
     }
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&buf)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     search.*.exit_dirs = 0;
@@ -12084,40 +12083,28 @@ pub export fn map_search_compile(arg_ses: [*c]struct_session, arg_arg: [*c]u8, a
         search.*.exit_list = strdup("");
     }
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&buf)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
-    if (search.*.desc.*.unnamed_0.regex != null) {
-        pcre2_code_free_8(search.*.desc.*.unnamed_0.regex);
-        search.*.desc.*.unnamed_0.regex = null;
-    }
+    tintin_regex_free(search.*.desc);
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&buf))).*) != 0) {
         _ = strcat(@ptrCast(@alignCast(&buf)), "$");
-        search.*.desc.*.unnamed_0.regex = tintin_regexp_compile(ses, search.*.desc, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
+        search.*.desc.*.unnamed_0.regex = tintin_regex_compile(ses, search.*.desc, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
     }
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&buf)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
-    if (search.*.area.*.unnamed_0.regex != null) {
-        pcre2_code_free_8(search.*.area.*.unnamed_0.regex);
-        search.*.area.*.unnamed_0.regex = null;
-    }
+    tintin_regex_free(search.*.area);
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&buf))).*) != 0) {
         _ = strcat(@ptrCast(@alignCast(&buf)), "$");
-        search.*.area.*.unnamed_0.regex = tintin_regexp_compile(ses, search.*.area, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
+        search.*.area.*.unnamed_0.regex = tintin_regex_compile(ses, search.*.area, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
     }
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&buf)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
-    if (search.*.note.*.unnamed_0.regex != null) {
-        pcre2_code_free_8(search.*.note.*.unnamed_0.regex);
-        search.*.note.*.unnamed_0.regex = null;
-    }
+    tintin_regex_free(search.*.note);
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&buf))).*) != 0) {
         _ = strcat(@ptrCast(@alignCast(&buf)), "$");
-        search.*.note.*.unnamed_0.regex = tintin_regexp_compile(ses, search.*.note, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
+        search.*.note.*.unnamed_0.regex = tintin_regex_compile(ses, search.*.note, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
     }
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&buf)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
-    if (search.*.terrain.*.unnamed_0.regex != null) {
-        pcre2_code_free_8(search.*.terrain.*.unnamed_0.regex);
-        search.*.terrain.*.unnamed_0.regex = null;
-    }
+    tintin_regex_free(search.*.terrain);
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&buf))).*) != 0) {
         _ = strcat(@ptrCast(@alignCast(&buf)), "$");
-        search.*.terrain.*.unnamed_0.regex = tintin_regexp_compile(ses, search.*.terrain, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
+        search.*.terrain.*.unnamed_0.regex = tintin_regex_compile(ses, search.*.terrain, @ptrCast(@alignCast(&buf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED))));
     }
     arg = sub_arg_in_braces(ses, arg, @ptrCast(@alignCast(&buf)), GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&buf))).*) != 0) {
@@ -12204,7 +12191,7 @@ pub export fn match_room(arg_ses: [*c]struct_session, arg_vnum: c_int, arg_searc
         return @intFromBool(!(strcmp(room.*.id, search.*.id) != 0));
     }
     if (search.*.name.*.unnamed_0.regex != null) {
-        if (!(regexp_compare(ses, search.*.name.*.unnamed_0.regex, room.*.name, room.*.name, 0, 0) != 0)) {
+        if (!(tintin_regex_compare(ses, search.*.name.*.unnamed_0.regex, room.*.name, room.*.name, 0, 0) != 0)) {
             return 0;
         }
         match_1 = 1;
@@ -12239,25 +12226,25 @@ pub export fn match_room(arg_ses: [*c]struct_session, arg_vnum: c_int, arg_searc
         match_1 = 1;
     }
     if (search.*.desc.*.unnamed_0.regex != null) {
-        if (!(regexp_compare(ses, search.*.desc.*.unnamed_0.regex, room.*.desc, room.*.desc, 0, 0) != 0)) {
+        if (!(tintin_regex_compare(ses, search.*.desc.*.unnamed_0.regex, room.*.desc, room.*.desc, 0, 0) != 0)) {
             return 0;
         }
         match_1 = 1;
     }
     if (search.*.area.*.unnamed_0.regex != null) {
-        if (!(regexp_compare(ses, search.*.area.*.unnamed_0.regex, room.*.area, room.*.area, 0, 0) != 0)) {
+        if (!(tintin_regex_compare(ses, search.*.area.*.unnamed_0.regex, room.*.area, room.*.area, 0, 0) != 0)) {
             return 0;
         }
         match_1 = 1;
     }
     if (search.*.note.*.unnamed_0.regex != null) {
-        if (!(regexp_compare(ses, search.*.note.*.unnamed_0.regex, room.*.note, room.*.note, 0, 0) != 0)) {
+        if (!(tintin_regex_compare(ses, search.*.note.*.unnamed_0.regex, room.*.note, room.*.note, 0, 0) != 0)) {
             return 0;
         }
         match_1 = 1;
     }
     if (search.*.terrain != null) {
-        if (!(regexp_compare(ses, search.*.terrain.*.unnamed_0.regex, room.*.terrain, room.*.terrain, 0, 0) != 0)) {
+        if (!(tintin_regex_compare(ses, search.*.terrain.*.unnamed_0.regex, room.*.terrain, room.*.terrain, 0, 0) != 0)) {
             return 0;
         }
         match_1 = 1;

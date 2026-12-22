@@ -6528,12 +6528,13 @@ pub const struct_session = extern struct {
     pub const substitute = __root.substitute;
     pub const match = __root.match;
     pub const find = __root.find;
-    pub const regexp_compare = __root.regexp_compare;
+    pub const tintin_regex_compare = __root.tintin_regex_compare;
+    pub const tintin_regex_match = __root.tintin_regex_match;
+    pub const tintin_regex_free = __root.tintin_regex_free;
     pub const check_one_regexp = __root.check_one_regexp;
-    pub const tintin_regexp_check = __root.tintin_regexp_check;
-    pub const tintin_regexp = __root.tintin_regexp;
-    pub const regexp_compile = __root.regexp_compile;
-    pub const tintin_regexp_compile = __root.tintin_regexp_compile;
+    pub const tintin_regex_check = __root.tintin_regex_check;
+    pub const tintin_match_data = __root.tintin_match_data;
+    pub const tintin_regex_compile = __root.tintin_regex_compile;
     pub const init_local = __root.init_local;
     pub const push_script_stack = __root.push_script_stack;
     pub const local_list = __root.local_list;
@@ -6783,9 +6784,9 @@ pub const struct_session = extern struct {
     pub const size = __root.init_terminal_size;
     pub const cols = __root.get_scroll_cols;
     pub const regexp = __root.do_regexp;
-    pub const compare = __root.regexp_compare;
-    pub const check = __root.tintin_regexp_check;
-    pub const compile = __root.regexp_compile;
+    pub const compare = __root.tintin_regex_compare;
+    pub const check = __root.tintin_regex_check;
+    pub const compile = __root.tintin_regex_compile;
     pub const stack = __root.push_script_stack;
     pub const driver = __root.script_driver;
     pub const script = __root.view_script;
@@ -7941,9 +7942,9 @@ pub export fn do_regexp(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     arg = sub_arg_in_braces(ses, arg, arg2, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     arg = get_arg_in_braces(ses, arg, arg3, GET_ALL);
     if (@as(c_int, arg3.*) == @as(c_int, 0)) {
-        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #REGEXP <TEXT> <EXPRESSION> <TRUE> [FALSE]"))))), .{});
+        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #REGEX <TEXT> <EXPRESSION> <TRUE> [FALSE]"))))), .{});
     } else {
-        if (tintin_regexp(ses, null, arg1, arg2, 0, @as(c_int, 1) << @intCast(@as(c_int, 2))) != 0) {
+        if (tintin_regex_match(ses, null, arg1, arg2, 0, @as(c_int, 1) << @intCast(@as(c_int, 2))) != 0) {
             _ = substitute(ses, arg3, arg3, @as(c_int, 1) << @intCast(@as(c_int, 3)));
             ses = script_driver(ses, LIST_COMMAND, null, arg3);
         } else {
@@ -7966,11 +7967,13 @@ pub export fn match(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_exp_1: [*c
     _ = &exp_1;
     var sub = arg_sub;
     _ = &sub;
-    var expbuf: [50000]u8 = undefined;
-    _ = &expbuf;
-    _ = sprintf(@ptrCast(@alignCast(&expbuf)), "\\A%s\\Z", exp_1);
-    _ = substitute(ses, @ptrCast(@alignCast(&expbuf)), @ptrCast(@alignCast(&expbuf)), sub);
-    return tintin_regexp(ses, null, str, @ptrCast(@alignCast(&expbuf)), 0, 0);
+    if (sub != 0) {
+        var expbuf: [100000]u8 = undefined;
+        _ = &expbuf;
+        _ = substitute(ses, exp_1, @ptrCast(@alignCast(&expbuf)), sub);
+        return tintin_regex_compare(ses, null, str, @ptrCast(@alignCast(&expbuf)), @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED | PCRE2_ENDANCHORED))), 0);
+    }
+    return tintin_regex_compare(ses, null, str, exp_1, @bitCast(@as(c_uint, @truncate(PCRE2_ANCHORED | PCRE2_ENDANCHORED))), 0);
 }
 pub export fn find(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_exp_1: [*c]u8, arg_sub: c_int, arg_flag: c_int) c_int {
     var ses = arg_ses;
@@ -7984,18 +7987,54 @@ pub export fn find(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_exp_1: [*c]
     var flag = arg_flag;
     _ = &flag;
     if ((sub & ((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))))) != 0) {
-        var expbuf: [50000]u8 = undefined;
+        var expbuf: [100000]u8 = undefined;
         _ = &expbuf;
-        var strbuf: [50000]u8 = undefined;
+        var strbuf: [100000]u8 = undefined;
         _ = &strbuf;
         _ = substitute(ses, str, @ptrCast(@alignCast(&strbuf)), (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
         _ = substitute(ses, exp_1, @ptrCast(@alignCast(&expbuf)), (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
-        return tintin_regexp(ses, null, @ptrCast(@alignCast(&strbuf)), @ptrCast(@alignCast(&expbuf)), 0, flag);
-    } else {
-        return tintin_regexp(ses, null, str, exp_1, 0, flag);
+        if (flag != 0) {
+            return tintin_regex_match(ses, null, @ptrCast(@alignCast(&strbuf)), @ptrCast(@alignCast(&expbuf)), 0, flag);
+        }
+        return tintin_regex_compare(ses, null, @ptrCast(@alignCast(&strbuf)), @ptrCast(@alignCast(&expbuf)), 0, 0);
     }
+    if (flag != 0) {
+        return tintin_regex_match(ses, null, str, exp_1, 0, flag);
+    }
+    return tintin_regex_compare(ses, null, str, exp_1, 0, 0);
 }
-pub export fn regexp_compare(arg_ses: [*c]struct_session, arg_nodepcre: ?*pcre2_code_8, arg_str: [*c]u8, arg_exp_1: [*c]u8, arg_comp_option: c_int, arg_flag: c_int) c_int {
+pub export fn tintin_regex_compare(arg_ses: [*c]struct_session, arg_nodepcre: ?*pcre2_code_8, arg_str: [*c]u8, arg_exp_1: [*c]u8, arg_comp_option: c_int, arg_flag: c_int) c_int {
+    var ses = arg_ses;
+    _ = &ses;
+    var nodepcre = arg_nodepcre;
+    _ = &nodepcre;
+    var str = arg_str;
+    _ = &str;
+    var exp_1 = arg_exp_1;
+    _ = &exp_1;
+    var comp_option = arg_comp_option;
+    _ = &comp_option;
+    var flag = arg_flag;
+    _ = &flag;
+    var regex: ?*pcre2_code_8 = undefined;
+    _ = &regex;
+    var matches: c_int = undefined;
+    _ = &matches;
+    if (@as(?*anyopaque, @ptrCast(@alignCast(nodepcre))) == @as(?*anyopaque, null)) {
+        regex = tintin_regex_compile(ses, null, exp_1, comp_option);
+    } else {
+        regex = nodepcre;
+    }
+    if (@as(?*anyopaque, @ptrCast(@alignCast(regex))) == @as(?*anyopaque, null)) {
+        return FALSE;
+    }
+    matches = pcre2_match_8(regex, @ptrCast(@alignCast(str)), strlen(str), 0, 0, gtd.*.match_data, gtd.*.match_context);
+    if (@as(?*anyopaque, @ptrCast(@alignCast(nodepcre))) == @as(?*anyopaque, null)) {
+        pcre2_code_free_8(regex);
+    }
+    return @intFromBool(matches > @as(c_int, 0));
+}
+pub export fn tintin_regex_match(arg_ses: [*c]struct_session, arg_nodepcre: ?*pcre2_code_8, arg_str: [*c]u8, arg_exp_1: [*c]u8, arg_comp_option: c_int, arg_flag: c_int) c_int {
     var ses = arg_ses;
     _ = &ses;
     var nodepcre = arg_nodepcre;
@@ -8017,101 +8056,94 @@ pub export fn regexp_compare(arg_ses: [*c]struct_session, arg_nodepcre: ?*pcre2_
     var matches: c_int = undefined;
     _ = &matches;
     if (@as(?*anyopaque, @ptrCast(@alignCast(nodepcre))) == @as(?*anyopaque, null)) {
-        regex = regexp_compile(ses, exp_1, comp_option);
+        regex = tintin_regex_compile(ses, null, exp_1, comp_option);
+        if (@as(?*anyopaque, @ptrCast(@alignCast(regex))) == @as(?*anyopaque, null)) {
+            return FALSE;
+        }
     } else {
         regex = nodepcre;
     }
-    if (@as(?*anyopaque, @ptrCast(@alignCast(regex))) == @as(?*anyopaque, null)) {
-        return FALSE;
+    matches = pcre2_match_8(regex, @ptrCast(@alignCast(str)), strlen(str), 0, 0, gtd.*.match_data, gtd.*.match_context);
+    if (@as(?*anyopaque, @ptrCast(@alignCast(nodepcre))) == @as(?*anyopaque, null)) {
+        pcre2_code_free_8(regex);
     }
-    var match_data: ?*pcre2_match_data_8 = pcre2_match_data_create_8(101, null);
-    _ = &match_data;
-    matches = pcre2_match_8(regex, @ptrCast(@alignCast(str)), strlen(str), 0, 0, match_data, null);
     if (matches <= @as(c_int, 0)) {
-        if (@as(?*anyopaque, @ptrCast(@alignCast(nodepcre))) == @as(?*anyopaque, null)) {
-            pcre2_code_free_8(regex);
-        }
-        pcre2_match_data_free_8(match_data);
         return FALSE;
     }
-    var ovector: [*c]usize = pcre2_get_ovector_pointer_8(match_data);
+    flag += tintin_match_data(ses, exp_1);
+    var ovector: [*c]usize = pcre2_get_ovector_pointer_8(gtd.*.match_data);
     _ = &ovector;
     _ = memcpy(@ptrCast(@alignCast(@as([*c]usize, @ptrCast(@alignCast(&gtd.*.match))))), @ptrCast(@alignCast(ovector)), @as(c_ulong, @bitCast(@as(c_long, matches * @as(c_int, 2)))) *% @sizeOf(usize));
-    pcre2_match_data_free_8(match_data);
-    while (true) {
+    blk: {
         switch (flag) {
             @as(c_int, 1) << @intCast(@as(c_int, 2)) => {
                 {
                     i = matches;
                     while (i < gtd.*.cmdc) : (i += 1) {
-                        gtd[0].cmds[@bitCast(@as(isize, @intCast(i)))].* = 0;
+                        gtd.*.cmds[@bitCast(@as(isize, @intCast(i)))].* = 0;
                     }
                 }
                 {
                     i = 0;
                     while (i < matches) : (i += 1) {
-                        gtd[0].cmds[@bitCast(@as(isize, @intCast(i)))] = restringf(gtd[0].cmds[@bitCast(@as(isize, @intCast(i)))], @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%.*s"))))), gtd[0].match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd[0].match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd[0].match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
+                        gtd.*.cmds[@bitCast(@as(isize, @intCast(i)))] = restringf(gtd.*.cmds[@bitCast(@as(isize, @intCast(i)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), gtd.*.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
                     }
                 }
                 gtd.*.cmdc = matches;
-                break;
+                break :blk;
             },
             (@as(c_int, 1) << @intCast(@as(c_int, 2))) + (@as(c_int, 1) << @intCast(@as(c_int, 0))) => {
                 {
                     i = matches;
                     while (i < gtd.*.cmdc) : (i += 1) {
-                        gtd[0].cmds[@bitCast(@as(isize, @intCast(i)))].* = 0;
+                        gtd.*.cmds[@bitCast(@as(isize, @intCast(i)))].* = 0;
                     }
                 }
                 {
                     i = 0;
                     while (i < matches) : (i += 1) {
-                        j = @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(i)];
-                        gtd[0].cmds[@bitCast(@as(isize, @intCast(j)))] = restringf(gtd[0].cmds[@bitCast(@as(isize, @intCast(j)))], @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%.*s"))))), gtd[0].match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd[0].match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd[0].match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
+                        j = gtd.*.args[@bitCast(@as(isize, @intCast(i)))];
+                        gtd.*.cmds[@bitCast(@as(isize, @intCast(j)))] = restringf(gtd.*.cmds[@bitCast(@as(isize, @intCast(j)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), gtd.*.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
                     }
                 }
                 gtd.*.cmdc = matches;
-                break;
+                break :blk;
             },
             @as(c_int, 1) << @intCast(@as(c_int, 1)) => {
                 {
                     i = matches;
                     while (i < gtd.*.varc) : (i += 1) {
-                        gtd[0].vars[@bitCast(@as(isize, @intCast(i)))].* = 0;
+                        gtd.*.vars[@bitCast(@as(isize, @intCast(i)))].* = 0;
                     }
                 }
                 {
                     i = 0;
                     while (i < matches) : (i += 1) {
-                        gtd[0].vars[@bitCast(@as(isize, @intCast(i)))] = restringf(gtd[0].vars[@bitCast(@as(isize, @intCast(i)))], @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%.*s"))))), gtd[0].match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd[0].match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd[0].match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
+                        gtd.*.vars[@bitCast(@as(isize, @intCast(i)))] = restringf(gtd.*.vars[@bitCast(@as(isize, @intCast(i)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), gtd.*.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
                     }
                 }
                 gtd.*.varc = matches;
-                break;
+                break :blk;
             },
             (@as(c_int, 1) << @intCast(@as(c_int, 1))) + (@as(c_int, 1) << @intCast(@as(c_int, 0))) => {
                 {
                     i = matches;
                     while (i < gtd.*.varc) : (i += 1) {
-                        gtd[0].vars[@bitCast(@as(isize, @intCast(i)))].* = 0;
+                        gtd.*.vars[@bitCast(@as(isize, @intCast(i)))].* = 0;
                     }
                 }
                 {
                     i = 0;
                     while (i < matches) : (i += 1) {
-                        j = @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(i)];
-                        gtd[0].vars[@bitCast(@as(isize, @intCast(j)))] = restringf(gtd[0].vars[@bitCast(@as(isize, @intCast(j)))], @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%.*s"))))), gtd[0].match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd[0].match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd[0].match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
+                        j = gtd.*.args[@bitCast(@as(isize, @intCast(i)))];
+                        gtd.*.vars[@bitCast(@as(isize, @intCast(j)))] = restringf(gtd.*.vars[@bitCast(@as(isize, @intCast(j)))], @as([*c]u8, @ptrCast(@constCast("%.*s"))), gtd.*.match[@bitCast(@as(isize, @intCast((i * @as(c_int, 2)) + @as(c_int, 1))))] -% gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))], &str[gtd.*.match[@bitCast(@as(isize, @intCast(i * @as(c_int, 2))))]]);
                     }
                 }
                 gtd.*.varc = matches;
-                break;
+                break :blk;
             },
             else => {},
         }
-        break;
-    }
-    if (@as(?*anyopaque, @ptrCast(@alignCast(nodepcre))) == @as(?*anyopaque, null)) {
-        pcre2_code_free_8(regex);
     }
     return TRUE;
 }
@@ -8130,7 +8162,7 @@ pub export fn check_one_regexp(arg_ses: [*c]struct_session, arg_node: [*c]struct
     _ = &exp_1;
     var str: [*c]u8 = undefined;
     _ = &str;
-    var result: [50000]u8 = undefined;
+    var result: [100000]u8 = undefined;
     _ = &result;
     if (@as(?*anyopaque, @ptrCast(@alignCast(node.*.unnamed_0.regex))) == @as(?*anyopaque, null)) {
         _ = substitute(ses, node.*.arg1, @ptrCast(@alignCast(&result)), (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
@@ -8144,9 +8176,9 @@ pub export fn check_one_regexp(arg_ses: [*c]struct_session, arg_node: [*c]struct
     } else {
         str = line;
     }
-    return tintin_regexp(ses, node.*.unnamed_0.regex, str, exp_1, comp_option, @as(c_int, 1) << @intCast(@as(c_int, 1)));
+    return tintin_regex_match(ses, node.*.unnamed_0.regex, str, exp_1, comp_option, @as(c_int, 1) << @intCast(@as(c_int, 1)));
 }
-pub export fn tintin_regexp_check(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) c_int {
+pub export fn tintin_regex_check(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) c_int {
     var ses = arg_ses;
     _ = &ses;
     var exp_1 = arg_exp_1;
@@ -8202,747 +8234,146 @@ pub export fn tintin_regexp_check(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8
     }
     return FALSE;
 }
-pub export fn tintin_regexp(arg_ses: [*c]struct_session, arg_nodepcre: ?*pcre2_code_8, arg_str: [*c]u8, arg_exp_1: [*c]u8, arg_comp_option: c_int, arg_flag: c_int) c_int {
+pub export fn tintin_match_data(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8) c_int {
     var ses = arg_ses;
     _ = &ses;
-    var nodepcre = arg_nodepcre;
-    _ = &nodepcre;
-    var str = arg_str;
-    _ = &str;
     var exp_1 = arg_exp_1;
     _ = &exp_1;
-    var comp_option = arg_comp_option;
-    _ = &comp_option;
-    var flag = arg_flag;
-    _ = &flag;
-    var out: [50000]u8 = undefined;
-    _ = &out;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var i: c_int = undefined;
-    _ = &i;
+    var pte: [*c]u8 = undefined;
+    _ = &pte;
+    // upstream uses skip_arg_in_braces() (2.02.62 parse.c, not yet ported); copying into scratch is equivalent.
+    var buf: [100000]u8 = undefined;
+    _ = &buf;
     var arg: c_int = 1;
     _ = &arg;
     var @"var": c_int = 1;
     _ = &@"var";
-    var fix: c_int = 0;
-    _ = &fix;
-    pti = exp_1;
-    pto = @ptrCast(@alignCast(&out));
-    while (@as(c_int, pti.*) == @as(c_int, '^')) {
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = (blk: {
-            const ref = &pti;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).*;
+    var flag: c_int = 0;
+    _ = &flag;
+    pte = exp_1;
+    while (@as(c_int, pte.*) == @as(c_int, '^')) {
+        pte += 1;
     }
-    while (@as(c_int, pti.*) != 0) {
-        if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pti) != 0)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-            while (true) {
-                switch (@as(c_int, pti.*)) {
-                    @as(c_int, '\\'), @as(c_int, '['), @as(c_int, ']'), @as(c_int, '('), @as(c_int, ')'), @as(c_int, '|'), @as(c_int, '.'), @as(c_int, '?'), @as(c_int, '+'), @as(c_int, '*'), @as(c_int, '$'), @as(c_int, '^') => {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = '\\';
-                        break;
-                    },
-                    else => {},
-                }
-                break;
-            }
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
+    while (@as(c_int, pte.*) != 0) {
+        if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pte) != 0)) {
+            pte += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
             continue;
         }
-        while (true) {
-            switch (@as(c_int, pti[@as(c_int, 0)])) {
+        blk: {
+            switch (@as(c_int, pte[@as(c_int, 0)])) {
                 @as(c_int, '\\') => {
-                    if (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, 'n')) {
-                        {
-                            const ref = &comp_option;
-                            ref.* = @bitCast(@as(c_uint, @truncate(@as(c_uint, @bitCast(@as(c_int, ref.*))) | PCRE2_MULTILINE)));
-                        }
-                    } else if (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, 0)) {
-                        pti += 1;
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = '\\';
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = 'z';
-                        break;
+                    if (@as(c_int, pte[@as(c_int, 1)]) == @as(c_int, 0)) {
+                        pte += 1;
+                        break :blk;
                     }
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
-                        const ref = &pti;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).*;
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
-                        const ref = &pti;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).*;
-                    break;
+                    pte += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                    break :blk;
                 },
                 @as(c_int, '{') => {
-                    const idx = @"var";
-                    if (@"var" < @as(c_int, 99)) {
-                        @"var" += 1;
-                    }
-                    const val = arg;
-                    if (arg < @as(c_int, 99)) {
-                        arg += 1;
-                    }
-                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = '(';
-                    pti = get_arg_in_braces(ses, pti, pto, GET_ALL);
-                    pto += strlen(pto);
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = ')';
-                    break;
-                },
-                @as(c_int, '['), @as(c_int, ']'), @as(c_int, '('), @as(c_int, ')'), @as(c_int, '|'), @as(c_int, '.'), @as(c_int, '?'), @as(c_int, '+'), @as(c_int, '*'), @as(c_int, '^') => {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = '\\';
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
-                        const ref = &pti;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).*;
-                    break;
-                },
-                @as(c_int, '$') => {
-                    {
-                        i = 1;
-                        while (@as(c_int, pti[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, '$')) : (i += 1) {
-                            continue;
-                        }
-                    }
-                    if ((@as(c_int, pti[@bitCast(@as(isize, @intCast(i)))]) != @as(c_int, 0)) and (@as(c_int, pti[@bitCast(@as(isize, @intCast(i)))]) != @as(c_int, '\n'))) {
-                        (blk: {
-                            const ref = &pto;
+                    gtd.*.args[
+                        @bitCast(@as(isize, @intCast(if (@"var" < @as(c_int, 99)) blk_1: {
+                            const ref = &@"var";
                             const tmp = ref.*;
                             ref.* += 1;
-                            break :blk tmp;
-                        }).* = '\\';
-                    }
-                    (blk: {
-                        const ref = &pto;
+                            break :blk_1 tmp;
+                        } else @"var")))
+                    ] = if (arg < @as(c_int, 99)) blk_1: {
+                        const ref = &arg;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
-                        const ref = &pti;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).*;
-                    break;
+                        break :blk_1 tmp;
+                    } else arg;
+                    pte = get_arg_in_braces(ses, pte, @ptrCast(@alignCast(&buf)), GET_ALL);
+                    break :blk;
+                },
+                @as(c_int, '['), @as(c_int, ']'), @as(c_int, '('), @as(c_int, ')'), @as(c_int, '|'), @as(c_int, '.'), @as(c_int, '?'), @as(c_int, '+'), @as(c_int, '*'), @as(c_int, '^') => {
+                    pte += 1;
+                    break :blk;
+                },
+                @as(c_int, '$') => {
+                    pte += 1;
+                    break :blk;
                 },
                 @as(c_int, '%') => {
-                    while (true) {
-                        switch (@as(c_int, pti[@as(c_int, 1)])) {
+                    blk_1: {
+                        switch (@as(c_int, pte[@as(c_int, 1)])) {
                             @as(c_int, '0'), @as(c_int, '1'), @as(c_int, '2'), @as(c_int, '3'), @as(c_int, '4'), @as(c_int, '5'), @as(c_int, '6'), @as(c_int, '7'), @as(c_int, '8'), @as(c_int, '9') => {
-                                fix = @as(c_int, 1) << @intCast(@as(c_int, 0));
-                                arg = if (is_digit(pti[@as(c_int, 2)]) != 0) ((@as(c_int, pti[@as(c_int, 1)]) - @as(c_int, '0')) * @as(c_int, 10)) + (@as(c_int, pti[@as(c_int, 2)]) - @as(c_int, '0')) else @as(c_int, pti[@as(c_int, 1)]) - @as(c_int, '0');
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(if (is_digit(pti[@as(c_int, 2)]) != 0) @as(c_int, 3) else @as(c_int, 2)))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'a') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^\\0]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^\\0]*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'A') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\n*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\n*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'c') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("((?:\\e\\[[0-9;]*m)*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("((?:\\e\\[[0-9;]*m)*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'd') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([0-9]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([0-9]*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'D') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^0-9]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^0-9]*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'i') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?i)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'I') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?-i)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'p') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([\\x20-\\xfe]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([\\x20-\\xfe]*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'P') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^\\x20-\\xfe]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^\\x20-\\xfe]*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 's') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\s*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\s*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'S') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\S*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\S*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'u') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("((?:[\\x00-\\x7F]|[\\xC0-\\xF4][\\x80-\\xC0]{1,3})*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("((?:[\\x00-\\x7F]|[\\xC0-\\xF4][\\x80-\\xC0]{1,3})*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'U') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(^[\\xF5-\\xFF]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([\\xF5-\\xFF]*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'w') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\w*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\w*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, 'W') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\W*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\W*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, '*') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.*?)"))))))))));
-                                break;
-                            },
-                            @as(c_int, '+') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2) + get_regex_range(&pti[@as(c_int, 2)], pto, &@"var", &arg)))));
-                                pto += strlen(pto);
-                                break;
-                            },
-                            @as(c_int, '%') => {
-                                (blk: {
-                                    const ref = &pto;
+                                flag = @as(c_int, 1) << @intCast(@as(c_int, 0));
+                                arg = if (is_digit(pte[@as(c_int, 2)]) != 0) ((@as(c_int, pte[@as(c_int, 1)]) - @as(c_int, '0')) * @as(c_int, 10)) + (@as(c_int, pte[@as(c_int, 2)]) - @as(c_int, '0')) else @as(c_int, pte[@as(c_int, 1)]) - @as(c_int, '0');
+                                gtd.*.args[
+                                    @bitCast(@as(isize, @intCast(if (@"var" < @as(c_int, 99)) blk_2: {
+                                        const ref = &@"var";
+                                        const tmp = ref.*;
+                                        ref.* += 1;
+                                        break :blk_2 tmp;
+                                    } else @"var")))
+                                ] = if (arg < @as(c_int, 99)) blk_2: {
+                                    const ref = &arg;
                                     const tmp = ref.*;
                                     ref.* += 1;
-                                    break :blk tmp;
-                                }).* = (blk: {
-                                    const ref = &pti;
+                                    break :blk_2 tmp;
+                                } else arg;
+                                pte += @as(usize, @bitCast(@as(isize, @intCast(if (is_digit(pte[@as(c_int, 2)]) != 0) @as(c_int, 3) else @as(c_int, 2)))));
+                                break :blk_1;
+                            },
+                            @as(c_int, 'a'), @as(c_int, 'A'), @as(c_int, 'c'), @as(c_int, 'd'), @as(c_int, 'D'), @as(c_int, 'p'), @as(c_int, 'P'), @as(c_int, 's'), @as(c_int, 'S'), @as(c_int, 'u'), @as(c_int, 'U'), @as(c_int, 'w'), @as(c_int, 'W'), @as(c_int, '*'), @as(c_int, '+'), @as(c_int, '.'), @as(c_int, '?') => {
+                                gtd.*.args[
+                                    @bitCast(@as(isize, @intCast(if (@"var" < @as(c_int, 99)) blk_2: {
+                                        const ref = &@"var";
+                                        const tmp = ref.*;
+                                        ref.* += 1;
+                                        break :blk_2 tmp;
+                                    } else @"var")))
+                                ] = if (arg < @as(c_int, 99)) blk_2: {
+                                    const ref = &arg;
                                     const tmp = ref.*;
                                     ref.* += 1;
-                                    break :blk tmp;
-                                }).*;
-                                pti += 1;
-                                break;
+                                    break :blk_2 tmp;
+                                } else arg;
+                                pte += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                break :blk_1;
                             },
-                            @as(c_int, '.') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.)"))))))))));
-                                break;
-                            },
-                            @as(c_int, '?') => {
-                                {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.?)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.??)"))))))))));
-                                break;
+                            @as(c_int, 'i'), @as(c_int, 'I'), @as(c_int, '%') => {
+                                pte += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                break :blk_1;
                             },
                             @as(c_int, '!') => {
-                                while (true) {
-                                    switch (@as(c_int, pti[@as(c_int, 2)])) {
-                                        @as(c_int, 'a') => {
-                                            {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^\\0]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^\\0]*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'A') => {
-                                            {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\n*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\n*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'c') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?:\\e\\[[0-9;]*m)*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?:\\e\\[[0-9;]*m)*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'd') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[0-9]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[0-9]*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'D') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^0-9]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^0-9]*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'p') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[\\x20-\\xfe]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[\\x20-\\xfe]*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'P') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^\\x20-\\xfe]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^\\x20-\\xfe]*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 's') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\s*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\s*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'S') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\S*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\S*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'u') => {
-                                            {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?:[\\x00-\\x7F]|[\\xC0-\\xF4][\\x80-\\xC0]{1,3})*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?:[\\x00-\\x7F]|[\\xC0-\\xF4][\\x80-\\xC0]{1,3})*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'U') => {
-                                            {
-                                    const idx = @"var";
-                                    if (@"var" < @as(c_int, 99)) {
-                                        @"var" += 1;
-                                    }
-                                    const val = arg;
-                                    if (arg < @as(c_int, 99)) {
-                                        arg += 1;
-                                    }
-                                    @as([*c]c_int, @ptrCast(&gtd.*.args))[@intCast(idx)] = val;
-                                }
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[\\xF5-\\xFF]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[\\xF5-\\xFF]*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'w') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\w*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\w*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, 'W') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\W*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\W*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, '?') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(".?"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(".??"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, '*') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(".*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(".*?"))))))))));
-                                            break;
-                                        },
-                                        @as(c_int, '+') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3) + get_regex_range(pti + @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3))))), pto, null, null)))));
-                                            pto += strlen(pto);
-                                            break;
-                                        },
-                                        @as(c_int, '.') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("."))))))))));
-                                            break;
+                                blk_2: {
+                                    switch (@as(c_int, pte[@as(c_int, 2)])) {
+                                        @as(c_int, 'a'), @as(c_int, 'A'), @as(c_int, 'c'), @as(c_int, 'd'), @as(c_int, 'D'), @as(c_int, 'p'), @as(c_int, 'P'), @as(c_int, 's'), @as(c_int, 'S'), @as(c_int, 'u'), @as(c_int, 'U'), @as(c_int, 'w'), @as(c_int, 'W'), @as(c_int, '?'), @as(c_int, '*'), @as(c_int, '+'), @as(c_int, '.') => {
+                                            pte += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, '{') => {
-                                            pti = get_arg_in_braces(ses, pti + @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2))))), pto, GET_ALL);
-                                            if (strstr(pto, "\\n") != null) {
-                                                {
-                                                    const ref = &comp_option;
-                                                    ref.* = @bitCast(@as(c_uint, @truncate(@as(c_uint, @bitCast(@as(c_int, ref.*))) | PCRE2_MULTILINE)));
-                                                }
-                                            }
-                                            pto += strlen(pto);
-                                            break;
+                                            pte = get_arg_in_braces(ses, pte + @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2))))), @ptrCast(@alignCast(&buf)), GET_ALL);
+                                            break :blk_2;
                                         },
                                         else => {
-                                            (blk: {
-                                                const ref = &pto;
-                                                const tmp = ref.*;
-                                                ref.* += 1;
-                                                break :blk tmp;
-                                            }).* = (blk: {
-                                                const ref = &pti;
-                                                const tmp = ref.*;
-                                                ref.* += 1;
-                                                break :blk tmp;
-                                            }).*;
-                                            break;
+                                            pte += 1;
+                                            break :blk_2;
                                         },
                                     }
-                                    break;
                                 }
-                                break;
+                                break :blk_1;
                             },
                             else => {
-                                (blk: {
-                                    const ref = &pto;
-                                    const tmp = ref.*;
-                                    ref.* += 1;
-                                    break :blk tmp;
-                                }).* = (blk: {
-                                    const ref = &pti;
-                                    const tmp = ref.*;
-                                    ref.* += 1;
-                                    break :blk tmp;
-                                }).*;
-                                break;
+                                pte += 1;
+                                break :blk_1;
                             },
                         }
-                        break;
                     }
-                    break;
+                    break :blk;
                 },
                 else => {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
-                        const ref = &pti;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).*;
-                    break;
+                    pte += 1;
+                    break :blk;
                 },
             }
-            break;
         }
     }
-    pto.* = 0;
-    return regexp_compare(ses, nodepcre, str, @ptrCast(@alignCast(&out)), comp_option, flag + fix);
+    return flag;
 }
-pub export fn regexp_compile(arg_ses: [*c]struct_session, arg_exp_1: [*c]u8, arg_comp_option: c_int) ?*pcre2_code_8 {
-    var ses = arg_ses;
-    _ = &ses;
-    var exp_1 = arg_exp_1;
-    _ = &exp_1;
-    var comp_option = arg_comp_option;
-    _ = &comp_option;
-    var errorcode: c_int = undefined;
-    _ = &errorcode;
-    var erroroffset: usize = undefined;
-    _ = &erroroffset;
-    var regex: ?*pcre2_code_8 = pcre2_compile_8(@ptrCast(@alignCast(exp_1)), ~@as(usize, @bitCast(@as(c_long, @as(c_int, 0)))), @bitCast(@as(c_int, comp_option)), &errorcode, &erroroffset, null);
-    _ = &regex;
-    return regex;
-}
-pub export fn tintin_regexp_compile(arg_ses: [*c]struct_session, arg_node: [*c]struct_listnode, arg_exp_1: [*c]u8, arg_comp_option: c_int) ?*pcre2_code_8 {
+pub export fn tintin_regex_compile(arg_ses: [*c]struct_session, arg_node: [*c]struct_listnode, arg_exp_1: [*c]u8, arg_comp_option: c_int) ?*pcre2_code_8 {
     var ses = arg_ses;
     _ = &ses;
     var node = arg_node;
@@ -8951,17 +8382,29 @@ pub export fn tintin_regexp_compile(arg_ses: [*c]struct_session, arg_node: [*c]s
     _ = &exp_1;
     var comp_option = arg_comp_option;
     _ = &comp_option;
-    var out: [50000]u8 = undefined;
+    var out: [100000]u8 = undefined;
     _ = &out;
     var pti: [*c]u8 = undefined;
     _ = &pti;
     var pto: [*c]u8 = undefined;
     _ = &pto;
+    var regex: ?*pcre2_code_8 = undefined;
+    _ = &regex;
+    var erroroffset: usize = undefined;
+    _ = &erroroffset;
+    var i: c_int = undefined;
+    _ = &i;
+    var errorcode: c_int = undefined;
+    _ = &errorcode;
     pti = exp_1;
     pto = @ptrCast(@alignCast(&out));
-    node.*.flags = 0;
-    if (@as(c_int, pti.*) == @as(c_int, '~')) {
-        pti += 1;
+    if (node != null) {
+        if (!((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
+            node.*.flags = 0;
+            if (@as(c_int, pti.*) == @as(c_int, '~')) {
+                pti += 1;
+            }
+        }
     }
     while (@as(c_int, pti.*) == @as(c_int, '^')) {
         (blk: {
@@ -8989,20 +8432,19 @@ pub export fn tintin_regexp_compile(arg_ses: [*c]struct_session, arg_node: [*c]s
                 ref.* += 1;
                 break :blk tmp;
             }).*;
-            while (true) {
+            blk: {
                 switch (@as(c_int, pti.*)) {
                     @as(c_int, '\\'), @as(c_int, '['), @as(c_int, ']'), @as(c_int, '('), @as(c_int, ')'), @as(c_int, '|'), @as(c_int, '.'), @as(c_int, '?'), @as(c_int, '+'), @as(c_int, '*'), @as(c_int, '$'), @as(c_int, '^') => {
-                        (blk: {
+                        (blk_1: {
                             const ref = &pto;
                             const tmp = ref.*;
                             ref.* += 1;
-                            break :blk tmp;
+                            break :blk_1 tmp;
                         }).* = '\\';
-                        break;
+                        break :blk;
                     },
                     else => {},
                 }
-                break;
             }
             (blk: {
                 const ref = &pto;
@@ -9017,442 +8459,589 @@ pub export fn tintin_regexp_compile(arg_ses: [*c]struct_session, arg_node: [*c]s
             }).*;
             continue;
         }
-        while (true) {
+        blk: {
             switch (@as(c_int, pti[@as(c_int, 0)])) {
                 @as(c_int, '\\') => {
-                    if (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, 'e')) {
-                        node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 0));
-                    } else if (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, 'n')) {
-                        {
-                            const ref = &comp_option;
-                            ref.* = @bitCast(@as(c_uint, @truncate(@as(c_uint, @bitCast(@as(c_int, ref.*))) | PCRE2_MULTILINE)));
+                    blk_1: {
+                        switch (@as(c_int, pti[@as(c_int, 1)])) {
+                            @as(c_int, '0'), @as(c_int, '1'), @as(c_int, '2'), @as(c_int, '3') => {
+                                if (@as(c_int, pti[@as(c_int, 2)]) != 0) {
+                                    (blk_2: {
+                                        const ref = &pto;
+                                        const tmp = ref.*;
+                                        ref.* += 1;
+                                        break :blk_2 tmp;
+                                    }).* = (blk_2: {
+                                        const ref = &pti;
+                                        const tmp = ref.*;
+                                        ref.* += 1;
+                                        break :blk_2 tmp;
+                                    }).*;
+                                }
+                                if (@as(c_int, pti[@as(c_int, 2)]) != 0) {
+                                    (blk_2: {
+                                        const ref = &pto;
+                                        const tmp = ref.*;
+                                        ref.* += 1;
+                                        break :blk_2 tmp;
+                                    }).* = (blk_2: {
+                                        const ref = &pti;
+                                        const tmp = ref.*;
+                                        ref.* += 1;
+                                        break :blk_2 tmp;
+                                    }).*;
+                                }
+                                break :blk_1;
+                            },
+                            @as(c_int, 'c') => {
+                                if (@as(c_int, pti[@as(c_int, 2)]) != 0) {
+                                    (blk_2: {
+                                        const ref = &pto;
+                                        const tmp = ref.*;
+                                        ref.* += 1;
+                                        break :blk_2 tmp;
+                                    }).* = (blk_2: {
+                                        const ref = &pti;
+                                        const tmp = ref.*;
+                                        ref.* += 1;
+                                        break :blk_2 tmp;
+                                    }).*;
+                                }
+                                break :blk_1;
+                            },
+                            @as(c_int, 'e') => {
+                                if (node != null) {
+                                    node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 0));
+                                }
+                                break :blk_1;
+                            },
+                            @as(c_int, 'n') => {
+                                if (node != null) {
+                                    node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 1));
+                                }
+                                {
+                                    const ref = &comp_option;
+                                    ref.* = @bitCast(@as(c_uint, @truncate(@as(c_uint, @bitCast(@as(c_int, ref.*))) | PCRE2_MULTILINE)));
+                                }
+                                break :blk_1;
+                            },
+                            @as(c_int, 'x') => {
+                                if (@as(c_int, pti[@as(c_int, 2)]) != @as(c_int, '{')) {
+                                    if (@as(c_int, pti[@as(c_int, 2)]) != 0) {
+                                        (blk_2: {
+                                            const ref = &pto;
+                                            const tmp = ref.*;
+                                            ref.* += 1;
+                                            break :blk_2 tmp;
+                                        }).* = (blk_2: {
+                                            const ref = &pti;
+                                            const tmp = ref.*;
+                                            ref.* += 1;
+                                            break :blk_2 tmp;
+                                        }).*;
+                                    }
+                                    if (@as(c_int, pti[@as(c_int, 2)]) != 0) {
+                                        (blk_2: {
+                                            const ref = &pto;
+                                            const tmp = ref.*;
+                                            ref.* += 1;
+                                            break :blk_2 tmp;
+                                        }).* = (blk_2: {
+                                            const ref = &pti;
+                                            const tmp = ref.*;
+                                            ref.* += 1;
+                                            break :blk_2 tmp;
+                                        }).*;
+                                    }
+                                }
+                                break :blk_1;
+                            },
+                            @as(c_int, '\x00') => {
+                                pti += 1;
+                                (blk_2: {
+                                    const ref = &pto;
+                                    const tmp = ref.*;
+                                    ref.* += 1;
+                                    break :blk_2 tmp;
+                                }).* = '\\';
+                                (blk_2: {
+                                    const ref = &pto;
+                                    const tmp = ref.*;
+                                    ref.* += 1;
+                                    break :blk_2 tmp;
+                                }).* = 'z';
+                                continue;
+                            },
+                            else => {},
                         }
-                        node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 1));
-                    } else if (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, 0)) {
-                        pti += 1;
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = '\\';
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = 'z';
-                        break;
                     }
-                    (blk: {
+                    (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
+                        break :blk_1 tmp;
+                    }).* = (blk_1: {
                         const ref = &pti;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
+                        break :blk_1 tmp;
                     }).*;
-                    (blk: {
+                    (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
+                        break :blk_1 tmp;
+                    }).* = (blk_1: {
                         const ref = &pti;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
+                        break :blk_1 tmp;
                     }).*;
-                    break;
+                    break :blk;
                 },
                 @as(c_int, '{') => {
-                    (blk: {
+                    (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
+                        break :blk_1 tmp;
                     }).* = '(';
                     pti = get_arg_in_braces(ses, pti, pto, GET_ALL);
                     while (@as(c_int, pto.*) != 0) {
-                        if ((@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '$')) or (@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '@'))) {
+                        if ((node != null) and ((@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '$')) or (@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '@')))) {
                             if (((@as(c_int, pto[@as(c_int, 1)]) == DEFAULT_OPEN) or (@as(c_int, is_alnum(pto[@as(c_int, 1)])) != 0)) or (@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, pto[@as(c_int, 1)]))) {
-                                return null;
+                                if (!((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
+                                    return null;
+                                }
                             }
                         }
                         if ((@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '\\')) and (@as(c_int, pto[@as(c_int, 1)]) == @as(c_int, 'n'))) {
+                            if (node != null) {
+                                node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 1));
+                            }
                             {
                                 const ref = &comp_option;
                                 ref.* = @bitCast(@as(c_uint, @truncate(@as(c_uint, @bitCast(@as(c_int, ref.*))) | PCRE2_MULTILINE)));
                             }
-                            node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 1));
                         }
                         pto += 1;
                     }
-                    (blk: {
+                    (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
+                        break :blk_1 tmp;
                     }).* = ')';
-                    break;
+                    break :blk;
                 },
                 @as(c_int, '&') => {
-                    if (@as(c_int, pti[@as(c_int, 1)]) == DEFAULT_OPEN) {
-                        return null;
+                    if ((node != null) and (@as(c_int, pti[@as(c_int, 1)]) == DEFAULT_OPEN)) {
+                        if (!((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
+                            return null;
+                        }
                     }
-                    (blk: {
+                    (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
+                        break :blk_1 tmp;
+                    }).* = (blk_1: {
                         const ref = &pti;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
+                        break :blk_1 tmp;
                     }).*;
-                    break;
+                    break :blk;
                 },
                 @as(c_int, '@') => {
-                    if ((@as(c_int, pti[@as(c_int, 1)]) == DEFAULT_OPEN) or (@as(c_int, is_alnum(pti[@as(c_int, 1)])) != 0)) {
-                        return null;
+                    if ((node != null) and ((@as(c_int, pti[@as(c_int, 1)]) == DEFAULT_OPEN) or (@as(c_int, is_alnum(pti[@as(c_int, 1)])) != 0))) {
+                        if (!((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
+                            return null;
+                        }
                     }
-                    (blk: {
+                    (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
+                        break :blk_1 tmp;
+                    }).* = (blk_1: {
                         const ref = &pti;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
+                        break :blk_1 tmp;
                     }).*;
-                    break;
+                    break :blk;
                 },
                 @as(c_int, '$') => {
-                    if ((@as(c_int, pti[@as(c_int, 1)]) == DEFAULT_OPEN) or (@as(c_int, is_alnum(pti[@as(c_int, 1)])) != 0)) {
-                        return null;
+                    if ((node != null) and ((@as(c_int, pti[@as(c_int, 1)]) == DEFAULT_OPEN) or (@as(c_int, is_alnum(pti[@as(c_int, 1)])) != 0))) {
+                        if (!((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
+                            return null;
+                        }
                     }
                     {
-                        var i: c_int = 1;
-                        _ = &i;
-                        while (@as(c_int, pti[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, '$')) {
-                            i += 1;
-                        }
-                        if (@as(c_int, pti[@bitCast(@as(isize, @intCast(i)))]) != 0) {
-                            (blk: {
-                                const ref = &pto;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            }).* = '\\';
-                        }
+                        i = 1;
+                        while (@as(c_int, pti[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, '$')) : (i += 1) continue;
                     }
-                    (blk: {
+                    if (@as(c_int, pti[@bitCast(@as(isize, @intCast(i)))]) != 0) {
+                        (blk_1: {
+                            const ref = &pto;
+                            const tmp = ref.*;
+                            ref.* += 1;
+                            break :blk_1 tmp;
+                        }).* = '\\';
+                    }
+                    (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
+                        break :blk_1 tmp;
+                    }).* = (blk_1: {
                         const ref = &pti;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
+                        break :blk_1 tmp;
                     }).*;
-                    break;
+                    break :blk;
                 },
-                @as(c_int, '['), @as(c_int, ']'), @as(c_int, '('), @as(c_int, ')'), @as(c_int, '|'), @as(c_int, '.'), @as(c_int, '?'), @as(c_int, '+'), @as(c_int, '*'), @as(c_int, '^') => {
-                    (blk: {
+                @as(c_int, ',') => {
+                    (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
-                    }).* = '\\';
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
+                        break :blk_1 tmp;
+                    }).* = (blk_1: {
                         const ref = &pti;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
+                        break :blk_1 tmp;
                     }).*;
-                    break;
+                    break :blk;
+                },
+                @as(c_int, '.') => {
+                    (blk_1: {
+                        const ref = &pto;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk_1 tmp;
+                    }).* = '\\';
+                    (blk_1: {
+                        const ref = &pto;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk_1 tmp;
+                    }).* = (blk_1: {
+                        const ref = &pti;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk_1 tmp;
+                    }).*;
+                    break :blk;
+                },
+                @as(c_int, '['), @as(c_int, ']'), @as(c_int, '('), @as(c_int, ')'), @as(c_int, '|'), @as(c_int, '?'), @as(c_int, '+'), @as(c_int, '*'), @as(c_int, '^') => {
+                    (blk_1: {
+                        const ref = &pto;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk_1 tmp;
+                    }).* = '\\';
+                    (blk_1: {
+                        const ref = &pto;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk_1 tmp;
+                    }).* = (blk_1: {
+                        const ref = &pti;
+                        const tmp = ref.*;
+                        ref.* += 1;
+                        break :blk_1 tmp;
+                    }).*;
+                    break :blk;
                 },
                 @as(c_int, '%') => {
-                    while (true) {
+                    blk_1: {
                         switch (@as(c_int, pti[@as(c_int, 1)])) {
                             @as(c_int, '0'), @as(c_int, '1'), @as(c_int, '2'), @as(c_int, '3'), @as(c_int, '4'), @as(c_int, '5'), @as(c_int, '6'), @as(c_int, '7'), @as(c_int, '8'), @as(c_int, '9') => {
                                 pti += @as(usize, @bitCast(@as(isize, @intCast(if (is_digit(pti[@as(c_int, 2)]) != 0) @as(c_int, 3) else @as(c_int, 2)))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.*?)"))))))))));
-                                break;
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("(.*)"))) else @as([*c]u8, @ptrCast(@constCast("(.*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'a') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^\\0]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^\\0]*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("([^\\0]*)"))) else @as([*c]u8, @ptrCast(@constCast("([^\\0]*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'c') => {
-                                node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 0));
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("((?:\\e\\[[0-9;]*m)*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("((?:\\e\\[[0-9;]*m)*?)"))))))))));
-                                break;
+                                if (node != null) {
+                                    node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 0));
+                                }
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("((?:\\e\\[[0-9;]*m)*)"))) else @as([*c]u8, @ptrCast(@constCast("((?:\\e\\[[0-9;]*m)*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'd') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([0-9]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([0-9]*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("([0-9]*)"))) else @as([*c]u8, @ptrCast(@constCast("([0-9]*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'D') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^0-9]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^0-9]*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("([^0-9]*)"))) else @as([*c]u8, @ptrCast(@constCast("([^0-9]*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'i') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?i)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@constCast("(?i)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'I') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?-i)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@constCast("(?-i)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'p') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([\\x20-\\xfe]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([\\x20-\\xfe]*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("([\\x20-\\xfe]*)"))) else @as([*c]u8, @ptrCast(@constCast("([\\x20-\\xfe]*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'P') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^\\x20-\\xfe]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([^\\x20-\\xfe]*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("([^\\x20-\\xfe]*)"))) else @as([*c]u8, @ptrCast(@constCast("([^\\x20-\\xfe]*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 's') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\s*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\s*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("(\\s*)"))) else @as([*c]u8, @ptrCast(@constCast("(\\s*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'S') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\S*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\S*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("(\\S*)"))) else @as([*c]u8, @ptrCast(@constCast("(\\S*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'u') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("((?:[\\x00-\\x7F]|[\\xC0-\\xF4][\\x80-\\xC0]{1,3})*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("((?:[\\x00-\\x7F]|[\\xC0-\\xF4][\\x80-\\xC0]{1,3})*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("((?:[\\x00-\\x7F]|[\\xC0-\\xF4][\\x80-\\xC0]{1,3})*)"))) else @as([*c]u8, @ptrCast(@constCast("((?:[\\x00-\\x7F]|[\\xC0-\\xF4][\\x80-\\xC0]{1,3})*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'U') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([\\xF5-\\xFF]*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("([\\xF5-\\xFF]*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("([\\xF5-\\xFF]*)"))) else @as([*c]u8, @ptrCast(@constCast("([\\xF5-\\xFF]*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'w') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\w*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\w*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("(\\w*)"))) else @as([*c]u8, @ptrCast(@constCast("(\\w*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, 'W') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\W*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(\\W*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("(\\W*)"))) else @as([*c]u8, @ptrCast(@constCast("(\\W*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, '?') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.?)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.??)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("(.?)"))) else @as([*c]u8, @ptrCast(@constCast("(.??)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, '*') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.*)"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.*?)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("(.*)"))) else @as([*c]u8, @ptrCast(@constCast("(.*?)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, '+') => {
                                 pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2) + get_regex_range(&pti[@as(c_int, 2)], pto, null, null)))));
                                 pto += strlen(pto);
-                                break;
+                                break :blk_1;
                             },
                             @as(c_int, '.') => {
-                                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(.)"))))))))));
-                                break;
+                                pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2)))));
+                                pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@constCast("(.)"))))))));
+                                break :blk_1;
                             },
                             @as(c_int, '%') => {
-                                (blk: {
+                                (blk_2: {
                                     const ref = &pto;
                                     const tmp = ref.*;
                                     ref.* += 1;
-                                    break :blk tmp;
-                                }).* = (blk: {
+                                    break :blk_2 tmp;
+                                }).* = (blk_2: {
                                     const ref = &pti;
                                     const tmp = ref.*;
                                     ref.* += 1;
-                                    break :blk tmp;
+                                    break :blk_2 tmp;
                                 }).*;
                                 pti += 1;
-                                break;
+                                break :blk_1;
                             },
                             @as(c_int, '!') => {
-                                while (true) {
+                                blk_2: {
                                     switch (@as(c_int, pti[@as(c_int, 2)])) {
                                         @as(c_int, 'a') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^\\0]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^\\0]*?"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("[^\\0]*"))) else @as([*c]u8, @ptrCast(@constCast("[^\\0]*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, 'c') => {
-                                            node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 0));
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?:\\e\\[[0-9;]*m)*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("(?:\\e\\[[0-9;]*m)*?"))))))))));
-                                            break;
+                                            if (node != null) {
+                                                node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 0));
+                                            }
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("(?:\\e\\[[0-9;]*m)*"))) else @as([*c]u8, @ptrCast(@constCast("(?:\\e\\[[0-9;]*m)*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, 'd') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[0-9]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[0-9]*?"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("[0-9]*"))) else @as([*c]u8, @ptrCast(@constCast("[0-9]*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, 'D') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^0-9]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^0-9]*?"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("[^0-9]*"))) else @as([*c]u8, @ptrCast(@constCast("[^0-9]*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, 'p') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[\\x21-\\x7E]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[\\x21-\\x7E]?*"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("[\\x21-\\x7E]*"))) else @as([*c]u8, @ptrCast(@constCast("[\\x21-\\x7E]?*"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, 'P') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^\\x20-\\xfe]*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("[^\\x20-\\xfe]*?"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("[^\\x20-\\xfe]*"))) else @as([*c]u8, @ptrCast(@constCast("[^\\x20-\\xfe]*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, 's') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\s*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\s*?"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("\\s*"))) else @as([*c]u8, @ptrCast(@constCast("\\s*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, 'S') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\S*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\S*?"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("\\S*"))) else @as([*c]u8, @ptrCast(@constCast("\\S*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, 'w') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\w*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\w*?"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("\\w*"))) else @as([*c]u8, @ptrCast(@constCast("\\w*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, 'W') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\W*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\\W*?"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast("\\W*"))) else @as([*c]u8, @ptrCast(@constCast("\\W*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, '?') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(".?"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(".??"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast(".?"))) else @as([*c]u8, @ptrCast(@constCast(".??"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, '*') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(".*"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(".*?"))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", if (@as(c_int, pti.*) == @as(c_int, 0)) @as([*c]u8, @ptrCast(@constCast(".*"))) else @as([*c]u8, @ptrCast(@constCast(".*?"))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, '+') => {
                                             pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3) + get_regex_range(&pti[@as(c_int, 3)], pto, null, null)))));
                                             pto += strlen(pto);
-                                            break;
+                                            break :blk_2;
                                         },
                                         @as(c_int, '.') => {
-                                            pti += @as(usize, @bitCast(@as(isize, @intCast(3))));
-                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("."))))))))));
-                                            break;
+                                            pti += @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 3)))));
+                                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@constCast("."))))))));
+                                            break :blk_2;
                                         },
                                         @as(c_int, '{') => {
                                             pti = get_arg_in_braces(ses, pti + @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 2))))), pto, GET_ALL);
                                             while (@as(c_int, pto.*) != 0) {
-                                                if ((@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '$')) or (@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '@'))) {
+                                                if ((node != null) and ((@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '$')) or (@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '@')))) {
                                                     if (((@as(c_int, pto[@as(c_int, 1)]) == DEFAULT_OPEN) or (@as(c_int, is_alnum(pto[@as(c_int, 1)])) != 0)) or (@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, pto[@as(c_int, 1)]))) {
-                                                        return null;
+                                                        if (!((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
+                                                            return null;
+                                                        }
                                                     }
                                                 }
                                                 if ((@as(c_int, pto[@as(c_int, 0)]) == @as(c_int, '\\')) and (@as(c_int, pto[@as(c_int, 1)]) == @as(c_int, 'n'))) {
+                                                    if (node != null) {
+                                                        node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 1));
+                                                    }
                                                     {
                                                         const ref = &comp_option;
                                                         ref.* = @bitCast(@as(c_uint, @truncate(@as(c_uint, @bitCast(@as(c_int, ref.*))) | PCRE2_MULTILINE)));
                                                     }
-                                                    node.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 1));
                                                 }
                                                 pto += 1;
                                             }
-                                            break;
+                                            break :blk_2;
                                         },
                                         else => {
-                                            (blk: {
+                                            (blk_3: {
                                                 const ref = &pto;
                                                 const tmp = ref.*;
                                                 ref.* += 1;
-                                                break :blk tmp;
-                                            }).* = (blk: {
+                                                break :blk_3 tmp;
+                                            }).* = (blk_3: {
                                                 const ref = &pti;
                                                 const tmp = ref.*;
                                                 ref.* += 1;
-                                                break :blk tmp;
+                                                break :blk_3 tmp;
                                             }).*;
-                                            break;
+                                            break :blk_2;
                                         },
                                     }
-                                    break;
                                 }
-                                break;
+                                break :blk_1;
                             },
                             else => {
-                                (blk: {
+                                (blk_2: {
                                     const ref = &pto;
                                     const tmp = ref.*;
                                     ref.* += 1;
-                                    break :blk tmp;
-                                }).* = (blk: {
+                                    break :blk_2 tmp;
+                                }).* = (blk_2: {
                                     const ref = &pti;
                                     const tmp = ref.*;
                                     ref.* += 1;
-                                    break :blk tmp;
+                                    break :blk_2 tmp;
                                 }).*;
-                                break;
+                                break :blk_1;
                             },
                         }
-                        break;
                     }
-                    break;
+                    break :blk;
                 },
                 else => {
-                    (blk: {
+                    (blk_1: {
                         const ref = &pto;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
-                    }).* = (blk: {
+                        break :blk_1 tmp;
+                    }).* = (blk_1: {
                         const ref = &pti;
                         const tmp = ref.*;
                         ref.* += 1;
-                        break :blk tmp;
+                        break :blk_1 tmp;
                     }).*;
-                    break;
+                    break :blk;
                 },
             }
-            break;
         }
     }
     pto.* = 0;
-    if (((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) and (@as(c_int, exp_1.*) != @as(c_int, '~'))) {
-        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: REGEX {%s} MATCHES ESCAPE CODES BUT DOES NOT START WITH A '~'."))))), .{exp_1});
+    if ((((node != null) and ((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0)) and !((node.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) and (@as(c_int, exp_1.*) != @as(c_int, '~'))) {
+        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@constCast("#WARNING: REGEX {%s} MATCHES ESCAPE CODES BUT DOES NOT START WITH A '~'."))), .{exp_1});
     }
-    return regexp_compile(ses, @ptrCast(@alignCast(&out)), comp_option);
+    regex = pcre2_compile_8(@ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&out))))), @bitCast(@as(c_long, @divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(&out)))))), @sizeOf(u8)))), @bitCast(@as(c_int, comp_option)), &errorcode, &erroroffset, null);
+    if ((node != null) and (regex != null)) {
+        _ = pcre2_jit_compile_8(regex, PCRE2_JIT_COMPLETE);
+    }
+    return regex;
+}
+pub export fn tintin_regex_free(arg_node: [*c]struct_listnode) void {
+    var node = arg_node;
+    _ = &node;
+    if (node.*.unnamed_0.regex != null) {
+        pcre2_code_free_8(node.*.unnamed_0.regex);
+        node.*.unnamed_0.regex = null;
+    }
 }
 pub export fn tintin_macro_compile(arg_input: [*c]u8, arg_output: [*c]u8) void {
     var input = arg_input;
