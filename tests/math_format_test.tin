@@ -1,0 +1,8 @@
+#format {x} {%64};
+#showme {FORMAT_SURVIVED};
+#math {r} {5 / 0};
+#showme {DIV[$r]};
+#if {"abc" == "%*b%*"} {#showme MATCH_OK} {#showme MATCH_BAD};
+#math {r} {1:30};
+#showme {TIME[$r]};
+#end;
