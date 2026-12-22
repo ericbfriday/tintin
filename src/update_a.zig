@@ -7275,7 +7275,7 @@ pub extern fn buffer_info(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, ar
 pub extern fn do_chat(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn process_chat_connections(read_set: [*c]fd_set, write_set: [*c]fd_set, exc_set: [*c]fd_set) void;
 pub fn chat_socket_printf(arg0: anytype, arg_format: [*c]const u8, args: anytype) void { @import("variadics.zig").chat_socket_printf(arg0, arg_format, args); }
-pub extern fn close_chat(buddy: [*c]struct_chat_data, unlink: c_int) void;
+pub extern fn close_chat(buddy: [*c]struct_chat_data, unlink: c_int) [*c]struct_chat_data;
 pub extern fn chat_forward_session(ses: [*c]struct_session, linelog: [*c]u8) void;
 pub extern fn chat_accept(arg1: [*c]u8, arg2: [*c]u8) void;
 pub extern fn chat_call(arg1: [*c]u8, arg2: [*c]u8) void;
@@ -8805,7 +8805,7 @@ pub export fn update_chat() void {
                 buddy_next = buddy.*.next;
                 if ((buddy.*.timeout != 0) and (@as(time_t, @intFromBool(buddy.*.timeout < gtd.*.time)) != 0)) {
                     chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c\n%s closed the connection because no handshake was completed.\n%c"))))))), .{CHAT_MESSAGE, gtd.*.chat.*.name, CHAT_END_OF_COMMAND});
-                    close_chat(buddy, TRUE);
+                    _ = close_chat(buddy, TRUE);
                 }
             }
         }

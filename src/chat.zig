@@ -7539,11 +7539,11 @@ pub export fn process_chat_connections(arg_read_set: [*c]fd_set, arg_write_set: 
             if (((buddy.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 8)))) != 0) or (__darwin_fd_isset(buddy.*.fd, exc_set) != 0)) {
                 __darwin_fd_clr(buddy.*.fd, write_set);
                 __darwin_fd_clr(buddy.*.fd, read_set);
-                close_chat(buddy, TRUE);
+                _ = close_chat(buddy, TRUE);
             } else if ((__darwin_fd_isset(buddy.*.fd, read_set) != 0) and (process_chat_input(buddy) < @as(c_int, 0))) {
                 __darwin_fd_clr(buddy.*.fd, write_set);
                 __darwin_fd_clr(buddy.*.fd, read_set);
-                close_chat(buddy, TRUE);
+                _ = close_chat(buddy, TRUE);
             }
         }
     }
@@ -7551,7 +7551,7 @@ pub export fn process_chat_connections(arg_read_set: [*c]fd_set, arg_write_set: 
     return;
 } // src/chat.c:579:6: warning: TODO unable to translate variadic function, demoted to extern
 pub fn chat_socket_printf(arg0: anytype, arg_format: [*c]const u8, args: anytype) void { @import("variadics.zig").chat_socket_printf(arg0, arg_format, args); }
-pub export fn close_chat(arg_buddy: [*c]struct_chat_data, arg_unlink_1: c_int) void {
+pub export fn close_chat(arg_buddy: [*c]struct_chat_data, arg_unlink_1: c_int) [*c]struct_chat_data {
     var buddy = arg_buddy;
     _ = &buddy;
     var unlink_1 = arg_unlink_1;
@@ -7588,6 +7588,7 @@ pub export fn close_chat(arg_buddy: [*c]struct_chat_data, arg_unlink_1: c_int) v
         }
     }
     _ = close(buddy.*.fd);
+    file_cleanup(buddy);
     free(@ptrCast(@alignCast(buddy.*.color)));
     free(@ptrCast(@alignCast(buddy.*.download)));
     free(@ptrCast(@alignCast(buddy.*.group)));
@@ -7597,6 +7598,7 @@ pub export fn close_chat(arg_buddy: [*c]struct_chat_data, arg_unlink_1: c_int) v
     free(@ptrCast(@alignCast(buddy.*.reply)));
     free(@ptrCast(@alignCast(buddy.*.version)));
     free(@ptrCast(@alignCast(buddy)));
+    return null;
 }
 pub export fn chat_forward_session(arg_ses: [*c]struct_session, arg_linelog: [*c]u8) void {
     var ses = arg_ses;
@@ -8541,9 +8543,9 @@ pub export fn chat_uninitialize(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     var port: c_int = gtd.*.chat.*.port;
     _ = &port;
     while (gtd.*.chat.*.next != null) {
-        close_chat(gtd.*.chat.*.next, TRUE);
+        _ = close_chat(gtd.*.chat.*.next, TRUE);
     }
-    close_chat(gtd.*.chat, FALSE);
+    _ = close_chat(gtd.*.chat, FALSE);
     gtd.*.chat = null;
     show_message(gtd.*.ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: UNINITIALIZED CHAT ON PORT %d."))))))), .{port});
 }
@@ -8580,7 +8582,7 @@ pub export fn chat_zap(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     _ = &buddy;
     if (!(strcasecmp(arg1, "ALL") != 0)) {
         while (gtd.*.chat.*.next != null) {
-            close_chat(gtd.*.chat.*.next, TRUE);
+            _ = close_chat(gtd.*.chat.*.next, TRUE);
         }
     } else {
         if ((blk: {
@@ -8588,7 +8590,7 @@ pub export fn chat_zap(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
             buddy = tmp;
             break :blk tmp;
         }) != null) {
-            close_chat(buddy, TRUE);
+            _ = close_chat(buddy, TRUE);
         } else {
             chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("You are not connected to anyone named '%s'."))))))), .{arg1});
         }
@@ -9916,7 +9918,7 @@ pub export fn process_chat_input(arg_buddy: [*c]struct_chat_data) c_int {
                 while (node != null) : (node = node.*.next) {
                     if ((node != buddy) and !(strcasecmp(name, node.*.name) != 0)) {
                         if (!(strcmp(buddy.*.ip, node.*.ip) != 0)) {
-                            close_chat(node, TRUE);
+                            _ = close_chat(node, TRUE);
                             break;
                         } else {
                             chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c\n%s is already connected to someone named %s.\n%c"))))))), .{CHAT_MESSAGE, gtd.*.chat.*.name, name, CHAT_END_OF_COMMAND});
@@ -10070,7 +10072,7 @@ pub export fn get_chat_commands(arg_buddy: [*c]struct_chat_data, arg_buf: [*c]u8
         while (true) {
             switch (@as(c_int, ptc)) {
                 CHAT_NAME_CHANGE => {
-                    chat_name_change(buddy, txt);
+                    buddy = chat_name_change(buddy, txt);
                     break;
                 },
                 CHAT_REQUEST_CONNECTIONS => {
@@ -10177,7 +10179,7 @@ pub export fn get_chat_commands(arg_buddy: [*c]struct_chat_data, arg_buf: [*c]u8
     pop_call();
     return;
 }
-pub export fn chat_name_change(arg_buddy: [*c]struct_chat_data, arg_name: [*c]u8) void {
+pub export fn chat_name_change(arg_buddy: [*c]struct_chat_data, arg_name: [*c]u8) [*c]struct_chat_data {
     var buddy = arg_buddy;
     _ = &buddy;
     var name = arg_name;
@@ -10187,8 +10189,7 @@ pub export fn chat_name_change(arg_buddy: [*c]struct_chat_data, arg_name: [*c]u8
     if (strlen(name) > @as(usize, 20)) {
         chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c\n%s has refused your name change because your name is too long.\n%c"))))))), .{CHAT_MESSAGE, gtd.*.chat.*.name, CHAT_END_OF_COMMAND});
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Refusing connection from %.21s:%d, name too long. (%d characters)"))))))), .{buddy.*.ip, buddy.*.port, strlen(name)});
-        close_chat(buddy, TRUE);
-        return;
+        return close_chat(buddy, TRUE);
     }
     {
         node = gtd.*.chat;
@@ -10196,16 +10197,14 @@ pub export fn chat_name_change(arg_buddy: [*c]struct_chat_data, arg_name: [*c]u8
             if ((node != buddy) and !(strcmp(name, node.*.name) != 0)) {
                 chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c\n%s is already connected to someone named %s.\n%c"))))))), .{CHAT_MESSAGE, gtd.*.chat.*.name, name, CHAT_END_OF_COMMAND});
                 chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Refusing name change from %s@%s:%d, already connected to someone named %s."))))))), .{buddy.*.name, buddy.*.ip, buddy.*.port, name});
-                close_chat(buddy, TRUE);
-                return;
+                return close_chat(buddy, TRUE);
             }
         }
     }
     if (!(strcasecmp(name, "ALL") != 0)) {
         chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c\n%s is an invalid name.\n%c"))))))), .{CHAT_MESSAGE, name, CHAT_END_OF_COMMAND});
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Refusing name change from %s@%s:%d, %s is an invalid name."))))))), .{buddy.*.name, buddy.*.ip, buddy.*.port, name});
-        close_chat(buddy, TRUE);
-        return;
+        return close_chat(buddy, TRUE);
     }
     if (strcmp(name, buddy.*.name) != 0) {
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s changed their name to %s."))))))), .{buddy.*.name, name});
@@ -10216,6 +10215,7 @@ pub export fn chat_name_change(arg_buddy: [*c]struct_chat_data, arg_name: [*c]u8
             buddy.*.name = strdup(name);
         }
     }
+    return buddy;
 }
 pub export fn chat_receive_text_everybody(arg_buddy: [*c]struct_chat_data, arg_txt: [*c]u8) void {
     var buddy = arg_buddy;

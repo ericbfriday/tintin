@@ -7270,7 +7270,7 @@ pub extern fn buffer_info(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, ar
 pub extern fn do_chat(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn process_chat_connections(read_set: [*c]fd_set, write_set: [*c]fd_set, exc_set: [*c]fd_set) void;
 pub fn chat_socket_printf(arg0: anytype, arg_format: [*c]const u8, args: anytype) void { @import("variadics.zig").chat_socket_printf(arg0, arg_format, args); }
-pub extern fn close_chat(buddy: [*c]struct_chat_data, unlink: c_int) void;
+pub extern fn close_chat(buddy: [*c]struct_chat_data, unlink: c_int) [*c]struct_chat_data;
 pub extern fn chat_forward_session(ses: [*c]struct_session, linelog: [*c]u8) void;
 pub extern fn chat_accept(arg1: [*c]u8, arg2: [*c]u8) void;
 pub extern fn chat_call(arg1: [*c]u8, arg2: [*c]u8) void;
@@ -7825,21 +7825,24 @@ pub export fn ssl_negotiate(arg_ses: [*c]struct_session) gnutls_session_t {
     _ = &ssl_ses;
     var ret: c_int = undefined;
     _ = &ret;
-    if (!(ssl_cred != null)) {
+    if (!(global_ssl_cred != null)) {
         _ = gnutls_global_init();
-        _ = gnutls_certificate_allocate_credentials(&ssl_cred);
+        _ = gnutls_certificate_allocate_credentials(&global_ssl_cred);
     }
-    _ = gnutls_init(&ssl_ses, @bitCast(@as(c_int, @as(c_int, 1) << @intCast(@as(c_int, 1)))));
+    if (gnutls_init(&ssl_ses, @bitCast(@as(c_int, @as(c_int, 1) << @intCast(@as(c_int, 1))))) != 0) {
+        show_error(ses, LIST_COMMAND, "#SSL: Failed to initialize GnuTLS.", .{});
+        return null;
+    }
     _ = gnutls_set_default_priority(ssl_ses);
-    _ = gnutls_credentials_set(ssl_ses, GNUTLS_CRD_CERTIFICATE, @ptrCast(@alignCast(ssl_cred)));
+    _ = gnutls_credentials_set(ssl_ses, GNUTLS_CRD_CERTIFICATE, @ptrCast(@alignCast(global_ssl_cred)));
     gnutls_transport_set_ptr(ssl_ses, @ptrFromInt(@as(usize, @intCast(@as(c_long, ses.*.socket)))));
     _ = gnutls_server_name_set(ssl_ses, GNUTLS_NAME_DNS, @ptrCast(@alignCast(ses.*.session_host)), strlen(ses.*.session_host));
     while (true) {
         ret = gnutls_handshake(ssl_ses);
         if (!((ret == -@as(c_int, 28)) or (ret == -@as(c_int, 52)))) break;
     }
-    if (ret != 0) {
-        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SSL: handshake failed error: %s"))))))), .{gnutls_strerror(ret)});
+    if (ret < 0) {
+        tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SSL: GnuTLS handshake failed: %s"))))))), .{gnutls_strerror(ret)});
         gnutls_deinit(ssl_ses);
         return null;
     }
@@ -8105,7 +8108,7 @@ pub extern fn strip_color_strlen(ses: [*c]struct_session, str: [*c]u8) c_int;
 pub extern fn strip_vt102_strstr(str: [*c]u8, buf: [*c]u8, len: [*c]c_int) [*c]u8;
 pub extern fn interpret_vt102_codes(ses: [*c]struct_session, str: [*c]u8, real: c_int) c_int;
 pub extern fn catch_vt102_codes(ses: [*c]struct_session, str: [*c]u8, cplen: c_int) c_int;
-pub var ssl_cred: gnutls_certificate_credentials_t = null;
+var global_ssl_cred: gnutls_certificate_credentials_t = null;
 pub fn ssl_check_cert(arg_ses: [*c]struct_session, arg_ssl_ses: gnutls_session_t) callconv(.c) c_int {
     var ses = arg_ses;
     _ = &ses;
@@ -8237,39 +8240,32 @@ pub export fn do_ssl(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c
     return ses;
 }
 pub fn get_cert_file(arg_ses: [*c]struct_session, arg_result: [*c]u8) callconv(.c) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var result = arg_result;
-    _ = &result;
-    var name: [50000]u8 = undefined;
-    _ = &name;
-    var ptr: [*c]u8 = undefined;
-    _ = &ptr;
-    _ = sprintf(@ptrCast(@alignCast(&name)), "%s_%s", ses.*.session_host, ses.*.session_port);
-    ptr = @ptrCast(@alignCast(&name));
-    while (@as(c_int, ptr.*) != 0) {
-        if (@as(c_int, ptr.*) == @as(c_int, ':')) {
-            (blk: {
-                const ref = &ptr;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = '.';
-        } else if ((((@as(c_int, is_alnum(ptr.*)) != 0) or (@as(c_int, ptr.*) == @as(c_int, '-'))) or (@as(c_int, ptr.*) == @as(c_int, '.'))) or (@as(c_int, ptr.*) == @as(c_int, '_'))) {
-            ptr += 1;
-        } else {
-            return 0;
+    var name: [PATH_SIZE]u8 = undefined;
+    const len = snprintf(&name, name.len, "%s_%s", arg_ses.*.session_host, arg_ses.*.session_port);
+    if (len < 0 or len >= name.len) return 0;
+
+    // Keep using an existing pin under its original filename, including for renewals.
+    var legacy = name;
+    for (name[0..@intCast(len)], 0..) |*ch, i| {
+        if (ch.* == ':') legacy[i] = '.';
+        switch (ch.*) {
+            ':', '.', '-' => ch.* = '_',
+            else => if (is_varchar(ch.*) == 0) return 0,
         }
     }
-    _ = sprintf(result, "%s/ssl/%s.crt", gtd.*.system.*.tt_dir, @as([*c]u8, @ptrCast(@alignCast(&name))));
-    return 1;
+    const dir = gtd.*.system.*.tt_dir;
+    const old_len = snprintf(arg_result, PATH_SIZE, "%s/ssl/%s.crt", dir, &legacy);
+    if (old_len < 0 or old_len >= PATH_SIZE) return 0;
+    if (access(arg_result, F_OK) == 0) return 1;
+    const new_len = snprintf(arg_result, PATH_SIZE, "%s/ssl/%s.crt", dir, &name);
+    return @intFromBool(new_len >= 0 and new_len < PATH_SIZE);
 }
 pub fn load_cert(arg_ses: [*c]struct_session, arg_cert: [*c]gnutls_x509_crt_t) callconv(.c) void {
     var ses = arg_ses;
     _ = &ses;
     var cert = arg_cert;
     _ = &cert;
-    var cert_file: [100000]u8 = undefined;
+    var cert_file: [STRING_SIZE]u8 = undefined;
     _ = &cert_file;
     var fp: [*c]FILE = undefined;
     _ = &fp;
@@ -8285,10 +8281,13 @@ pub fn load_cert(arg_ses: [*c]struct_session, arg_cert: [*c]gnutls_x509_crt_t) c
     }))) == @as(?*anyopaque, null)) {
         return;
     }
-    bptr.size = @truncate(fread(@ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&cert_file))))), 1, STRING_SIZE, fp));
+    bptr.size = @truncate(fread(@ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&cert_file))))), 1, cert_file.len, fp));
     bptr.data = @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&cert_file)))));
     _ = fclose(fp);
-    _ = gnutls_x509_crt_init(cert);
+    if (gnutls_x509_crt_init(cert) != 0) {
+        cert.* = null;
+        return;
+    }
     if (gnutls_x509_crt_import(cert.*, &bptr, GNUTLS_X509_FMT_PEM) != 0) {
         gnutls_x509_crt_deinit(cert.*);
         cert.* = null;
@@ -8309,7 +8308,7 @@ pub fn save_cert(arg_ses: [*c]struct_session, arg_cert: gnutls_x509_crt_t, arg_n
     _ = &fp;
     var len: usize = undefined;
     _ = &len;
-    len = STRING_SIZE;
+    len = buf.len;
     if (gnutls_x509_crt_export(cert, GNUTLS_X509_FMT_PEM, @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&buf))))), &len) != 0) {
         return;
     }

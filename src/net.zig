@@ -7294,7 +7294,7 @@ pub extern fn buffer_info(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, ar
 pub extern fn do_chat(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn process_chat_connections(read_set: [*c]fd_set, write_set: [*c]fd_set, exc_set: [*c]fd_set) void;
 pub fn chat_socket_printf(arg0: anytype, arg_format: [*c]const u8, args: anytype) void { @import("variadics.zig").chat_socket_printf(arg0, arg_format, args); }
-pub extern fn close_chat(buddy: [*c]struct_chat_data, unlink: c_int) void;
+pub extern fn close_chat(buddy: [*c]struct_chat_data, unlink: c_int) [*c]struct_chat_data;
 pub extern fn chat_forward_session(ses: [*c]struct_session, linelog: [*c]u8) void;
 pub extern fn chat_accept(arg1: [*c]u8, arg2: [*c]u8) void;
 pub extern fn chat_call(arg1: [*c]u8, arg2: [*c]u8) void;
@@ -7673,17 +7673,9 @@ pub fn add_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8,
 pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
 pub fn add_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg_format, args))))); }
 pub extern fn copy_nest_node(dst_root: [*c]struct_listroot, dst: [*c]struct_listnode, src: [*c]struct_listnode) void;
-pub const struct_addrinfo = extern struct {
-    ai_flags: c_int = 0,
-    ai_family: c_int = 0,
-    ai_socktype: c_int = 0,
-    ai_protocol: c_int = 0,
-    ai_addrlen: socklen_t = 0,
-    ai_canonname: [*c]u8 = null,
-    ai_addr: [*c]struct_sockaddr = null,
-    ai_next: [*c]struct_addrinfo = null,
-    pub const freeaddrinfo = __root.freeaddrinfo;
-};
+// The address and canonical name fields are reversed on Darwin and Linux.
+const native = @import("std").c;
+pub const struct_addrinfo = native.addrinfo;
 pub export fn connect_mud(arg_ses: [*c]struct_session, arg_host: [*c]u8, arg_port: [*c]u8) c_int {
     var ses = arg_ses;
     _ = &ses;
@@ -7709,19 +7701,19 @@ pub export fn connect_mud(arg_ses: [*c]struct_session, arg_host: [*c]u8, arg_por
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#CONNECT: THE PORT {%s} SHOULD BE A NUMBER."))))))), .{port});
         return -@as(c_int, 1);
     }
-    static_local_hints.hints.ai_family = AF_INET;
-    static_local_hints.hints.ai_protocol = IPPROTO_TCP;
-    static_local_hints.hints.ai_socktype = SOCK_STREAM;
+    static_local_hints.hints.family = AF_INET;
+    static_local_hints.hints.protocol = IPPROTO_TCP;
+    static_local_hints.hints.socktype = SOCK_STREAM;
     @"error" = getaddrinfo(host, port, &static_local_hints.hints, &address);
     if (@"error" != 0) {
-        static_local_hints.hints.ai_family = AF_INET6;
+        static_local_hints.hints.family = AF_INET6;
         @"error" = getaddrinfo(host, port, &static_local_hints.hints, &address);
         if (@"error" != 0) {
             tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SESSION '%s' COULD NOT CONNECT - UNKNOWN HOST."))))))), .{ses.*.name});
             return -@as(c_int, 1);
         }
     }
-    sock = socket(address.*.ai_family, address.*.ai_socktype, address.*.ai_protocol);
+    sock = socket(address.*.family, address.*.socktype, address.*.protocol);
     if (sock < @as(c_int, 0)) {
         syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("connect_mud: socket"))))))), .{});
         freeaddrinfo(address);
@@ -7730,18 +7722,25 @@ pub export fn connect_mud(arg_ses: [*c]struct_session, arg_host: [*c]u8, arg_por
     optval = 1;
     if (setsockopt(sock, SOL_SOCKET, SO_KEEPALIVE, @ptrCast(@alignCast(&optval)), @truncate(@sizeOf(@TypeOf(optval)))) < @as(c_int, 0)) {
         syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("connect_mud: setsockopt:"))))))), .{});
+    } else {
+        optval = 300;
+        _ = setsockopt(sock, IPPROTO_TCP, TCP_KEEPIDLE, @ptrCast(@alignCast(&optval)), @truncate(@sizeOf(@TypeOf(optval))));
+        optval = 10;
+        _ = setsockopt(sock, IPPROTO_TCP, native.TCP.KEEPINTVL, @ptrCast(@alignCast(&optval)), @truncate(@sizeOf(@TypeOf(optval))));
+        optval = 5;
+        _ = setsockopt(sock, IPPROTO_TCP, native.TCP.KEEPCNT, @ptrCast(@alignCast(&optval)), @truncate(@sizeOf(@TypeOf(optval))));
     }
     if (gts.*.connect_retry == @as(c_ulonglong, 0)) {
-        ses.*.connect_error = connect(sock, address.*.ai_addr, address.*.ai_addrlen);
+        ses.*.connect_error = connect(sock, @ptrCast(address.*.addr), address.*.addrlen);
     }
-    if (fcntl(sock, F_SETFL, O_NONBLOCK | O_NONBLOCK) == -@as(c_int, 1)) {
+    if (fcntl(sock, F_SETFL, O_NONBLOCK) == -@as(c_int, 1)) {
         syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("connect_mud: fcntl O_NDELAY|O_NONBLOCK"))))))), .{});
         _ = close(sock);
         freeaddrinfo(address);
         return -@as(c_int, 1);
     }
     if (gts.*.connect_retry != 0) {
-        ses.*.connect_error = connect(sock, address.*.ai_addr, address.*.ai_addrlen);
+        ses.*.connect_error = connect(sock, @ptrCast(address.*.addr), address.*.addrlen);
         if (ses.*.connect_error != 0) {
             ses.*.connect_error = wait_on_connect(ses, sock, ses.*.connect_error);
         }
@@ -7754,7 +7753,7 @@ pub export fn connect_mud(arg_ses: [*c]struct_session, arg_host: [*c]u8, arg_por
         freeaddrinfo(address);
         return 0;
     }
-    @"error" = getnameinfo(address.*.ai_addr, address.*.ai_addrlen, @ptrCast(@alignCast(&ip)), 100, null, 0, NI_NUMERICHOST);
+    @"error" = getnameinfo(@ptrCast(address.*.addr), address.*.addrlen, @ptrCast(@alignCast(&ip)), 100, null, 0, NI_NUMERICHOST);
     if (@"error" != 0) {
         syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("connect_mud: getnameinfo:"))))))), .{});
     } else {
@@ -17383,7 +17382,7 @@ pub const SOCK_SEQPACKET = @as(c_int, 5);
 pub const SO_DEBUG = @as(c_int, 0x0001);
 pub const SO_ACCEPTCONN = @as(c_int, 0x0002);
 pub const SO_REUSEADDR = @as(c_int, 0x0004);
-pub const SO_KEEPALIVE = @as(c_int, 0x0008);
+pub const SO_KEEPALIVE: c_int = native.SO.KEEPALIVE;
 pub const SO_DONTROUTE = @as(c_int, 0x0010);
 pub const SO_BROADCAST = @as(c_int, 0x0020);
 pub const SO_USELOOPBACK = @as(c_int, 0x0040);
@@ -17402,7 +17401,7 @@ pub const SO_SNDLOWAT = @as(c_int, 0x1003);
 pub const SO_RCVLOWAT = @as(c_int, 0x1004);
 pub const SO_SNDTIMEO = @as(c_int, 0x1005);
 pub const SO_RCVTIMEO = @as(c_int, 0x1006);
-pub const SO_ERROR = @as(c_int, 0x1007);
+pub const SO_ERROR: c_int = native.SO.ERROR;
 pub const SO_TYPE = @as(c_int, 0x1008);
 pub const SO_LABEL = @as(c_int, 0x1010);
 pub const SO_PEERLABEL = @as(c_int, 0x1011);
@@ -17442,7 +17441,8 @@ pub const CONNECT_RESUME_ON_READ_WRITE = @as(c_int, 0x1);
 pub const CONNECT_DATA_IDEMPOTENT = @as(c_int, 0x2);
 pub const CONNECT_DATA_AUTHENTICATED = @as(c_int, 0x4);
 pub const SONPX_SETOPTSHUT = @as(c_int, 0x000000001);
-pub const SOL_SOCKET = __helpers.promoteIntLiteral(c_int, 0xffff, .hex);
+pub const SOL_SOCKET: c_int = native.SOL.SOCKET;
+const TCP_KEEPIDLE = if (@import("builtin").os.tag.isDarwin()) native.TCP.KEEPALIVE else native.TCP.KEEPIDLE;
 pub const AF_UNSPEC = @as(c_int, 0);
 pub const AF_UNIX = @as(c_int, 1);
 pub const AF_LOCAL = AF_UNIX;
@@ -17475,7 +17475,7 @@ pub const AF_NDRV = @as(c_int, 27);
 pub const AF_ISDN = @as(c_int, 28);
 pub const AF_E164 = AF_ISDN;
 pub const pseudo_AF_KEY = @as(c_int, 29);
-pub const AF_INET6 = @as(c_int, 30);
+pub const AF_INET6: c_int = native.AF.INET6;
 pub const AF_NATM = @as(c_int, 31);
 pub const AF_SYSTEM = @as(c_int, 32);
 pub const AF_NETBIOS = @as(c_int, 33);
@@ -18868,7 +18868,7 @@ pub const O_RDWR = @as(c_int, 0x0002);
 pub const O_ACCMODE = @as(c_int, 0x0003);
 pub const FREAD = @as(c_int, 0x00000001);
 pub const FWRITE = @as(c_int, 0x00000002);
-pub const O_NONBLOCK = @as(c_int, 0x00000004);
+pub const O_NONBLOCK: c_int = @bitCast(@import("std").posix.O{ .NONBLOCK = true });
 pub const O_APPEND = @as(c_int, 0x00000008);
 pub const O_SYNC = @as(c_int, 0x0080);
 pub const O_SHLOCK = @as(c_int, 0x00000010);
@@ -19051,7 +19051,7 @@ pub const AI_UNUSABLE = __helpers.promoteIntLiteral(c_int, 0x10000000, .hex);
 pub const NI_MAXHOST = @as(c_int, 1025);
 pub const NI_MAXSERV = @as(c_int, 32);
 pub const NI_NOFQDN = @as(c_int, 0x00000001);
-pub const NI_NUMERICHOST = @as(c_int, 0x00000002);
+pub const NI_NUMERICHOST: c_int = @bitCast(native.NI{ .NUMERICHOST = true });
 pub const NI_NAMEREQD = @as(c_int, 0x00000004);
 pub const NI_NUMERICSERV = @as(c_int, 0x00000008);
 pub const NI_NUMERICSCOPE = @as(c_int, 0x00000100);

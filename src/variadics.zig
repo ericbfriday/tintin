@@ -287,9 +287,9 @@ pub fn chat_printf(format: [*c]const u8, args: anytype) void {
     if (gtd.*.chat == null) {
         return;
     }
-    // C truncates at BUFFER_SIZE / 3
-    var buf: [50000 / 3]u8 = undefined;
-    const len = @call(.auto, snprintf, .{ &buf[0], buf.len, format } ++ promoteTuple(args));
+    // C truncates at BUFFER_SIZE / 4 (2.02.62)
+    var buf: [missing.BUFFER_SIZE]u8 = undefined;
+    const len = @call(.auto, snprintf, .{ &buf[0], @as(usize, buf.len / 4), format } ++ promoteTuple(args));
     if (len <= 0) {
         return;
     }
