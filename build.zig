@@ -32,7 +32,6 @@ pub fn build(b: *std.Build) void {
     };
 
     const src_files = &.{
-        "src/missing_variadics.c",
         "src/missing_goto.c",
         "src/darwin_shim.c",
     };
@@ -59,6 +58,17 @@ pub fn build(b: *std.Build) void {
     banner_mod.link_libc = true;
     const banner_zig = b.addObject(.{ .name = "banner_zig", .root_module = banner_mod });
     exe.root_module.addObject(banner_zig);
+    const missing_variadics_mod = b.createModule(.{
+        .root_source_file = b.path("src/missing_variadics.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    missing_variadics_mod.addCMacro("_GNU_SOURCE", "1");
+    missing_variadics_mod.addIncludePath(b.path("src"));
+    missing_variadics_mod.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
+    missing_variadics_mod.link_libc = true;
+    const missing_variadics_zig = b.addObject(.{ .name = "missing_variadics_zig", .root_module = missing_variadics_mod });
+    exe.root_module.addObject(missing_variadics_zig);
     const base_mod = b.createModule(.{
         .root_source_file = b.path("src/base.zig"),
         .target = target,
