@@ -411,17 +411,20 @@ pub fn build(b: *std.Build) void {
     const missing_goto_zig = b.addObject(.{ .name = "missing_goto_zig", .root_module = missing_goto_mod });
     exe.root_module.addObject(missing_goto_zig);
 
-    const darwin_shim_mod = b.createModule(.{
-        .root_source_file = b.path("src/darwin_shim.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    darwin_shim_mod.addCMacro("_GNU_SOURCE", "1");
-    darwin_shim_mod.addIncludePath(b.path("src"));
-    darwin_shim_mod.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
-    darwin_shim_mod.link_libc = true;
-    const darwin_shim_zig = b.addObject(.{ .name = "darwin_shim_zig", .root_module = darwin_shim_mod });
-    exe.root_module.addObject(darwin_shim_zig);
+    // Darwin supplies these libc symbols natively. The shim uses ELF preinit.
+    if (!target.result.os.tag.isDarwin()) {
+        const darwin_shim_mod = b.createModule(.{
+            .root_source_file = b.path("src/darwin_shim.zig"),
+            .target = target,
+            .optimize = optimize,
+        });
+        darwin_shim_mod.addCMacro("_GNU_SOURCE", "1");
+        darwin_shim_mod.addIncludePath(b.path("src"));
+        darwin_shim_mod.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
+        darwin_shim_mod.link_libc = true;
+        const darwin_shim_zig = b.addObject(.{ .name = "darwin_shim_zig", .root_module = darwin_shim_mod });
+        exe.root_module.addObject(darwin_shim_zig);
+    }
     const msdp_mod = b.createModule(.{
         .root_source_file = b.path("src/msdp.zig"),
         .target = target,

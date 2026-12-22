@@ -7617,8 +7617,14 @@ pub fn main(arg_argc: c_int, arg_argv: [*c][*c]u8) callconv(.c) c_int {
     _ = &i;
     var greeting: c_int = 0;
     _ = &greeting;
-    var arg: [50000]u8 = undefined;
-    _ = &arg;
+    // The larger script buffers need extra stack space on deeply nested calls.
+    var limits: struct_rlimit = undefined;
+    if (getrlimit(RLIMIT_STACK, &limits) == 0 and limits.rlim_cur < RLIMIT_SIZE) {
+        limits.rlim_cur = @min(limits.rlim_max, RLIMIT_SIZE);
+        if (setrlimit(RLIMIT_STACK, &limits) != 0) perror("setrlimit: failed to increase stack size");
+    }
+    _ = setvbuf(stdout(), null, _IOFBF, 16 * 1024);
+
     const sig_err = @as(?*align(1) const fn (c_int) callconv(.c) void, @ptrFromInt(@import("std").math.maxInt(usize)));
     if (signal(SIGTERM, trap_handler) == sig_err) {
         syserr_fatal(-@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("signal SIGTERM"))))))));
@@ -7651,17 +7657,6 @@ pub fn main(arg_argc: c_int, arg_argv: [*c][*c]u8) callconv(.c) c_int {
         const raw_ptr = @as(?*anyopaque, @ptrFromInt(@as(usize, 1)));
         break :blk @as(*const ?*const fn (c_int) callconv(.c) void, @ptrCast(&raw_ptr)).*;
     });
-    {
-        c = 0;
-        while (c < argc) : (c += 1) {
-            if (c != 0) {
-                _ = cat_sprintf(@ptrCast(@alignCast(&arg)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" %s"))))))), argv[@as(usize, @intCast(c))]);
-            }
-            {
-                _ = strcpy(@ptrCast(@alignCast(&arg)), argv[@as(c_int, 0)]);
-            }
-        }
-    }
     if (argc > @as(c_int, 1)) {
         while ((blk: {
             const tmp = getopt(argc, argv, "a: e: g G h l H M:: r: R:: s t: T v V");
@@ -7836,7 +7831,7 @@ pub fn main(arg_argc: c_int, arg_argv: [*c][*c]u8) callconv(.c) c_int {
         }
         {
             i = 3;
-            while (i <= optind) : (i += 1) {
+            while (i <= optind and i + 1 < gtd_p.vars.len) : (i += 1) {
                 {
                     if (gtd_p.vars[@as(usize, @intCast(i + @as(c_int, 1)))] != null) {
                         free(@ptrCast(@alignCast(gtd_p.vars[@as(usize, @intCast(i + @as(c_int, 1)))])));
@@ -7845,30 +7840,36 @@ pub fn main(arg_argc: c_int, arg_argv: [*c][*c]u8) callconv(.c) c_int {
                 }
             }
         }
-        arg[@as(c_int, 0)] = 0;
-        {
-            i = optind + @as(c_int, 1);
-            while (i < argc) : (i += 1) {
-                if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&arg))).*) != 0) {
-                    _ = strcat(@ptrCast(@alignCast(&arg)), " ");
-                }
-                _ = strcat(@ptrCast(@alignCast(&arg)), argv[@as(usize, @intCast(i))]);
-                if (i < @as(c_int, 100)) {
-                    {
-                        if (gtd_p.vars[@as(usize, @intCast(i + @as(c_int, 1)))] != null) {
-                            free(@ptrCast(@alignCast(gtd_p.vars[@as(usize, @intCast(i + @as(c_int, 1)))])));
-                        }
-                        gtd_p.vars[@as(usize, @intCast(i + @as(c_int, 1)))] = strdup(argv[@as(usize, @intCast(i))]);
-                    }
-                }
+        // Size the joined PROGRAM START arguments from argv, including separators.
+        var capacity: usize = 1;
+        i = optind + 1;
+        while (i < argc) : (i += 1) capacity += strlen(argv[@intCast(i)]) + 1;
+        const arg: [*c]u8 = @ptrCast(malloc(capacity) orelse return 1);
+        defer free(arg);
+        var used: usize = 0;
+        i = optind + 1;
+        while (i < argc) : (i += 1) {
+            const value = argv[@intCast(i)];
+            const len = strlen(value);
+            if (used != 0) {
+                arg[used] = ' ';
+                used += 1;
+            }
+            @memcpy(arg[used..][0..len], value[0..len]);
+            used += len;
+            const slot: usize = @intCast(i + 1);
+            if (slot < gtd_p.vars.len) {
+                free(gtd_p.vars[slot]);
+                gtd_p.vars[slot] = strdup(value);
             }
         }
+        arg[used] = 0;
         if (!((greeting & STARTUP_FLAG_ARGUMENT) != 0)) {
             {
                 if (gtd_p.vars[0] != null) {
                     free(@ptrCast(@alignCast(gtd_p.vars[0])));
                 }
-                gtd_p.vars[0] = strdup(@ptrCast(@alignCast(&arg)));
+                gtd_p.vars[0] = strdup(arg);
             }
         }
     }

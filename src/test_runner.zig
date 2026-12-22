@@ -32,7 +32,7 @@ pub const missing_regex = @import("missing_regex.zig");
 pub const missing_sort = @import("missing_sort.zig");
 pub const missing_variadics = @import("missing_variadics.zig");
 pub const missing_goto = @import("missing_goto.zig");
-pub const darwin_shim = @import("darwin_shim.zig");
+
 pub const msdp = @import("msdp.zig");
 pub const nest = @import("nest.zig");
 pub const net = @import("net.zig");
@@ -100,8 +100,9 @@ test {
     _ = missing_sort;
     _ = missing_variadics;
     _ = missing_goto;
-    _ = darwin_shim;
-    _ = &darwin_shim.init_darwin_shim_entry;
+    if (!@import("builtin").os.tag.isDarwin()) {
+        _ = &@import("darwin_shim.zig").init_darwin_shim_entry;
+    }
     _ = msdp;
     _ = nest;
     _ = net;

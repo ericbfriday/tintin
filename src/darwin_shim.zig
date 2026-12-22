@@ -3,8 +3,7 @@
 // The translate-c modules were generated against Darwin headers and reference
 // the Darwin libc symbols __stdoutp, __error, __tolower, __toupper, __maskrune
 // and the _DefaultRuneLocale rune table.  This module supplies them on Linux by
-// delegating to the glibc <stdio.h> / <errno.h> / <ctype.h> equivalents.  Like
-// the C original it has no target gate and is compiled unconditionally.
+// delegating to the glibc <stdio.h> / <errno.h> / <ctype.h> equivalents.
 
 const std = @import("std");
 

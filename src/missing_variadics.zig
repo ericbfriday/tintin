@@ -146,7 +146,7 @@ extern "c" fn atoi(s: [*c]const u8) c_int;
 extern "c" fn strcasecmp(a: [*c]const u8, b: [*c]const u8) c_int;
 extern "c" fn atof(s: [*c]const u8) f64;
 extern "c" fn __error() [*c]c_int;
-extern "c" var stdout: [*c]FILE;
+extern fn puts_stdout(row: c_int, col: c_int, str: [*c]u8, prompt: c_int) void;
 
 // ------------------------------------------------------------------
 // globals defined in main.zig / draw.zig / command.zig
@@ -713,7 +713,7 @@ pub export fn print_stdout(row: c_int, col: c_int, format: [*c]const u8, ...) vo
             gtd.*.flags |= missing.TINTIN_FLAG_DISPLAYUPDATE;
         }
 
-        _ = fputs(buffer, stdout);
+        _ = fputs(buffer, missing.stdout());
 
         if (row != 0 and col != 0) {
             set_line_screen(gtd.*.ses, buffer, row, col);
@@ -735,7 +735,7 @@ pub export fn input_printf(format: [*c]const u8, ...) void {
     if (vasprintf(&buf, format, &args) == -1) {
         syserr_printf(gtd.*.ses, cstr("input_printf(%s): vasprintf:"), format);
     } else {
-        print_stdout(0, 0, cstr("%s"), buf);
+        puts_stdout(0, 0, buf, 1);
 
         free(buf);
     }
