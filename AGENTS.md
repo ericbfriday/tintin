@@ -16,16 +16,17 @@
 *   **Zig 0.16.x** — do NOT use 0.17+: `@cImport` (used by 11 modules) was removed in 0.17
 *   **PCRE2** (`libpcre2-dev` / `pcre2`) — build.zig links `pcre2-8`
 *   **Zlib** (`zlib1g-dev` / `zlib`)
+*   **Zstd** (`libzstd-dev` / `zstd`)
 *   **GnuTLS** (`libgnutls28-dev` / `gnutls`)
 
 On macOS (Homebrew):
 ```bash
-brew install pcre2 zlib gnutls zig@0.16
+brew install pcre2 zlib zstd gnutls zig@0.16
 ```
 
 On Linux (Ubuntu/Debian):
 ```bash
-sudo apt-get install libpcre2-dev zlib1g-dev libgnutls28-dev
+sudo apt-get install libpcre2-dev zlib1g-dev libzstd-dev libgnutls28-dev
 ```
 
 ### Building
@@ -57,10 +58,10 @@ zig build test                           # compile/link test of all modules
 
 The core engine, network stack, parser, and scripting engine are translated to Zig. Build and tests pass on Ubuntu 22.04 + Zig 0.16.0.
 
-*   **Variadic bridge:** `src/variadics.zig` implements all 33 variadic wrappers (23 forward to the C-ABI implementations in `missing_variadics.c` / `command.zig` / `nest.zig`; 10 chat/port/msdp/arachnos functions ported from upstream). Zig callers reach it via local `pub fn` wrappers in each module.
+*   **Variadic bridge:** `src/variadics.zig` supplies wrappers for calls across Zig modules. The C-ABI implementations live in Zig, including `src/missing_variadics.zig`, `src/command.zig` and `src/nest.zig`.
 *   **Struct ABI invariant:** the raw translate-c files embed a Darwin-sized `struct termios` (72B) while glibc's is 60B; `tintin.h` carries `zig_abi_pad_tintin[8]`/`zig_abi_pad_session[8]` so C and `@cImport` layouts match the frozen Zig layouts. Any change to a shared struct must keep offsets aligned (audit with a generated offsetof comparison).
-*   **Remaining C:** `missing_variadics.c` (17 functions, now shadowed by the Zig wrappers), `missing_goto.c`, `darwin_shim.c` (supplies Darwin libc symbols on Linux). (`missing_sort.c` was ported to `src/missing_sort.zig` in e16debb.)
-*   **Remaining work:** make the tree compile under Zig 0.17 (see `variadics.zig`); port the remaining C files; port the 2.02.62 upstream delta (manifest: `docs/agents/port-2.02.62.md`); keep `master` synced with upstream scandum/tintin.
+*   **Remaining C:** No C implementation files remain in `src/`. The build links Zig objects with libc and system libraries. The non-Darwin compatibility shim in `src/darwin_shim.zig` supplies Darwin symbols on Linux.
+*   **Remaining work:** Finish and verify upstream 2.02.62 parity against `f640973`. See `docs/agents/migration-plan.md` for progress and `docs/agents/port-2.02.62.md` for the original manifest. Keep the shared ABI stable.
 
 ### Conversion Strategy
 
@@ -71,7 +72,7 @@ The core engine, network stack, parser, and scripting engine are translated to Z
 
 ## Project Structure
 
-*   **`src/`**: Zig implementation + remaining C files; `tintin.h` is the C/Zig ABI contract.
+*   **`src/`**: Zig implementation and C headers; `tintin.h` is the C/Zig ABI contract.
 *   **`build.zig`**: build configuration (per-module objects, C flags, `_GNU_SOURCE` macro).
 *   **`tests/`**: black-box `.tin` test scripts + `run_tests.sh`.
 *   **`docs/`**: Documentation files (HTML and text).

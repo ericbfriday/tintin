@@ -27,7 +27,7 @@ and the progress log.
 1. No `.c` files in `src/` (shims included) — `build.zig` compiles zero C sources.
 2. Upstream parity: `git diff <fork>..upstream/master -- src/*.c` has no unported
    semantic change (license-header churn excluded).
-3. `zig build`, `zig build test`, `bash tests/run_tests.sh` green on Zig 0.17.1.
+3. `zig build`, `zig build test`, `bash tests/run_tests.sh` green on the project toolchain, Zig 0.16.x.
 4. `AGENTS.md` "Remaining C / Remaining work" reflects the end state.
 
 Idiomatic refactoring of the translate-c output (1.3M lines) is **out of scope**
@@ -117,9 +117,30 @@ re-run the offsetof audit described in the manifest.
   children stop at 100 requests per turn — cap concurrency at 4 and tell children
   to batch tool calls; resume a stopped child with a thread message rather than
   restarting (its worktree keeps the uncommitted work).
-* Known pre-existing defects, queued for chunk 10 (both reproduce at the
-  pre-migration base): `#if {"abc" =~ "b"}` never takes the true branch;
-  `#format {x} {%64}` hangs.
-* Also owed to chunk 10: `puts_stdout` at the `input_printf` call site
-  (now in missing_variadics.zig); `math.c` delta (~29 lines, SIGFPE fix);
-  the `#buffer` changes folded into chunk 7 should be reviewed for scope.
+
+### Recovery and integration on Zig 0.16.0
+
+* Wave 2 merged as `e6fc402`. Chunk 3 uses the pointer-based trigger mask API
+  from `f640973`.
+* `e150777` fixes Zig 0.16 array indexing through C pointers. On Linux the
+  executable and test runner use LLVM with LLD to avoid the linker crash.
+* `f95465e` integrates the first part of chunk 9, including the event table,
+  `init_events` and command sort validation.
+* `f5cac6d` raises the soft stack limit within the hard limit, sizes the
+  startup argument buffer from argv, routes input through `puts_stdout` and
+  excludes the ELF shim on Darwin. Linux smoke probes passed with 110 extra
+  arguments and with one 52,000-byte argument. macOS remains untested.
+* `06477b5` completes chunk 5. The new test covers per-list ignore masks,
+  restoration, event suppression and flushing on the next pulse.
+* `f144a23` ports the math changes and fixes the malformed `%64` format loop.
+  Upstream pattern comparison uses `"abc" == "%*b%*"`. The previously reported
+  `=~` and `!~` examples use unsupported syntax.
+* At `f144a23`, `zig build`, `zig build test` and all ten scripts in
+  `bash tests/run_tests.sh` pass on Linux with Zig 0.16.0.
+
+### Open work
+
+Finish the remaining chunk 9 data and validation commands. Complete chunk 10
+including nested variables, classes, chat, networking, TLS, diagnostics and
+input handling. Review buffer sizes, check shared struct offsets, and compare
+the remaining semantic changes against `f640973` before claiming parity.
