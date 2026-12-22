@@ -1,0 +1,56 @@
+#nop Chunk 10 (2.02.62) regression: get_nest_size family, non-variadic
+#nop set_nest_node/add_nest_node, destroy_class.
+
+#var t {{a}{1}{b}{2}{c}{{x}{9}{y}{8}}}
+#showme {SIZE ROOT: &t[]}
+#showme {SIZE NESTED: &t[c][]}
+#showme {SIZE LEAF: &t[a][]}
+#showme {SIZE REGEX: &t[%*]}
+#showme {SIZE RANGE: &t[1..2]}
+#showme {INDEX B: &t[b]}
+#showme {INDEX MISSING: &t[zz]}
+#showme {KEYS ROOT: *t[]}
+#showme {KEYS NESTED: *t[c][]}
+#showme {KEYS REGEX: *t[%*]}
+#showme {KEYS RANGE: *t[1..2]}
+#showme {KEYS REVRANGE: *t[-1..-2]}
+#showme {KEY LEAF: *t[b]}
+#showme {VALS REGEX: $t[{a|b}]}
+#showme {VALS RANGE: $t[2..1]}
+#showme {VAL NESTED: $t[c][y]}
+
+#var empty {}
+#showme {EMPTY SIZE: &empty[] RANGE: &empty[1..2]}
+
+#nop set_nest_node via #list / #var with literal % (must not be a format)
+#list l create {{a%sb}{c%%d}{e}}
+#list l add {f%dg}
+#showme {LIST: $l[1]|$l[2]|$l[3]|$l[4] SIZE &l[]}
+#var t[c][z] {50%}
+#showme {SET NESTED: $t[c][z]}
+
+#nop add_nest_node via #cat
+#var cv {p%s}
+#cat cv {q%d}
+#showme {CAT: $cv}
+#cat cn[k] {r%%}
+#showme {CAT NESTED: $cn[k]}
+
+#nop destroy_class: CLASS DESTROYED fires once, open class gets closed first
+#event {CLASS DESTROYED} {#showme {EVT DESTROYED %0}}
+#event {CLASS DEACTIVATED dc} {#showme {EVT DEACTIVATED %0}}
+#class dc open
+#alias dcalias {nop}
+#class dc kill
+#class dc kill
+#showme {KILLED TWICE DONE}
+#class keep open
+#class dc3 open
+#class dc3 kill
+#alias after_kill {nop}
+#class keep list
+#class dc2 create
+#alias {dc2alias} {nop} {5}
+#class dc2 kill
+
+#end

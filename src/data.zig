@@ -6866,8 +6866,8 @@ pub const struct_listroot = extern struct {
     pub const get_nest_node_key = __root.get_nest_node_key;
     pub const get_nest_node_val = __root.get_nest_node_val;
     pub const get_nest_index = __root.get_nest_index;
-    pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
-    pub fn add_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg_format, args))))); }
+    pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg2))))); }
+    pub fn add_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg2))))); }
     pub const copy_nest_node = __root.copy_nest_node;
     pub const node = __root.show_node;
     pub const root = __root.search_nest_root;
@@ -7304,6 +7304,7 @@ pub extern fn chat_uninitialize(arg1: [*c]u8, arg2: [*c]u8) void;
 pub extern fn chat_who(arg1: [*c]u8, arg2: [*c]u8) void;
 pub extern fn chat_zap(arg1: [*c]u8, arg2: [*c]u8) void;
 pub extern fn clear_class(ses: [*c]struct_session, group: [*c]struct_listnode) void;
+pub extern fn destroy_class(ses: [*c]struct_session, group: [*c]struct_listnode) void;
 pub extern fn init_commands() void;
 pub extern fn do_cursor(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn inputline_cur_row() c_int;
@@ -7696,7 +7697,7 @@ pub export fn delete_node(arg_ses: [*c]struct_session, arg_type: c_int, arg_node
     while (true) {
         switch (@"type") {
             LIST_CLASS => {
-                clear_class(ses, node);
+                destroy_class(ses, node);
                 if (node.*.unnamed_0.data != null) {
                     free(@ptrCast(@alignCast(node.*.unnamed_0.data)));
                 }
@@ -7723,19 +7724,6 @@ pub export fn delete_node(arg_ses: [*c]struct_session, arg_type: c_int, arg_node
         break;
     }
     _ = insert_index_list(gtd.*.dispose_list, node, gtd.*.dispose_list.*.used);
-    if (!((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0)) {
-        while (true) {
-            switch (@"type") {
-                LIST_CLASS => {
-                    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 4)), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLASS DESTROYED"))))))))))))), .{node.*.arg1});
-                    _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 4)), 1, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLASS DESTROYED %s"))))))))))))), .{node.*.arg1, node.*.arg1});
-                    break;
-                },
-                else => {},
-            }
-            break;
-        }
-    }
 }
 pub export fn delete_regex_node(arg_node: [*c]struct_listnode) void {
     var node = arg_node;
@@ -8609,8 +8597,8 @@ pub extern fn view_nest_node_json(node: [*c]struct_listnode, str_result: [*c][*c
 pub extern fn view_nest_node(node: [*c]struct_listnode, str_result: [*c][*c]u8, nest: c_int, initialize: c_int, color: c_int) void;
 pub fn set_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node_ses(arg0, arg1, arg_format, args))))); }
 pub fn add_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node_ses(arg0, arg1, arg_format, args))))); }
-pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
-pub fn add_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg_format, args))))); }
+pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg2))))); }
+pub fn add_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg2))))); }
 pub extern fn copy_nest_node(dst_root: [*c]struct_listroot, dst: [*c]struct_listnode, src: [*c]struct_listnode) void;
 pub extern fn connect_mud(ses: [*c]struct_session, host: [*c]u8, port: [*c]u8) c_int;
 pub extern fn write_line_mud(ses: [*c]struct_session, line: [*c]u8, size: c_int) void;

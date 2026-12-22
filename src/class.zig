@@ -6870,8 +6870,8 @@ pub const struct_listroot = extern struct {
     pub const get_nest_node_key = __root.get_nest_node_key;
     pub const get_nest_node_val = __root.get_nest_node_val;
     pub const get_nest_index = __root.get_nest_index;
-    pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
-    pub fn add_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg_format, args))))); }
+    pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg2))))); }
+    pub fn add_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg2))))); }
     pub const copy_nest_node = __root.copy_nest_node;
     pub const node = __root.show_node;
     pub const root = __root.search_nest_root;
@@ -7354,6 +7354,16 @@ pub export fn clear_class(arg_ses: [*c]struct_session, arg_group: [*c]struct_lis
         }
     }
 }
+pub export fn destroy_class(ses: [*c]struct_session, group: [*c]struct_listnode) void {
+    clear_class(ses, group);
+    if ((ses.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) == 0) {
+        if (atoi(group.*.arg3) != 0) {
+            _ = class_close(ses, group, null, null);
+        }
+        _ = check_all_events(ses, EVENT_FLAG_CLASS, 0, 1, @constCast("CLASS DESTROYED"), .{group.*.arg1});
+        _ = check_all_events(ses, EVENT_FLAG_CLASS, 1, 1, @constCast("CLASS DESTROYED %s"), .{group.*.arg1, group.*.arg1});
+    }
+}
 pub extern fn init_commands() void;
 pub extern fn do_cursor(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn inputline_cur_row() c_int;
@@ -7694,8 +7704,8 @@ pub extern fn view_nest_node_json(node: [*c]struct_listnode, str_result: [*c][*c
 pub extern fn view_nest_node(node: [*c]struct_listnode, str_result: [*c][*c]u8, nest: c_int, initialize: c_int, color: c_int) void;
 pub fn set_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node_ses(arg0, arg1, arg_format, args))))); }
 pub fn add_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node_ses(arg0, arg1, arg_format, args))))); }
-pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
-pub fn add_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg_format, args))))); }
+pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg2))))); }
+pub fn add_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg2))))); }
 pub extern fn copy_nest_node(dst_root: [*c]struct_listroot, dst: [*c]struct_listnode, src: [*c]struct_listnode) void;
 pub extern fn connect_mud(ses: [*c]struct_session, host: [*c]u8, port: [*c]u8) c_int;
 pub extern fn write_line_mud(ses: [*c]struct_session, line: [*c]u8, size: c_int) void;
@@ -8180,15 +8190,19 @@ pub export fn class_close(arg_ses: [*c]struct_session, arg_node: [*c]struct_list
         }
     }
     if (atoi(node.*.arg3) == @as(c_int, 0)) {
-        show_message(ses, LIST_CLASS, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#CLASS {%s} IS ALREADY CLOSED."))))))), .{arg1});
+        show_message(ses, LIST_CLASS, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#CLASS {%s} IS ALREADY CLOSED."))))))), .{node.*.arg1});
     } else {
-        show_message(ses, LIST_CLASS, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#CLASS {%s} HAS BEEN CLOSED."))))))), .{arg1});
-        _ = update_node_list(@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_CLASS], arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("0"))))))), node.*.arg4);
-        if (!(strcmp(ses.*.group, arg1) != 0)) {
+        show_message(ses, LIST_CLASS, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#CLASS {%s} HAS BEEN CLOSED."))))))), .{node.*.arg1});
+        // destroy_class() closes a node that delete_node() already unlinked;
+        // upstream's unconditional update_node_list() would resurrect it.
+        if (search_node_list(@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_CLASS], node.*.arg1) == node) {
+            _ = update_node_list(@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_CLASS], node.*.arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("0"))))))), node.*.arg4);
+        }
+        if (!(strcmp(ses.*.group, node.*.arg1) != 0)) {
             _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 4)), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLASS DEACTIVATED"))))))), .{ses.*.group});
             _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 4)), 1, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLASS DEACTIVATED %s"))))))), .{ses.*.group, ses.*.group});
-            node = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_CLASS][0].list[@as(c_int, 0)];
-            if (atoi(node.*.arg3) != 0) {
+            node = if (@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_CLASS].*.used > 0) @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_CLASS][0].list[@as(c_int, 0)] else null;
+            if ((node != null) and (atoi(node.*.arg3) != 0)) {
                 {
                     if (ses.*.group != null) {
                         free(@ptrCast(@alignCast(ses.*.group)));
@@ -8197,7 +8211,7 @@ pub export fn class_close(arg_ses: [*c]struct_session, arg_node: [*c]struct_list
                 }
                 show_message(ses, LIST_CLASS, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#CLASS {%s} HAS BEEN ACTIVATED."))))))), .{node.*.arg1});
                 _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 4)), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLASS ACTIVATED"))))))), .{node.*.arg1});
-                _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 4)), 1, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLASS ACTIVATED %s"))))))), .{arg1, arg1});
+                _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 4)), 1, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CLASS ACTIVATED %s"))))))), .{node.*.arg1, node.*.arg1});
             } else {
                 {
                     if (ses.*.group != null) {

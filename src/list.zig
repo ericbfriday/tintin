@@ -16,7 +16,7 @@ pub const strlen = tintin_c.strlen;
 // --- TinTin++ function aliases ---
 pub const get_arg_in_braces = tintin_c.get_arg_in_braces;
 pub const sub_arg_in_braces = tintin_c.sub_arg_in_braces;
-pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
+pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg2))))); }
 pub fn set_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node_ses(arg0, arg1, arg_format, args))))); }
 pub const search_nest_node_ses = tintin_c.search_nest_node_ses;
 pub const copy_nest_node = tintin_c.copy_nest_node;
@@ -238,7 +238,7 @@ pub export fn array_add(arg_ses: [*c]struct_session, arg_list: [*c]struct_listno
         var str: [*c]u8 = arg_arg1;
         while (str.* != 0) {
             str = get_arg_in_braces(ses, str, arg_arg2, GET_ALL);
-            _ = set_nest_node(list.*.root, ntos(index), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))))), .{arg_arg2});
+            _ = set_nest_node(list.*.root, ntos(index), arg_arg2);
             index += 1;
 
             if (str.* == COMMAND_SEPARATOR) str += 1;
@@ -344,7 +344,7 @@ pub export fn array_create(arg_ses: [*c]struct_session, arg_list: [*c]struct_lis
         var str: [*c]u8 = arg_arg1;
         while (str.* != 0) {
             str = get_arg_in_braces(arg_ses, str, arg_arg2, GET_ALL);
-            _ = set_nest_node(arg_list.*.root, ntos(index), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))))), .{arg_arg2});
+            _ = set_nest_node(arg_list.*.root, ntos(index), arg_arg2);
             index += 1;
             if (str.* == COMMAND_SEPARATOR) str.* = ' ';
         }
@@ -427,13 +427,13 @@ pub export fn array_explode(arg_ses: [*c]struct_session, arg_list: [*c]struct_li
         const found: [*c]u8 = strstr(ptr, arg_arg1);
         if (found == null) {
             if (ptr.* != 0) {
-                _ = set_nest_node(arg_list.*.root, ntos(index), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))))), .{ptr});
+                _ = set_nest_node(arg_list.*.root, ntos(index), ptr);
                 index += 1;
             }
             break;
         }
         found.* = 0;
-        _ = set_nest_node(arg_list.*.root, ntos(index), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))))), .{ptr});
+        _ = set_nest_node(arg_list.*.root, ntos(index), ptr);
         index += 1;
         ptr = found + strlen(arg_arg1);
     }
@@ -617,7 +617,7 @@ pub export fn array_insert(arg_ses: [*c]struct_session, arg_list: [*c]struct_lis
         _ = str_cpy_printf(&list_arr[@as(usize, @intCast(cnt))].*.arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%d"))))))))), cnt + 2);
     }
 
-    _ = set_nest_node(arg_list.*.root, ntos(index + 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))))), .{arg_arg2});
+    _ = set_nest_node(arg_list.*.root, ntos(index + 1), arg_arg2);
     return arg_ses;
 }
 
@@ -739,7 +739,7 @@ pub export fn array_set(arg_ses: [*c]struct_session, arg_list: [*c]struct_listno
             return arg_ses;
         }
         const list_arr: [*c][*c]struct_listnode = arg_list.*.root.*.list;
-        _ = set_nest_node(arg_list.*.root, list_arr[@as(usize, @intCast(index))].*.arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))))), .{arg_arg2});
+        _ = set_nest_node(arg_list.*.root, list_arr[@as(usize, @intCast(index))].*.arg1, arg_arg2);
         return arg_ses;
     }
     show_error(arg_ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#LIST SET: VARIABLE {%s} IS NOT A LIST."))))))))), .{arg_var});
@@ -1006,7 +1006,7 @@ pub export fn array_tokenize(arg_ses: [*c]struct_session, arg_list: [*c]struct_l
                 i += @as(usize, @intCast(sprintf(arg_arg2, "%c", arg_arg1[i])));
             }
             
-            _ = set_nest_node(arg_list.*.root, ntos(index), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))))), .{arg_arg2});
+            _ = set_nest_node(arg_list.*.root, ntos(index), arg_arg2);
             index += 1;
         }
 

@@ -8,7 +8,9 @@
 // handling, truncation limits, ...).
 //
 //   - 17 targets live in src/missing_variadics.c (C)
-//   - 6 targets are `pub export fn` in Zig already (command.zig, nest.zig)
+//   - 6 targets are `pub export fn` in Zig already (command.zig, nest.zig);
+//     set_nest_node/add_nest_node lost their varargs in 2.02.62 and are now
+//     plain forwarders kept here only so the per-module wrappers stay generic
 //   - 10 targets had no implementation anywhere and are ported below from
 //     upstream src/chat.c, src/port.c, src/msdp.c (master branch)
 
@@ -131,8 +133,8 @@ const c = struct {
     // --- already exported from Zig modules ---
     extern fn execute(ses: ?*anyopaque, format: [*c]const u8, ...) ?*anyopaque;
     extern fn command(ses: ?*anyopaque, cmd: ?*const anyopaque, format: [*c]const u8, ...) ?*anyopaque;
-    extern fn set_nest_node(root: ?*anyopaque, arg1: [*c]u8, format: [*c]const u8, ...) ?*anyopaque;
-    extern fn add_nest_node(root: ?*anyopaque, arg1: [*c]u8, format: [*c]const u8, ...) ?*anyopaque;
+    extern fn set_nest_node(root: ?*anyopaque, key: [*c]u8, val: [*c]u8) ?*anyopaque; // not variadic since 2.02.62
+    extern fn add_nest_node(root: ?*anyopaque, key: [*c]u8, val: [*c]u8) ?*anyopaque; // not variadic since 2.02.62
     extern fn set_nest_node_ses(ses: ?*anyopaque, arg1: [*c]u8, format: [*c]const u8, ...) ?*anyopaque;
     extern fn add_nest_node_ses(ses: ?*anyopaque, arg1: [*c]u8, format: [*c]const u8, ...) ?*anyopaque;
     extern fn client_telopt_debug(ses: ?*anyopaque, format: [*c]const u8, ...) void;
@@ -223,12 +225,16 @@ pub fn command(arg0: anytype, arg1: anytype, format: [*c]const u8, args: anytype
     return castPtr(missing.struct_session, @call(.auto, c.command, .{ toOpaque(arg0), toOpaque(arg1), format } ++ promoteTuple(args)));
 }
 
-pub fn set_nest_node(arg0: anytype, arg1: anytype, format: [*c]const u8, args: anytype) [*c]missing.struct_listnode {
-    return castPtr(missing.struct_listnode, @call(.auto, c.set_nest_node, .{ toOpaque(arg0), castPtr(u8, arg1), format } ++ promoteTuple(args)));
+// Not variadic since 2.02.62 (the `_ses` variants still are); kept here so the
+// per-module wrappers can stay generic over pointer types.
+pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]missing.struct_listnode {
+    return castPtr(missing.struct_listnode, c.set_nest_node(toOpaque(arg0), castPtr(u8, arg1), castPtr(u8, arg2)));
 }
 
-pub fn add_nest_node(arg0: anytype, arg1: anytype, format: [*c]const u8, args: anytype) [*c]missing.struct_listnode {
-    return castPtr(missing.struct_listnode, @call(.auto, c.add_nest_node, .{ toOpaque(arg0), castPtr(u8, arg1), format } ++ promoteTuple(args)));
+// Not variadic since 2.02.62 (the `_ses` variants still are); kept here so the
+// per-module wrappers can stay generic over pointer types.
+pub fn add_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]missing.struct_listnode {
+    return castPtr(missing.struct_listnode, c.add_nest_node(toOpaque(arg0), castPtr(u8, arg1), castPtr(u8, arg2)));
 }
 
 pub fn set_nest_node_ses(arg0: anytype, arg1: anytype, format: [*c]const u8, args: anytype) [*c]missing.struct_listnode {

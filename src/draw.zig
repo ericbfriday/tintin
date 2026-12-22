@@ -6893,8 +6893,8 @@ pub const struct_listroot = extern struct {
     pub const get_nest_node_key = __root.get_nest_node_key;
     pub const get_nest_node_val = __root.get_nest_node_val;
     pub const get_nest_index = __root.get_nest_index;
-    pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
-    pub fn add_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg_format, args))))); }
+    pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg2))))); }
+    pub fn add_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg2))))); }
     pub const copy_nest_node = __root.copy_nest_node;
     pub const node = __root.show_node;
     pub const root = __root.search_nest_root;
@@ -7672,8 +7672,8 @@ pub extern fn view_nest_node_json(node: [*c]struct_listnode, str_result: [*c][*c
 pub extern fn view_nest_node(node: [*c]struct_listnode, str_result: [*c][*c]u8, nest: c_int, initialize: c_int, color: c_int) void;
 pub fn set_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node_ses(arg0, arg1, arg_format, args))))); }
 pub fn add_nest_node_ses(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node_ses(arg0, arg1, arg_format, args))))); }
-pub fn set_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg_format, args))))); }
-pub fn add_nest_node(arg0: anytype, arg1: anytype, arg_format: [*c]const u8, args: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg_format, args))))); }
+pub fn set_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").set_nest_node(arg0, arg1, arg2))))); }
+pub fn add_nest_node(arg0: anytype, arg1: anytype, arg2: anytype) [*c]struct_listnode { return @ptrCast(@alignCast(@as(?*anyopaque, @ptrCast(@import("variadics.zig").add_nest_node(arg0, arg1, arg2))))); }
 pub extern fn copy_nest_node(dst_root: [*c]struct_listroot, dst: [*c]struct_listnode, src: [*c]struct_listnode) void;
 pub extern fn connect_mud(ses: [*c]struct_session, host: [*c]u8, port: [*c]u8) c_int;
 pub extern fn write_line_mud(ses: [*c]struct_session, line: [*c]u8, size: c_int) void;
@@ -8541,7 +8541,7 @@ pub export fn draw_rain(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top
     }
     node = search_nest_node_ses(ses, arg1);
     if ((@as(?*anyopaque, @ptrCast(@alignCast(node))) == @as(?*anyopaque, null)) or (@as(?*anyopaque, @ptrCast(@alignCast(node.*.root))) == @as(?*anyopaque, null))) {
-        node = set_nest_node(@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_VARIABLE], arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{0}{}"))))))), .{});
+        node = set_nest_node(@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_VARIABLE], arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{0}{}"))))))));
     }
     arg = get_arg_in_braces(ses, arg, arg1, GET_ONE);
     if (@as(c_int, arg1.*) == @as(c_int, 0)) {
@@ -8602,7 +8602,7 @@ pub export fn draw_rain(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top
         col = 0;
         while (col < ((@as(c_int, 1) + bot_col) - top_col)) : (col += 1) {
             if (node.*.root.*.used <= col) {
-                _ = set_nest_node(node.*.root, ntos(col), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), .{});
+                _ = set_nest_node(node.*.root, ntos(col), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
             }
             if (@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) == @as(c_int, 0)) {
                 if ((@as(c_longdouble, @floatFromInt(generate_rand(ses) % @as(c_ulonglong, 10000))) / @as(c_longdouble, @floatFromInt(@as(c_int, 100)))) < density) {
