@@ -137,10 +137,18 @@ re-run the offsetof audit described in the manifest.
   `=~` and `!~` examples use unsupported syntax.
 * At `f144a23`, `zig build`, `zig build test` and all ten scripts in
   `bash tests/run_tests.sh` pass on Linux with Zig 0.16.0.
+* `3570d4f` merges chat cleanup, TCP keepalive tuning and TLS changes. The
+  connection code now uses the target libc address layout and socket flags.
+  Existing certificate files keep their old names. New files use the upstream
+  naming convention. The Zig 0.16.0 build, compile/link tests and ten scripts
+  passed on Linux. The standalone `python3 tests/network_loopback.py` test
+  also passed for IPv4, IPv6, TLS and legacy certificate lookup. It needs
+  Python 3 and OpenSSL and uses only local listeners and a temporary home.
+  Chat transfers and keepalive timing still lack runtime coverage.
 
 ### Open work
 
 Finish the remaining chunk 9 data and validation commands. Complete chunk 10
-including nested variables, classes, chat, networking, TLS, diagnostics and
+including nested variables, classes, diagnostics and
 input handling. Review buffer sizes, check shared struct offsets, and compare
 the remaining semantic changes against `f640973` before claiming parity.
