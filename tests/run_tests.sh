@@ -128,5 +128,26 @@ else
     exit 1
 fi
 
+echo "Running ignore/flush test..."
+OUTPUT=$(timeout 15 $TT_BIN -H "tests/ignore_flush_test.tin" 2>&1)
+
+if echo "$OUTPUT" | grep -q "IGN BASE OK" \
+&& echo "$OUTPUT" | grep -q "IGN BARE OK" \
+&& echo "$OUTPUT" | grep -q "IGN ACTION OK" \
+&& echo "$OUTPUT" | grep -q "IGN LIST OK" \
+&& echo "$OUTPUT" | grep -q "IGN OTHER OK" \
+&& echo "$OUTPUT" | grep -q "IGN RESTORE OK" \
+&& echo "$OUTPUT" | grep -q "IGN EVENT OK" \
+&& echo "$OUTPUT" | grep -q "IGN EVENT RESTORE OK" \
+&& echo "$OUTPUT" | grep -q "UNKNOWN LISTNAME {nosuchlist}" \
+&& echo "$OUTPUT" | grep -q "FLUSH BATCHED OK" \
+&& echo "$OUTPUT" | grep -q "FLUSH PULSE OK"; then
+    echo "Ignore/flush test passed!"
+else
+    echo "Ignore/flush test failed. Output:"
+    echo "$OUTPUT"
+    exit 1
+fi
+
 echo "All tests completed successfully."
 exit 0

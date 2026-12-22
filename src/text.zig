@@ -7993,7 +7993,7 @@ pub export fn puts_stdout(arg_row: c_int, arg_col: c_int, arg_str: [*c]u8, arg_p
             }
         }
     } else {
-        if (gtd.*.level.*.ignore == 0) { // chunk 5: IS_IGNORED(LIST_MAX)
+        if (!IS_IGNORED(LIST_MAX)) {
             gtd.*.flags |= TINTIN_FLAG_DISPLAYUPDATE;
         }
         if (prompt != 0) {
@@ -17995,6 +17995,10 @@ pub const MAP_COLOR_MAX = @as(c_int, 11);
 pub const LINK = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:917:9
 pub const UNLINK = @compileError("unable to translate macro: undefined identifier `__FILE__`"); // src/tintin.h:967:9
 pub const RESTRING = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:999:9
+pub inline fn IS_IGNORED(listtype: c_int) bool {
+    // gtd[0], not gtd.*: Zig 0.16 mistypes array fields indexed through a [*c] deref.
+    return (gtd[0].ignore_flags[gtd.*.level.*.ignore] & (@as(c_int, 1) << @intCast(listtype))) != 0;
+}
 pub inline fn HAS_BIT(bitvector: anytype, bit: anytype) @TypeOf(bitvector & bit) {
     _ = &bitvector;
     _ = &bit;

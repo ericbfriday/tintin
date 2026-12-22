@@ -7494,7 +7494,7 @@ pub export fn add_line_buffer(arg_ses: [*c]struct_session, arg_line: [*c]u8, arg
     }
     temp = str_alloc_stack(0);
     gtd.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 1));
-    if (gtd.*.level.*.ignore == @as(c_uint, 0)) {
+    if ((!IS_IGNORED(LIST_EVENT)) or (!((@as(c_int, @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_EVENT].*.flags) & LIST_FLAG_IGNORE) != 0))) {
         ses.*.flags |= @as(c_int, 1) << @intCast(@as(c_int, 0));
     }
     if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) {
@@ -7598,7 +7598,7 @@ pub export fn add_line_buffer(arg_ses: [*c]struct_session, arg_line: [*c]u8, arg
     }
     if (!((ses.*.log.*.mode & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
         if (ses.*.log.*.file != null) {
-            logit(ses, ses.*.scroll.*.input, ses.*.log.*.file, @as(c_int, 1) << @intCast(@as(c_int, 0)));
+            logit(ses, ses.*.scroll.*.input, ses.*.log.*.file, (@as(c_int, 1) << @intCast(@as(c_int, 0))) | LOG_FLAG_UPDATE);
         }
     }
     ses.*.scroll.*.buffer[@bitCast(@as(isize, @intCast(ses.*.scroll.*.used)))] = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_buffer_data))));
@@ -18174,6 +18174,7 @@ pub const TINTIN_FLAG_WINCHUPDATE = BV14;
 pub const TINTIN_FLAG_NOHUP = BV15;
 pub const TINTIN_FLAG_HIBERNATE = BV16;
 pub const TINTIN_FLAG_REPORTCSIT = BV17;
+pub const TINTIN_FLAG_FILEUPDATE = BV18;
 pub const CONFIG_FLAG_AUTOPATCH = BV01;
 pub const CONFIG_FLAG_AUTOPROMPT = BV02;
 pub const CONFIG_FLAG_COLORPATCH = BV03;
@@ -18208,6 +18209,7 @@ pub const SES_FLAG_SNOOP = BV12;
 pub const SES_FLAG_SNOOPSCROLL = BV13;
 pub const SES_FLAG_SPLIT = BV14;
 pub const SES_FLAG_UPDATEVTMAP = BV15;
+pub const SES_FLAG_FILEUPDATE = BV16;
 pub const TELOPT_FLAG_TELNET = BV01;
 pub const TELOPT_FLAG_SGA = BV02;
 pub const TELOPT_FLAG_ECHO = BV03;
@@ -18249,6 +18251,8 @@ pub const LOG_FLAG_HTML = BV06;
 pub const LOG_FLAG_PLAIN = BV07;
 pub const LOG_FLAG_RAW = BV08;
 pub const LOG_FLAG_STAMP = BV09;
+pub const LOG_FLAG_FLUSH = BV10;
+pub const LOG_FLAG_UPDATE = BV11;
 pub const ROOM_FLAG_AVOID = BV01;
 pub const ROOM_FLAG_HIDE = BV02;
 pub const ROOM_FLAG_LEAVE = BV03;
@@ -18414,6 +18418,10 @@ pub const MAP_COLOR_MAX = @as(c_int, 11);
 pub const LINK = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:917:9
 pub const UNLINK = @compileError("unable to translate macro: undefined identifier `__FILE__`"); // src/tintin.h:967:9
 pub const RESTRING = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:999:9
+pub inline fn IS_IGNORED(listtype: c_int) bool {
+    // gtd[0], not gtd.*: Zig 0.16 mistypes array fields indexed through a [*c] deref.
+    return (gtd[0].ignore_flags[gtd.*.level.*.ignore] & (@as(c_int, 1) << @intCast(listtype))) != 0;
+}
 pub inline fn HAS_BIT(bitvector: anytype, bit: anytype) @TypeOf(bitvector & bit) {
     _ = &bitvector;
     _ = &bit;

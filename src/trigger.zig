@@ -8203,7 +8203,7 @@ pub export fn check_all_aliases(arg_ses: [*c]struct_session, arg_input: [*c]u8) 
     var ttre: struct_ttre_data = @import("std").mem.zeroes(struct_ttre_data);
     _ = &ttre;
     root = ses[0].list[LIST_ALIAS];
-    if ((gtd.*.level.*.ignore != 0) or (@as(c_uint, @bitCast(@as(c_int, @as(c_int, root.*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))))) != 0)) {
+    if (IS_IGNORED(LIST_ALIAS) or (@as(c_uint, @bitCast(@as(c_int, @as(c_int, root.*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))))) != 0)) {
         return null;
     }
     if (push_call_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("check_all_aliases(%s,%s)"))))), .{ses.*.name, input}) == @as(c_int, 0)) {
@@ -18721,6 +18721,10 @@ pub const MAP_COLOR_MAX = @as(c_int, 11);
 pub const LINK = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:917:9
 pub const UNLINK = @compileError("unable to translate macro: undefined identifier `__FILE__`"); // src/tintin.h:967:9
 pub const RESTRING = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:999:9
+pub inline fn IS_IGNORED(listtype: c_int) bool {
+    // gtd[0], not gtd.*: Zig 0.16 mistypes array fields indexed through a [*c] deref.
+    return (gtd[0].ignore_flags[gtd.*.level.*.ignore] & (@as(c_int, 1) << @intCast(listtype))) != 0;
+}
 pub inline fn HAS_BIT(bitvector: anytype, bit: anytype) @TypeOf(bitvector & bit) {
     _ = &bitvector;
     _ = &bit;

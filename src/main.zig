@@ -8148,6 +8148,9 @@ pub export fn syserr_fatal(arg_signal_1: c_int, arg_msg: [*c]u8) void {
     print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\n\x1b[1;31mFATAL ERROR \x1b[1;32m%s %s\x1b[0m\n"))))))), msg, @as([*c]u8, @ptrCast(@alignCast(&errstr))));
     reset_daemon();
     _ = fflush(null);
+    if ((gtd.*.flags & TINTIN_FLAG_FILEUPDATE) != 0) {
+        update_files();
+    }
     abort();
 } // src/main.c:753:6: warning: TODO unable to translate variadic function, demoted to extern
 pub fn syserr_printf(arg0: anytype, arg_format: [*c]const u8, args: anytype) void { @import("variadics.zig").syserr_printf(arg0, arg_format, args); }
@@ -8561,6 +8564,7 @@ pub extern fn check_all_prompts(ses: [*c]struct_session, ttre: [*c]struct_ttre_d
 pub extern fn check_all_substitutions(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
 pub extern fn check_all_substitutions_multi(ses: [*c]struct_session, ttre: [*c]struct_ttre_data, original: [*c]u8, line: [*c]u8) void;
 pub extern fn mainloop() void;
+pub extern fn update_files() void;
 pub extern fn init_cpu() void;
 pub extern fn show_cpu(ses: [*c]struct_session) void;
 pub extern fn is_number(str: [*c]u8) c_int;
@@ -8761,6 +8765,9 @@ pub export fn syserr_signal(arg_signal_1: c_int, arg_msg: [*c]u8) void {
     _ = sprintf(@ptrCast(@alignCast(&buf)), "\x1b[1;31mFATAL SIGNAL FROM (%s): %s\x1b[0m\n", msg, strsignal(signal_1));
     print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), @as([*c]u8, @ptrCast(@alignCast(&buf))));
     _ = fflush(null);
+    if ((gtd.*.flags & TINTIN_FLAG_FILEUPDATE) != 0) {
+        update_files();
+    }
     abort();
 }
 

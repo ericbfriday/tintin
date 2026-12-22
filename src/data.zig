@@ -8269,7 +8269,7 @@ pub export fn create_node_list(arg_root: [*c]struct_listroot, arg_arg1: [*c]u8, 
     if (gtd.*.level.*.shots != 0) {
         node.*.shots = gtd.*.level.*.mshot;
     }
-    node.*.group = if (((@as(c_int, root.*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) and root.*.ses != null and root.*.ses.*.group != null) strdup(root.*.ses.*.group) else strdup("");
+    node.*.group = if (!IS_IGNORED(LIST_CLASS) and ((@as(c_int, root.*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) and root.*.ses != null and root.*.ses.*.group != null) strdup(root.*.ses.*.group) else strdup("");
     while (true) {
         switch (@as(c_int, root.*.type)) {
             LIST_ALIAS => {
@@ -19117,6 +19117,10 @@ pub const MAP_COLOR_MAX = @as(c_int, 11);
 pub const LINK = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:917:9
 pub const UNLINK = @compileError("unable to translate macro: undefined identifier `__FILE__`"); // src/tintin.h:967:9
 pub const RESTRING = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:999:9
+pub inline fn IS_IGNORED(listtype: c_int) bool {
+    // gtd[0], not gtd.*: Zig 0.16 mistypes array fields indexed through a [*c] deref.
+    return (gtd[0].ignore_flags[gtd.*.level.*.ignore] & (@as(c_int, 1) << @intCast(listtype))) != 0;
+}
 pub inline fn HAS_BIT(bitvector: anytype, bit: anytype) @TypeOf(bitvector & bit) {
     _ = &bitvector;
     _ = &bit;

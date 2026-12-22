@@ -7557,7 +7557,7 @@ pub export fn add_line_history(arg_ses: [*c]struct_session, arg_line: [*c]u8) vo
     var last: c_int = undefined;
     _ = &last;
     root = @as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_HISTORY];
-    if ((@as(c_uint, @bitCast(@as(c_int, @as(c_int, root.*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))))) != 0) or (gtd.*.level.*.ignore != 0)) {
+    if ((@as(c_uint, @bitCast(@as(c_int, @as(c_int, root.*.flags) & (@as(c_int, 1) << @intCast(@as(c_int, 0)))))) != 0) or IS_IGNORED(LIST_HISTORY)) {
         return;
     }
     if (@as(c_int, line.*) == @as(c_int, gtd.*.repeat_char)) {
@@ -17684,6 +17684,10 @@ pub const MAP_COLOR_MAX = @as(c_int, 11);
 pub const LINK = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:917:9
 pub const UNLINK = @compileError("unable to translate macro: undefined identifier `__FILE__`"); // src/tintin.h:967:9
 pub const RESTRING = @compileError("unable to translate C expr: unexpected token '{'"); // src/tintin.h:999:9
+pub inline fn IS_IGNORED(listtype: c_int) bool {
+    // gtd[0], not gtd.*: Zig 0.16 mistypes array fields indexed through a [*c] deref.
+    return (gtd[0].ignore_flags[gtd.*.level.*.ignore] & (@as(c_int, 1) << @intCast(listtype))) != 0;
+}
 pub inline fn HAS_BIT(bitvector: anytype, bit: anytype) @TypeOf(bitvector & bit) {
     _ = &bitvector;
     _ = &bit;

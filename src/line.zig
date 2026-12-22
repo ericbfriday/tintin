@@ -7727,6 +7727,18 @@ pub export fn line_gag(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
     show_debug(ses, LIST_GAG, null, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[38;5;037m#DEBUG LINE GAG \x1b[38;5;164m{\x1b[38;5;188m%s\x1b[38;5;164m} \x1b[38;5;044m[\x1b[38;5;188m%d\x1b[38;5;044m]"))))))), .{arg1, ses.*.gagline});
     return ses;
 }
+fn runIgnored(ses: [*c]struct_session, flags: c_int, script: [*c]u8) [*c]struct_session {
+    // Error reporting can itself consult the mask. Keep the current index valid.
+    if (gtd.*.level.*.ignore >= STACK_SIZE - 1) {
+        show_error(ses, LIST_COMMAND, @constCast("#ERROR: #LINE IGNORE: MAXIMUM STACK SIZE REACHED."), .{});
+        return ses;
+    }
+    gtd.*.level.*.ignore += 1;
+    defer gtd.*.level.*.ignore -= 1;
+    gtd[0].ignore_flags[gtd.*.level.*.ignore] = flags;
+    return script_driver(ses, LIST_COMMAND, null, script);
+}
+
 pub export fn line_ignore(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8) [*c]struct_session {
     var ses = arg_ses;
     _ = &ses;
@@ -7738,15 +7750,47 @@ pub export fn line_ignore(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1
     _ = &arg2;
     var arg3 = arg_arg3;
     _ = &arg3;
+    var i: c_int = undefined;
+    _ = &i;
+    var flags: c_int = 0;
+    _ = &flags;
     arg = get_arg_in_braces(ses, arg, arg1, GET_ALL);
     if (@as(c_int, arg1.*) == @as(c_int, 0)) {
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #LINE {IGNORE} <COMMAND>"))))))), .{});
         return ses;
     }
-    gtd.*.level.*.ignore +%= 1;
-    ses = script_driver(ses, LIST_COMMAND, null, arg1);
-    gtd.*.level.*.ignore -%= 1;
-    return ses;
+    arg = get_arg_in_braces(ses, arg, arg2, GET_ALL);
+    if (@as(c_int, arg2.*) == @as(c_int, 0)) {
+        flags = (@as(c_int, 1) << @intCast(LIST_ACTION)) | (@as(c_int, 1) << @intCast(LIST_ALIAS)) | (@as(c_int, 1) << @intCast(LIST_EVENT)) | (@as(c_int, 1) << @intCast(LIST_GAG)) | (@as(c_int, 1) << @intCast(LIST_HIGHLIGHT)) | (@as(c_int, 1) << @intCast(LIST_HISTORY)) | (@as(c_int, 1) << @intCast(LIST_PATHDIR)) | (@as(c_int, 1) << @intCast(LIST_PROMPT)) | (@as(c_int, 1) << @intCast(LIST_SUBSTITUTE)) | (@as(c_int, 1) << @intCast(LIST_MAX));
+        return runIgnored(ses, flags, arg1);
+    }
+    arg = arg1;
+    while (@as(c_int, arg.*) != 0) {
+        arg = get_arg_in_braces(ses, arg, arg3, GET_ONE);
+        i = 0;
+        while (i < LIST_MAX) : (i += 1) {
+            if (is_abbrev(arg3, list_table[@intCast(i)].name_multi) != 0) {
+                flags |= @as(c_int, 1) << @intCast(i);
+                break;
+            }
+        }
+        if (i == LIST_MAX) {
+            show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#LINE IGNORE: UNKNOWN LISTNAME {%s}."))))))), .{arg3});
+        }
+        if (@as(c_int, arg.*) == @as(c_int, COMMAND_SEPARATOR)) {
+            arg += 1;
+        }
+    }
+    if (flags == 0) {
+        i = 0;
+        while (i < LIST_MAX) : (i += 1) {
+            if ((list_table[@intCast(i)].flags & LIST_FLAG_HIDE) == 0) {
+                show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #LINE {IGNORE} {%s} <COMMAND>"))))))), .{list_table[@intCast(i)].name_multi});
+            }
+        }
+        return ses;
+    }
+    return runIgnored(ses, flags, arg2);
 }
 pub export fn line_json(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8) [*c]struct_session {
     var ses = arg_ses;
@@ -7826,26 +7870,27 @@ pub export fn line_log(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
     arg = sub_arg_in_braces(ses, arg, arg1, GET_ONE, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     arg = sub_arg_in_braces(ses, arg, arg2, GET_ALL, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
     if ((@as(c_int, arg1.*) != 0) and (@as(c_int, arg2.*) != 0)) {
-        _ = substitute(ses, arg2, arg2, ((@as(c_int, 1) << @intCast(@as(c_int, 7))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | (@as(c_int, 1) << @intCast(@as(c_int, 9))));
+        _ = substitute(ses, arg2, arg2, (((@as(c_int, 1) << @intCast(@as(c_int, 7))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | (@as(c_int, 1) << @intCast(@as(c_int, 9)))) | SUB_LOG);
         if ((ses.*.log.*.file != null) and !(strcmp(ses.*.log.*.name, arg1) != 0)) {
-            logit(ses, arg2, ses.*.log.*.file, LOG_FLAG_NONE);
+            logit(ses, arg2, ses.*.log.*.file, LOG_FLAG_NONE | LOG_FLAG_UPDATE);
         } else if ((ses.*.log.*.line_time == gtd.*.time) and !(strcmp(ses.*.log.*.line_name, arg1) != 0)) {
-            logit(ses, arg2, ses.*.log.*.line_file, LOG_FLAG_NONE);
+            logit(ses, arg2, ses.*.log.*.line_file, LOG_FLAG_NONE | LOG_FLAG_UPDATE);
         } else {
+            if (ses.*.log.*.line_file != null) {
+                _ = fclose(ses.*.log.*.line_file);
+                ses.*.log.*.line_file = null;
+            }
             if ((blk: {
                 const tmp = fopen(arg1, "a");
                 logfile = tmp;
                 break :blk tmp;
             }) != null) {
-                if (ses.*.log.*.line_file != null) {
-                    _ = fclose(ses.*.log.*.line_file);
-                }
                 free(@ptrCast(@alignCast(ses.*.log.*.line_name)));
                 ses.*.log.*.line_name = strdup(arg1);
                 ses.*.log.*.line_file = logfile;
                 ses.*.log.*.line_time = gtd.*.time;
                 logheader(ses, ses.*.log.*.line_file, (@as(c_int, 1) << @intCast(@as(c_int, 2))) | (ses.*.log.*.mode & (@as(c_int, 1) << @intCast(@as(c_int, 5)))));
-                logit(ses, arg2, ses.*.log.*.line_file, LOG_FLAG_NONE);
+                logit(ses, arg2, ses.*.log.*.line_file, LOG_FLAG_NONE | LOG_FLAG_UPDATE);
             } else {
                 show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #LINE LOG {%s}: COULDN'T OPEN FILE."))))))), .{arg1});
             }
@@ -7853,21 +7898,24 @@ pub export fn line_log(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
     } else if (@as(c_int, arg1.*) != 0) {
         if ((ses.*.log.*.next_time == gtd.*.time) and !(strcmp(ses.*.log.*.next_name, arg1) != 0)) {
             ses.*.log.*.mode |= @as(c_int, 1) << @intCast(@as(c_int, 3));
-        } else if ((blk: {
-            const tmp = fopen(arg1, "a");
-            logfile = tmp;
-            break :blk tmp;
-        }) != null) {
+        } else {
             if (ses.*.log.*.next_file != null) {
                 _ = fclose(ses.*.log.*.next_file);
+                ses.*.log.*.next_file = null;
             }
-            free(@ptrCast(@alignCast(ses.*.log.*.next_name)));
-            ses.*.log.*.next_name = strdup(arg1);
-            ses.*.log.*.next_file = logfile;
-            ses.*.log.*.next_time = gtd.*.time;
-            ses.*.log.*.mode |= @as(c_int, 1) << @intCast(@as(c_int, 3));
-        } else {
-            show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #LINE LOG {%s}: COULDN'T OPEN FILE."))))))), .{arg1});
+            if ((blk: {
+                const tmp = fopen(arg1, "a");
+                logfile = tmp;
+                break :blk tmp;
+            }) != null) {
+                free(@ptrCast(@alignCast(ses.*.log.*.next_name)));
+                ses.*.log.*.next_name = strdup(arg1);
+                ses.*.log.*.next_file = logfile;
+                ses.*.log.*.next_time = gtd.*.time;
+                ses.*.log.*.mode |= @as(c_int, 1) << @intCast(@as(c_int, 3));
+            } else {
+                show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #LINE LOG {%s}: COULDN'T OPEN FILE."))))))), .{arg1});
+            }
         }
     } else {
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #LINE {LOG} <FILENAME> [TEXT]"))))))), .{});
@@ -7930,23 +7978,24 @@ pub export fn line_logverbatim(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg
     arg = get_arg_in_braces(ses, arg, arg2, GET_ALL);
     if ((@as(c_int, arg1.*) != 0) and (@as(c_int, arg2.*) != 0)) {
         if ((ses.*.log.*.file != null) and !(strcmp(ses.*.log.*.name, arg1) != 0)) {
-            logit(ses, arg2, ses.*.log.*.file, @as(c_int, 1) << @intCast(@as(c_int, 0)));
+            logit(ses, arg2, ses.*.log.*.file, (@as(c_int, 1) << @intCast(@as(c_int, 0))) | LOG_FLAG_UPDATE);
         } else if ((ses.*.log.*.line_time == gtd.*.time) and !(strcmp(ses.*.log.*.line_name, arg1) != 0)) {
-            logit(ses, arg2, ses.*.log.*.line_file, (@as(c_int, 1) << @intCast(@as(c_int, 0))) | (@as(c_int, 1) << @intCast(@as(c_int, 6))));
+            logit(ses, arg2, ses.*.log.*.line_file, ((@as(c_int, 1) << @intCast(@as(c_int, 0))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | LOG_FLAG_UPDATE);
         } else {
+            if (ses.*.log.*.line_file != null) {
+                _ = fclose(ses.*.log.*.line_file);
+                ses.*.log.*.line_file = null;
+            }
             if ((blk: {
                 const tmp = fopen(arg1, "a");
                 logfile = tmp;
                 break :blk tmp;
             }) != null) {
-                if (ses.*.log.*.line_file != null) {
-                    _ = fclose(ses.*.log.*.line_file);
-                }
                 free(@ptrCast(@alignCast(ses.*.log.*.line_name)));
                 ses.*.log.*.line_name = strdup(arg1);
                 ses.*.log.*.line_file = logfile;
                 ses.*.log.*.line_time = gtd.*.time;
-                logit(ses, arg2, ses.*.log.*.line_file, (@as(c_int, 1) << @intCast(@as(c_int, 0))) | (@as(c_int, 1) << @intCast(@as(c_int, 6))));
+                logit(ses, arg2, ses.*.log.*.line_file, ((@as(c_int, 1) << @intCast(@as(c_int, 0))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | LOG_FLAG_UPDATE);
             } else {
                 show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #LINE LOGVERBATIM {%s}: COULDN'T OPEN FILE."))))))), .{arg1});
             }
@@ -7954,21 +8003,24 @@ pub export fn line_logverbatim(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg
     } else if (@as(c_int, arg1.*) != 0) {
         if ((ses.*.log.*.next_time == gtd.*.time) and !(strcmp(ses.*.log.*.next_name, arg1) != 0)) {
             ses.*.log.*.mode |= @as(c_int, 1) << @intCast(@as(c_int, 3));
-        } else if ((blk: {
-            const tmp = fopen(arg1, "a");
-            logfile = tmp;
-            break :blk tmp;
-        }) != null) {
+        } else {
             if (ses.*.log.*.next_file != null) {
                 _ = fclose(ses.*.log.*.next_file);
+                ses.*.log.*.next_file = null;
             }
-            free(@ptrCast(@alignCast(ses.*.log.*.next_name)));
-            ses.*.log.*.next_name = strdup(arg1);
-            ses.*.log.*.next_file = logfile;
-            ses.*.log.*.next_time = gtd.*.time;
-            ses.*.log.*.mode |= @as(c_int, 1) << @intCast(@as(c_int, 3));
-        } else {
-            show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #LINE LOGVERBATIM {%s}: COULDN'T OPEN FILE."))))))), .{arg1});
+            if ((blk: {
+                const tmp = fopen(arg1, "a");
+                logfile = tmp;
+                break :blk tmp;
+            }) != null) {
+                free(@ptrCast(@alignCast(ses.*.log.*.next_name)));
+                ses.*.log.*.next_name = strdup(arg1);
+                ses.*.log.*.next_file = logfile;
+                ses.*.log.*.next_time = gtd.*.time;
+                ses.*.log.*.mode |= @as(c_int, 1) << @intCast(@as(c_int, 3));
+            } else {
+                show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #LINE LOGVERBATIM {%s}: COULDN'T OPEN FILE."))))))), .{arg1});
+            }
         }
     } else {
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #LINE {LOGVERBATIM} <FILENAME> <TEXT>"))))))), .{});
@@ -8119,8 +8171,12 @@ pub export fn line_substitute(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_
             while (@as(c_int, substitution_table[@bitCast(@as(isize, @intCast(i)))].name.*) != 0) : (i += 1) {
                 if (is_abbrev(arg3, substitution_table[@bitCast(@as(isize, @intCast(i)))].name) != 0) {
                     flags |= substitution_table[@bitCast(@as(isize, @intCast(i)))].bitvector;
+                    break;
                 }
             }
+        }
+        if (@as(c_int, substitution_table[@bitCast(@as(isize, @intCast(i)))].name.*) == 0) {
+            show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#LINE SUBSTITUTE: UNKNOWN OPTION {%s}."))))))), .{arg3});
         }
         if (@as(c_int, arg.*) == COMMAND_SEPARATOR) {
             arg += 1;
@@ -17881,6 +17937,7 @@ pub const SUB_COL = BV07;
 pub const SUB_ESC = BV08;
 pub const SUB_EOL = BV09;
 pub const SUB_LNF = BV10;
+pub const SUB_LOG = BV13;
 pub const SUB_SIL = BV11;
 pub const SUB_LIT = BV12;
 pub const EVENT_FLAG_CATCH = BV04;
@@ -17930,6 +17987,7 @@ pub const TINTIN_FLAG_WINCHUPDATE = BV14;
 pub const TINTIN_FLAG_NOHUP = BV15;
 pub const TINTIN_FLAG_HIBERNATE = BV16;
 pub const TINTIN_FLAG_REPORTCSIT = BV17;
+pub const TINTIN_FLAG_FILEUPDATE = BV18;
 pub const CONFIG_FLAG_AUTOPATCH = BV01;
 pub const CONFIG_FLAG_AUTOPROMPT = BV02;
 pub const CONFIG_FLAG_COLORPATCH = BV03;
@@ -17964,6 +18022,7 @@ pub const SES_FLAG_SNOOP = BV12;
 pub const SES_FLAG_SNOOPSCROLL = BV13;
 pub const SES_FLAG_SPLIT = BV14;
 pub const SES_FLAG_UPDATEVTMAP = BV15;
+pub const SES_FLAG_FILEUPDATE = BV16;
 pub const TELOPT_FLAG_TELNET = BV01;
 pub const TELOPT_FLAG_SGA = BV02;
 pub const TELOPT_FLAG_ECHO = BV03;
@@ -18005,6 +18064,8 @@ pub const LOG_FLAG_HTML = BV06;
 pub const LOG_FLAG_PLAIN = BV07;
 pub const LOG_FLAG_RAW = BV08;
 pub const LOG_FLAG_STAMP = BV09;
+pub const LOG_FLAG_FLUSH = BV10;
+pub const LOG_FLAG_UPDATE = BV11;
 pub const ROOM_FLAG_AVOID = BV01;
 pub const ROOM_FLAG_HIDE = BV02;
 pub const ROOM_FLAG_LEAVE = BV03;
