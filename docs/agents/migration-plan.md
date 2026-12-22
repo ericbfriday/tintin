@@ -1,0 +1,104 @@
+# Zig Migration Plan — execution slices and waves
+
+Living tracker for finishing the C→Zig migration. Chunk numbering and per-chunk
+detail live in `docs/agents/port-2.02.62.md` (the 2.02.62 port manifest); this
+file covers how the work is sliced across parallel agents, the merge protocol,
+and the progress log.
+
+## 1. State as of 2026-12-22 (commit 156c157)
+
+* 69 Zig modules (raw `translate-c` output, C ABI between modules: `pub export fn` /
+  `extern`), 3 C files left in `src/` (3,193 lines):
+  `missing_variadics.c` (20 fns: 17 variadic + `get_regex_range`, `parse_script`,
+  `searchgrid_find`, `searchgrid_walk`), `missing_goto.c` (5 fns, 10 simple gotos:
+  `goto end/eof/start`), `darwin_shim.c` (`__error`, `__tolower`, `__toupper`,
+  `__maskrune`; referenced by 57 translate-c modules, no `#ifdef` gate).
+* Toolchain: builds, `zig build test`, and all 5 black-box suites are green on
+  **Zig 0.17.1 / glibc 2.44** (156c157). Zig 0.16.0 still compiles all modules.
+* Upstream: fork point 010881e (2.02.61). Manifest base a4710ab; **upstream/master is
+  now f640973** (12 commits past a4710ab, 18 files / +210 −103 in `src/`).
+  Notably `struct ttre_data` is now passed **by pointer** (`check_one_regex`,
+  `check_all_*`), superseding the by-value design in the manifest §chunk 3.
+  **All chunk work targets `upstream/master` (f640973), not a4710ab.**
+* Manifest progress: chunk 1 (ABI headers, struct mirrors, zstd gate) done.
+
+## 2. Definition of done
+
+1. No `.c` files in `src/` (shims included) — `build.zig` compiles zero C sources.
+2. Upstream parity: `git diff <fork>..upstream/master -- src/*.c` has no unported
+   semantic change (license-header churn excluded).
+3. `zig build`, `zig build test`, `bash tests/run_tests.sh` green on Zig 0.17.1.
+4. `AGENTS.md` "Remaining C / Remaining work" reflects the end state.
+
+Idiomatic refactoring of the translate-c output (1.3M lines) is **out of scope**
+here; it stays a separate incremental program per the conversion strategy.
+
+## 3. Slicing rationale
+
+The tree is a set of independent translation units glued by a C ABI, so every
+slice must land **link-green on its own** (caller and callee modules updated in
+the same commit). That makes the manifest's chunk boundaries the natural work
+units: each chunk is self-contained once its prerequisites (chunk 1 ABI, and
+chunk 2/6 for chunk 3) have landed.
+
+Parallelism is bounded by **file overlap**, not by dependencies alone. Mapping the
+chunks onto Zig files:
+
+| Slice | Primary files | Overlaps with |
+|---|---|---|
+| Chunk 2 PCRE2 match_data | regex.zig, main.zig, missing_regex.zig | — |
+| Chunk 4 MCCP4/telopt | mccp.zig, telopt_client/server.zig, session.zig, port.zig, msdp.zig, tables.zig (1 entry) | tables.zig |
+| Chunk 6 skip_arg_* | parse.zig, tables.zig (suggestion_table), net.zig (−detect_prompt), help.zig | tables.zig, net.zig |
+| Chunk 7 vt102 fast-paths | vt102_a/b.zig, text.zig, buffer.zig, net.zig (readmud), log.zig | net.zig |
+| Chunk 8 leak/OOB | mapper.zig, history.zig, scan.zig, variable.zig | — |
+| Port C→Zig | new darwin_shim.zig, missing_goto.zig, missing_variadics.zig; build.zig | build.zig |
+| Chunk 3 mask engine | regex.zig, trigger.zig, data.zig, tables.zig, cursor.zig, parse.zig, text.zig | needs 2+6 |
+| Chunk 5 line/log/ignore | line.zig, log.zig, update_a.zig, main.zig, text.zig, event.zig, substitute.zig | needs 3 |
+| Chunk 9 tables/help/banner | tables.zig, help.zig, banner.zig, misc.zig | needs 3+6; disjoint from 5 |
+| Chunk 10 mop-up | sweeps everything | last |
+
+Overlaps inside wave 1 are in disjoint hunks (different tables / functions), so a
+3-way merge resolves them; `build.zig` entries added by the port slices conflict
+textually and are resolved by hand at merge.
+
+## 4. Waves
+
+```
+Wave 1 (parallel, 7 worktrees)
+  A1 chunk 2   A2 chunk 6   A3 chunk 7   A4 chunk 4   A5 chunk 8
+  A6 port missing_variadics.c      A7 port missing_goto.c + darwin_shim.c
+Wave 2 (after A1+A2 merged)        B1 chunk 3  (target upstream/master, ttre by pointer)
+Wave 3 (after B1, parallel)        C1 chunk 5   C2 chunk 9
+Wave 4 (after all)                 D1 chunk 10 + reconcile a4710ab..upstream/master drift
+Wave 5                             review agent + docs
+```
+
+### Agent contract (every slice)
+
+* Worktree has no `src/config.h`: run `cd src && ./configure` once before building.
+* Zig on PATH is 0.17.1. Build with `zig build -j4` (several agents share the box);
+  verify with `zig build test -j4` and `bash tests/run_tests.sh`. All three green
+  before commit.
+* Semantic source is `upstream/master`: `git show upstream/master:src/<file>.c`,
+  `git diff 010881e..upstream/master -- src/<file>.c`. Never adopt license-header
+  churn or `configure.ac`.
+* Do not change struct layouts or move `zig_abi_pad_*` (chunk 1 froze them). New or
+  renamed C-ABI functions: prototype in `src/tintin.h`, `extern` declarations in the
+  consuming modules updated in the same commit. New C-ABI variadics: forwarding
+  wrapper in `src/variadics.zig` + the module-local wrapper pattern.
+* Match the surrounding style: raw translate-c modules stay translate-c style.
+  No refactors beyond the slice.
+* One commit on the worktree branch: `port(2.02.62): chunk N - <summary>` or
+  `port: <file>.c -> <file>.zig`. Do not push.
+* Report: files changed, verification output, anything deliberately skipped and why.
+
+### Merge protocol (orchestrator)
+
+After each slice completes: `git merge --no-ff <worktree-branch>` into `zigified`,
+resolve conflicts (build.zig, tintin.h prototype blocks), rebuild + rerun all three
+checks, then launch the next dependent wave. After waves touching struct mirrors
+re-run the offsetof audit described in the manifest.
+
+## 5. Progress log
+
+* 2026-12-22 — 156c157: 0.17.1 + glibc 2.44 build fixed; baseline green. Plan written.
