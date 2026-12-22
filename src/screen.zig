@@ -8075,7 +8075,7 @@ pub export fn erase_bot_region(arg_ses: [*c]struct_session) void {
         {
             row = ses.*.split.*.bot_row + @as(c_int, 1);
             while (row < gtd.*.screen.*.rows) : (row += 1) {
-                print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[K\x1b[B"))))))));
+                puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[K\x1b[B"))))))), TRUE);
             }
         }
         restore_pos(ses);
@@ -8092,7 +8092,7 @@ pub export fn erase_top_region(arg_ses: [*c]struct_session) void {
         {
             row = 1;
             while (row < ses.*.split.*.top_row) : (row += 1) {
-                print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[K\x1b[B"))))))));
+                puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[K\x1b[B"))))))), TRUE);
             }
         }
         restore_pos(ses);
@@ -8126,7 +8126,7 @@ pub export fn erase_right_region(arg_ses: [*c]struct_session) void {
         {
             row = ses.*.split.*.top_row;
             while (row <= ses.*.split.*.bot_row) : (row += 1) {
-                print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[K\x1b[B"))))))));
+                puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[K\x1b[B"))))))), TRUE);
             }
         }
         restore_pos(ses);
@@ -8175,7 +8175,7 @@ pub export fn fill_scroll_region(arg_ses: [*c]struct_session, arg_arg: [*c]u8) v
             {
                 col = ses.*.split.*.top_col;
                 while (col <= ses.*.split.*.bot_col) : (col += 1) {
-                    print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg);
+                    puts_stdout(0, 0, arg, TRUE);
                 }
             }
         }
@@ -8197,14 +8197,14 @@ pub export fn fill_top_region(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void
         {
             row = 1;
             while (row < ses.*.split.*.top_row) : (row += 1) {
-                print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m"))))))));
+                puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m"))))))), TRUE);
                 {
                     col = 0;
                     while (col < gtd.*.screen.*.cols) : (col += 1) {
-                        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg);
+                        puts_stdout(0, 0, arg, TRUE);
                     }
                 }
-                print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\n"))))))));
+                puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\n"))))))), TRUE);
             }
         }
         restore_pos(ses);
@@ -8225,14 +8225,14 @@ pub export fn fill_bot_region(arg_ses: [*c]struct_session, arg_arg: [*c]u8) void
         {
             row = ses.*.split.*.bot_row + @as(c_int, 1);
             while (row < gtd.*.screen.*.rows) : (row += 1) {
-                print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m"))))))));
+                puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m"))))))), TRUE);
                 {
                     col = 0;
                     while (col < gtd.*.screen.*.cols) : (col += 1) {
-                        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg);
+                        puts_stdout(0, 0, arg, TRUE);
                     }
                 }
-                print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\n"))))))));
+                puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\n"))))))), TRUE);
             }
         }
         restore_pos(ses);
@@ -8256,7 +8256,7 @@ pub export fn fill_left_region(arg_ses: [*c]struct_session, arg_arg: [*c]u8) voi
                 {
                     col = 0;
                     while (col < (ses.*.split.*.top_col - @as(c_int, 1))) : (col += 1) {
-                        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg);
+                        puts_stdout(0, 0, arg, TRUE);
                     }
                 }
             }
@@ -8282,7 +8282,7 @@ pub export fn fill_right_region(arg_ses: [*c]struct_session, arg_arg: [*c]u8) vo
                 {
                     col = ses.*.split.*.bot_col + @as(c_int, 1);
                     while (col <= gtd.*.screen.*.cols) : (col += 1) {
-                        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg);
+                        puts_stdout(0, 0, arg, TRUE);
                     }
                 }
             }
@@ -8455,7 +8455,7 @@ pub export fn add_line_screen(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_
     _ = &cnt;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("add_line_screen(%p,%p,%d)"))))))), .{ses, str, row});
     if (@as(?*anyopaque, @ptrCast(@alignCast(gtd.*.screen))) == @as(?*anyopaque, null)) {
-        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("screen == NULL!\n"))))))));
+        puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("screen == NULL!"))))))), FALSE);
         pop_call();
         return;
     }
@@ -8729,6 +8729,7 @@ pub extern fn get_scroll_cols(ses: [*c]struct_session) c_int;
 pub extern fn get_charset(ses: [*c]struct_session) [*c]u8;
 pub extern fn print_line(ses: [*c]struct_session, str: [*c][*c]u8, isaprompt: c_int) void;
 pub extern fn print_stdout(row: c_int, col: c_int, format: [*c]u8, ...) void;
+pub extern fn puts_stdout(row: c_int, col: c_int, str: [*c]u8, prompt: c_int) void;
 pub extern fn word_wrap(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, display: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn word_wrap_split(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, wrap: c_int, start: c_int, end: c_int, flags: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn do_regexp(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
@@ -8900,7 +8901,7 @@ pub export fn screen_clear(arg_ses: [*c]struct_session, arg_ind: c_int, arg_arg:
         return;
     }
     if (is_abbrev(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("ALL")))))))) != 0) {
-        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[2J"))))))));
+        puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[2J"))))))), TRUE);
     } else if (is_abbrev(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("BOTTOM SPLIT")))))))) != 0) {
         erase_bot_region(ses);
     } else if (is_abbrev(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("TOP SPLIT")))))))) != 0) {
@@ -9236,7 +9237,7 @@ pub export fn screen_info(arg_ses: [*c]struct_session, arg_ind: c_int, arg_arg: 
         return;
     }
     if (@as(c_int, arg1.*) != 0) {
-        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[2J"))))))));
+        puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[2J"))))))), TRUE);
         print_screen();
         return;
     }
@@ -9505,7 +9506,7 @@ pub export fn screen_raise(arg_ses: [*c]struct_session, arg_ind: c_int, arg_arg:
     } else if (is_abbrev(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MINIMIZED")))))))) != 0) {
         screen_csit(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("11"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
     } else if (is_abbrev(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("MOUSE LOCATION")))))))) != 0) {
-        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[2;1'z\x1b['|"))))))));
+        puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[2;1'z\x1b['|"))))))), TRUE);
     } else if ((is_abbrev(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("LOCATION")))))))) != 0) or (is_abbrev(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("POSITION")))))))) != 0)) {
         screen_csit(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("13"))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
     } else if (is_abbrev(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RESIZE")))))))) != 0) {

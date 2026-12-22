@@ -7956,6 +7956,7 @@ pub extern fn get_scroll_cols(ses: [*c]struct_session) c_int;
 pub extern fn get_charset(ses: [*c]struct_session) [*c]u8;
 pub extern fn print_line(ses: [*c]struct_session, str: [*c][*c]u8, isaprompt: c_int) void;
 pub extern fn print_stdout(row: c_int, col: c_int, format: [*c]u8, ...) void;
+pub extern fn puts_stdout(row: c_int, col: c_int, str: [*c]u8, prompt: c_int) void;
 pub extern fn word_wrap(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, display: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn word_wrap_split(ses: [*c]struct_session, textin: [*c]u8, textout: [*c]u8, wrap: c_int, start: c_int, end: c_int, flags: c_int, height: [*c]c_int, width: [*c]c_int) c_int;
 pub extern fn do_regexp(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
@@ -8081,7 +8082,9 @@ pub extern fn find_secure_color_code(str: [*c]u8) c_int;
 pub extern fn get_vt102_width(ses: [*c]struct_session, str: [*c]u8, width: [*c]c_int) c_int;
 pub extern fn strip_vt102_width(ses: [*c]struct_session, str: [*c]u8, width: [*c]c_int) c_int;
 pub extern fn skip_vt102_codes(str: [*c]u8) c_int;
+pub extern fn skip_all_vt102_codes(str: [*c]u8) c_int;
 pub extern fn skip_vt102_codes_non_graph(str: [*c]u8) c_int;
+pub extern fn skip_all_vt102_codes_non_graph(str: [*c]u8) c_int;
 pub extern fn strip_vt102_codes(str: [*c]u8, buf: [*c]u8) c_int;
 pub extern fn strip_vt102_codes_non_graph(str: [*c]u8, buf: [*c]u8) void;
 pub extern fn strip_non_vt102_codes(str: [*c]u8, buf: [*c]u8) void;
@@ -8158,7 +8161,7 @@ pub export fn draw_bot_side(arg_ses: [*c]struct_session, arg_top_row: c_int, arg
         tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))))), .{indent_one(top_col - @as(c_int, 1)), arg});
     } else {
         goto_pos(ses, bot_row, top_col);
-        print_stdout(bot_row, top_col, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg);
+        puts_stdout(bot_row, top_col, arg, TRUE);
     }
 }
 pub export fn draw_box(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top_col: c_int, arg_bot_row: c_int, arg_bot_col: c_int, arg_rows: c_int, arg_cols: c_int, arg_flags: c_longlong, arg_box_color: [*c]u8, arg_txt_color: [*c]u8, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8) void {
@@ -8609,7 +8612,7 @@ pub export fn draw_rain(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top
                         _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", lit_color_code(ses, @ptrCast(@alignCast(&code)), 10), utfs[@bitCast(@as(isize, @intCast(rand_1)))], rain[@bitCast(@as(isize, @intCast(rand_1)))]);
                         _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
                         goto_pos(ses, top_row + @as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 1)]), top_col + col);
-                        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg3);
+                        puts_stdout(0, 0, arg3, TRUE);
                         continue;
                     }
                 }
@@ -8647,7 +8650,7 @@ pub export fn draw_rain(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top
                         _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", fuzzy_color_code(ses, @ptrCast(@alignCast(&code))), size, &@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]);
                     }
                     _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
-                    print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg3);
+                    puts_stdout(0, 0, arg3, TRUE);
                     row += size;
                 }
             } else if (@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) > @as(c_int, 1)) {
@@ -8663,16 +8666,16 @@ pub export fn draw_rain(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top
                     if ((@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) - cnt) > @as(c_int, 15)) {
                         _ = sprintf(arg2, "%s ", dim_color_code(ses, @ptrCast(@alignCast(&code)), @as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) - cnt));
                         _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
-                        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg3);
-                        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" "))))))));
+                        puts_stdout(0, 0, arg3, TRUE);
+                        puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" "))))))), TRUE);
                     } else if ((@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) - cnt) < @as(c_int, 0)) {
                         _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", fuzzy_color_code(ses, @ptrCast(@alignCast(&code))), size, &@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]);
                         _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
-                        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg3);
+                        puts_stdout(0, 0, arg3, TRUE);
                     } else {
                         _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", dim_color_code(ses, @ptrCast(@alignCast(&code)), @as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) - cnt), size, &@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]);
                         _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
-                        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg3);
+                        puts_stdout(0, 0, arg3, TRUE);
                     }
                     row += size;
                 }
@@ -9179,7 +9182,7 @@ pub export fn draw_top_side(arg_ses: [*c]struct_session, arg_top_row: c_int, arg
         tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%*s%s"))))))), .{top_col - @as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), arg});
     } else {
         goto_pos(ses, top_row, top_col);
-        print_stdout(top_row, top_col, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), arg);
+        puts_stdout(top_row, top_col, arg, TRUE);
     }
 }
 pub export fn draw_vertical_lines(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top_col: c_int, arg_bot_row: c_int, arg_bot_col: c_int, arg_rows: c_int, arg_cols: c_int, arg_flags: c_longlong, arg_box_color: [*c]u8, arg_txt_color: [*c]u8, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8) void {
@@ -10086,11 +10089,13 @@ pub export fn string_to_font(arg_ses: [*c]struct_session, arg_flags: c_longlong,
     pti = @ptrCast(@alignCast(&buf));
     pto = out;
     while (@as(c_int, pti.*) != 0) {
-        skip = skip_vt102_codes(pti);
+        skip = skip_all_vt102_codes(pti);
         if (skip != 0) {
             pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%.*s", skip, pti)))));
             pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
-            continue;
+            if (@as(c_int, pti.*) == 0) {
+                break;
+            }
         }
         if (@as(c_int, pti.*) >= @as(c_int, 32)) {
             while (true) {
@@ -10630,7 +10635,7 @@ pub export fn draw_line_horizontal(arg_ses: [*c]struct_session, arg_top_row: c_i
         tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%*s%s"))))))), .{top_col - @as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), line});
     } else {
         goto_pos(ses, top_row, top_col);
-        print_stdout(top_row, top_col, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))))), line);
+        puts_stdout(top_row, top_col, line, TRUE);
     }
 }
 pub export fn draw_line_vertical(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top_col: c_int, arg_bot_row: c_int, arg_bot_col: c_int, arg_rows: c_int, arg_cols: c_int, arg_flags: c_longlong, arg_box_color: [*c]u8, arg_txt_color: [*c]u8, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8) void {

@@ -8294,13 +8294,18 @@ pub export fn get_vt102_width(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_
     _ = &str;
     var str_len_1 = arg_str_len_1;
     _ = &str_len_1;
-    var raw_len: c_int = undefined;
-    _ = &raw_len;
     str_len_1.* = 0;
+    if ((@as(c_int, str.*) >= @as(c_int, 32)) and (@as(c_int, str.*) < @as(c_int, 127))) {
+        str_len_1.* = 1;
+        return 1;
+    }
     if (@as(c_int, str.*) != 0) {
-        raw_len = skip_vt102_codes(str);
-        if (raw_len != 0) {
-            return raw_len;
+        if ((@as(c_int, str.*) < @as(c_int, 32)) or (@as(c_int, str.*) == @as(c_int, 127))) {
+            var raw_len: c_int = skip_vt102_codes(str);
+            _ = &raw_len;
+            if (raw_len != 0) {
+                return raw_len;
+            }
         }
         if ((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) {
             return get_euc_width(ses, str, str_len_1);
@@ -8390,6 +8395,9 @@ pub export fn skip_vt102_codes(arg_str: [*c]u8) c_int {
                             return skip;
                         },
                         @as(c_int, 'R') => {
+                            if (@as(c_int, str[@as(c_int, 3)]) == @as(c_int, '\x07')) {
+                                return 4;
+                            }
                             return 3;
                         },
                         else => {
@@ -8429,6 +8437,24 @@ pub export fn skip_vt102_codes(arg_str: [*c]u8) c_int {
         }
     }
     return skip;
+}
+pub export fn skip_all_vt102_codes(arg_str: [*c]u8) c_int {
+    var str = arg_str;
+    _ = &str;
+    var pts: [*c]u8 = str;
+    var skip: c_int = undefined;
+    _ = &skip;
+    while (pts.* != 0) {
+        if ((@as(c_int, pts.*) >= @as(c_int, 32)) and (pts.* != 127)) {
+            return @intCast(@as(c_long, @bitCast(@intFromPtr(pts) -% @intFromPtr(str))));
+        }
+        skip = skip_vt102_codes(pts);
+        if (skip == 0) {
+            return @intCast(@as(c_long, @bitCast(@intFromPtr(pts) -% @intFromPtr(str))));
+        }
+        pts += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+    }
+    return @intCast(@as(c_long, @bitCast(@intFromPtr(pts) -% @intFromPtr(str))));
 }
 pub export fn skip_vt102_codes_non_graph(arg_str: [*c]u8) c_int {
     var str = arg_str;
@@ -8524,6 +8550,24 @@ pub export fn skip_vt102_codes_non_graph(arg_str: [*c]u8) c_int {
     }
     return 0;
 }
+pub export fn skip_all_vt102_codes_non_graph(arg_str: [*c]u8) c_int {
+    var str = arg_str;
+    _ = &str;
+    var pts: [*c]u8 = str;
+    var skip: c_int = undefined;
+    _ = &skip;
+    while (pts.* != 0) {
+        if ((@as(c_int, pts.*) >= @as(c_int, 32)) and (pts.* != 127)) {
+            return @intCast(@as(c_long, @bitCast(@intFromPtr(pts) -% @intFromPtr(str))));
+        }
+        skip = skip_vt102_codes_non_graph(pts);
+        if (skip == 0) {
+            return @intCast(@as(c_long, @bitCast(@intFromPtr(pts) -% @intFromPtr(str))));
+        }
+        pts += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+    }
+    return @intCast(@as(c_long, @bitCast(@intFromPtr(pts) -% @intFromPtr(str))));
+}
 pub export fn strip_vt102_codes(arg_str: [*c]u8, arg_buf: [*c]u8) c_int {
     var str = arg_str;
     _ = &str;
@@ -8533,11 +8577,16 @@ pub export fn strip_vt102_codes(arg_str: [*c]u8, arg_buf: [*c]u8) c_int {
     _ = &pti;
     var pto: [*c]u8 = undefined;
     _ = &pto;
+    var skip: c_int = undefined;
+    _ = &skip;
     pti = str;
     pto = buf;
     while (@as(c_int, pti.*) != 0) {
-        while (skip_vt102_codes(pti) != 0) {
-            pti += @as(usize, @bitCast(@as(isize, @intCast(skip_vt102_codes(pti)))));
+        if ((@as(c_int, pti.*) < @as(c_int, 32)) or (@as(c_int, pti.*) == @as(c_int, 127))) {
+            skip = skip_all_vt102_codes(pti);
+            if (skip != 0) {
+                pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+            }
         }
         if (@as(c_int, pti.*) != 0) {
             (blk: {
@@ -8565,11 +8614,16 @@ pub export fn strip_vt102_codes_non_graph(arg_str: [*c]u8, arg_buf: [*c]u8) void
     _ = &pti;
     var pto: [*c]u8 = undefined;
     _ = &pto;
+    var skip: c_int = undefined;
+    _ = &skip;
     pti = str;
     pto = buf;
     while (@as(c_int, pti.*) != 0) {
-        while (skip_vt102_codes_non_graph(pti) != 0) {
-            pti += @as(usize, @bitCast(@as(isize, @intCast(skip_vt102_codes_non_graph(pti)))));
+        if ((@as(c_int, pti.*) < @as(c_int, 32)) or (@as(c_int, pti.*) == @as(c_int, 127))) {
+            skip = skip_all_vt102_codes_non_graph(pti);
+            if (skip != 0) {
+                pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+            }
         }
         if (@as(c_int, pti.*) != 0) {
             (blk: {
@@ -8596,19 +8650,18 @@ pub export fn strip_non_vt102_codes(arg_str: [*c]u8, arg_buf: [*c]u8) void {
     _ = &pti;
     var pto: [*c]u8 = undefined;
     _ = &pto;
-    var len: c_int = undefined;
-    _ = &len;
+    var skip: c_int = undefined;
+    _ = &skip;
     pti = str;
     pto = buf;
     while (@as(c_int, pti.*) != 0) {
-        while ((blk: {
-            const tmp = skip_vt102_codes(pti);
-            len = tmp;
-            break :blk tmp;
-        }) != @as(c_int, 0)) {
-            _ = memcpy(@ptrCast(@alignCast(pto)), @ptrCast(@alignCast(pti)), @bitCast(@as(c_long, len)));
-            pti += @as(usize, @bitCast(@as(isize, @intCast(len))));
-            pto += @as(usize, @bitCast(@as(isize, @intCast(len))));
+        if ((@as(c_int, pti.*) < @as(c_int, 32)) or (@as(c_int, pti.*) == @as(c_int, 127))) {
+            skip = skip_all_vt102_codes(pti);
+            if (skip != 0) {
+                _ = memcpy(@ptrCast(@alignCast(pto)), @ptrCast(@alignCast(pti)), @bitCast(@as(c_long, skip)));
+                pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+                pto += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+            }
         }
         if (@as(c_int, pti.*) != 0) {
             pti += 1;
@@ -8978,27 +9031,26 @@ pub export fn strip_vt102_strlen(arg_ses: [*c]struct_session, arg_str: [*c]u8) c
     _ = &str;
     var pti: [*c]u8 = undefined;
     _ = &pti;
-    var size: c_int = undefined;
-    _ = &size;
     var width: c_int = undefined;
     _ = &width;
-    var str_len_1: c_int = undefined;
-    _ = &str_len_1;
-    str_len_1 = 0;
+    var len: c_int = undefined;
+    _ = &len;
     pti = str;
+    len = 0;
     while (@as(c_int, pti.*) != 0) {
-        size = skip_vt102_codes(pti);
-        if (size == @as(c_int, 0)) {
-            if (((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) and (is_utf8_head(pti) != 0)) {
-                size = get_utf8_width(pti, &width, null);
-            } else {
-                size = get_ascii_width(pti, &width);
-            }
-            str_len_1 += width;
+        if ((@as(c_int, pti.*) < @as(c_int, 32)) or (@as(c_int, pti.*) == @as(c_int, 127))) {
+            pti += @as(usize, @bitCast(@as(isize, @intCast(skip_all_vt102_codes(pti)))));
         }
-        pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
+        if (@as(c_int, pti.*) != 0) {
+            if (((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) and (is_utf8_head(pti) != 0)) {
+                pti += @as(usize, @bitCast(@as(isize, @intCast(get_utf8_width(pti, &width, null)))));
+            } else {
+                pti += @as(usize, @bitCast(@as(isize, @intCast(get_ascii_width(pti, &width)))));
+            }
+            len += width;
+        }
     }
-    return str_len_1;
+    return len;
 }
 pub export fn strip_color_strlen(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_int {
     var ses = arg_ses;
@@ -9023,11 +9075,15 @@ pub export fn strip_vt102_strstr(arg_str: [*c]u8, arg_buf: [*c]u8, arg_len: [*c]
     _ = &ptm;
     var pts: [*c]u8 = undefined;
     _ = &pts;
-    push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("strip_vt102_strstr(%p,%p,%p)"))))))), .{str, buf, len});
+    var skip: c_int = undefined;
+    _ = &skip;
     pts = str;
     while (@as(c_int, pts.*) != 0) {
-        while (skip_vt102_codes(pts) != 0) {
-            pts += @as(usize, @bitCast(@as(isize, @intCast(skip_vt102_codes(pts)))));
+        if ((@as(c_int, pts.*) < @as(c_int, 32)) or (@as(c_int, pts.*) == @as(c_int, 127))) {
+            skip = skip_all_vt102_codes(pts);
+            if (skip != 0) {
+                pts += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+            }
         }
         pti = pts;
         ptm = buf;
@@ -9049,16 +9105,17 @@ pub export fn strip_vt102_strstr(arg_str: [*c]u8, arg_buf: [*c]u8, arg_len: [*c]
                 if (len != null) {
                     len.* = @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pti) -% @intFromPtr(pts))), @sizeOf(u8)));
                 }
-                pop_call();
                 return pts;
             }
-            while (skip_vt102_codes(pti) != 0) {
-                pti += @as(usize, @bitCast(@as(isize, @intCast(skip_vt102_codes(pti)))));
+            if ((@as(c_int, pti.*) < @as(c_int, 32)) or (@as(c_int, pti.*) == @as(c_int, 127))) {
+                skip = skip_all_vt102_codes(pti);
+                if (skip != 0) {
+                    pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+                }
             }
         }
         pts += 1;
     }
-    pop_call();
     return null;
 }
 pub extern fn interpret_vt102_codes(ses: [*c]struct_session, str: [*c]u8, real: c_int) c_int;

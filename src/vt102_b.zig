@@ -8062,7 +8062,7 @@ pub export fn interpret_vt102_codes(arg_ses: [*c]struct_session, arg_str: [*c]u8
     _ = &str;
     var real = arg_real;
     _ = &real;
-    var data: [*c]u8 = str_alloc_stack(0);
+    var data: [*c]u8 = str + @as(usize, 2);
     _ = &data;
     var skip: c_int = 0;
     _ = &skip;
@@ -8072,8 +8072,10 @@ pub export fn interpret_vt102_codes(arg_ses: [*c]struct_session, arg_str: [*c]u8
                 ses.*.cur_col = if (@as(c_int, 1) > (ses.*.cur_col - @as(c_int, 1))) @as(c_int, 1) else ses.*.cur_col - @as(c_int, 1);
                 return TRUE;
             },
-            @as(c_int, 27) => {
-                break;
+            @as(c_int, 10) => {
+                ses.*.cur_row = if (gtd.*.screen.*.rows < (ses.*.cur_row + @as(c_int, 1))) gtd.*.screen.*.rows else ses.*.cur_row + @as(c_int, 1);
+                ses.*.cur_col = 1;
+                return TRUE;
             },
             @as(c_int, 11) => {
                 ses.*.cur_row = if (gtd.*.screen.*.rows < (ses.*.cur_row + @as(c_int, 1))) gtd.*.screen.*.rows else ses.*.cur_row + @as(c_int, 1);
@@ -8086,6 +8088,9 @@ pub export fn interpret_vt102_codes(arg_ses: [*c]struct_session, arg_str: [*c]u8
             @as(c_int, 13) => {
                 ses.*.cur_col = 1;
                 return TRUE;
+            },
+            @as(c_int, 27) => {
+                break;
             },
             else => {
                 return TRUE;
@@ -8225,8 +8230,6 @@ pub export fn interpret_vt102_codes(arg_ses: [*c]struct_session, arg_str: [*c]u8
                         return FALSE;
                     },
                     else => {
-                        data[@bitCast(@as(isize, @intCast(skip - @as(c_int, 2))))] = str[@bitCast(@as(isize, @intCast(skip)))];
-                        data[@bitCast(@as(isize, @intCast(skip - @as(c_int, 1))))] = 0;
                         break;
                     },
                 }
@@ -8342,6 +8345,7 @@ pub export fn catch_vt102_codes(arg_ses: [*c]struct_session, arg_str: [*c]u8, ar
                                         return 0;
                                     },
                                     @as(c_int, 'H'), @as(c_int, 'f') => {
+                                        _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 20)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("VT100 CURSOR H"))))))), .{ntos(val[@as(c_int, 0)]), ntos(val[@as(c_int, 1)])});
                                         if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH VT100 CURSOR H"))))))), .{ntos(val[@as(c_int, 0)]), ntos(val[@as(c_int, 1)])}) != 0) {
                                             pop_call();
                                             return len + @as(c_int, 1);
@@ -8350,6 +8354,13 @@ pub export fn catch_vt102_codes(arg_ses: [*c]struct_session, arg_str: [*c]u8, ar
                                         return 0;
                                     },
                                     @as(c_int, 'J') => {
+                                        if (val[@as(c_int, 0)] < @as(c_int, 4)) {
+                                            _ = check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 20)), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("VT100 ERASE SCREEN"))))))), .{ntos(val[@as(c_int, 0)])});
+                                            if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH VT100 ERASE SCREEN"))))))), .{ntos(val[@as(c_int, 0)])}) != 0) {
+                                                pop_call();
+                                                return len + @as(c_int, 1);
+                                            }
+                                        }
                                         if (val[@as(c_int, 0)] == @as(c_int, 0)) {
                                             if (check_all_events(ses, @as(c_int, 1) << @intCast(@as(c_int, 3)), 0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("CATCH VT100 ERASE SCREEN BELOW"))))))), .{}) != 0) {
                                                 pop_call();

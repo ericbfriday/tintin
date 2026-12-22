@@ -7680,6 +7680,8 @@ pub export fn vt102_to_html(arg_ses: [*c]struct_session, arg_txt: [*c]u8, arg_ou
     var bgc: c_int = undefined;
     _ = &bgc;
     var cnt: c_int = undefined;
+    var skip: c_int = undefined;
+    _ = &skip;
     _ = &cnt;
     var rgb: [6]c_int = [6]c_int{
         0,
@@ -7696,8 +7698,11 @@ pub export fn vt102_to_html(arg_ses: [*c]struct_session, arg_txt: [*c]u8, arg_ou
     pti = txt;
     pto = out;
     while (@as(c_int, pti.*) != 0) {
-        while (skip_vt102_codes_non_graph(pti) != 0) {
-            pti += @as(usize, @bitCast(@as(isize, @intCast(skip_vt102_codes_non_graph(pti)))));
+        if ((@as(c_int, pti.*) < @as(c_int, 32)) or (@as(c_int, pti.*) == @as(c_int, 127))) {
+            skip = skip_all_vt102_codes_non_graph(pti);
+            if (skip != 0) {
+                pti += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+            }
         }
         while (true) {
             switch (@as(c_int, pti.*)) {
@@ -8509,7 +8514,9 @@ pub extern fn find_secure_color_code(str: [*c]u8) c_int;
 pub extern fn get_vt102_width(ses: [*c]struct_session, str: [*c]u8, width: [*c]c_int) c_int;
 pub extern fn strip_vt102_width(ses: [*c]struct_session, str: [*c]u8, width: [*c]c_int) c_int;
 pub extern fn skip_vt102_codes(str: [*c]u8) c_int;
+pub extern fn skip_all_vt102_codes(str: [*c]u8) c_int;
 pub extern fn skip_vt102_codes_non_graph(str: [*c]u8) c_int;
+pub extern fn skip_all_vt102_codes_non_graph(str: [*c]u8) c_int;
 pub extern fn strip_vt102_codes(str: [*c]u8, buf: [*c]u8) c_int;
 pub extern fn strip_vt102_codes_non_graph(str: [*c]u8, buf: [*c]u8) void;
 pub extern fn strip_non_vt102_codes(str: [*c]u8, buf: [*c]u8) void;
