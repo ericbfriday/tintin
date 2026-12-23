@@ -126,6 +126,7 @@ const c = struct {
     extern fn input_printf(format: [*c]const u8, ...) void;
     extern fn check_all_events(ses: ?*anyopaque, flags: c_int, args: c_int, vars: c_int, fmt: [*c]const u8, ...) c_int;
     extern fn push_call(format: [*c]const u8, ...) void;
+    extern fn pop_call() void;
     extern fn push_call_printf(format: [*c]const u8, ...) c_int;
     extern fn add_undo(ses: ?*anyopaque, format: [*c]const u8, ...) void;
     extern fn create_room(ses: ?*anyopaque, format: [*c]const u8, ...) ?*anyopaque;
@@ -293,6 +294,8 @@ pub fn chat_printf(format: [*c]const u8, args: anytype) void {
     if (gtd.*.chat == null) {
         return;
     }
+    push_call("chat_printf(%p,...)", .{format});
+    defer c.pop_call();
     // C truncates at BUFFER_SIZE / 4 (2.02.62)
     var buf: [missing.BUFFER_SIZE]u8 = undefined;
     const len = @call(.auto, snprintf, .{ &buf[0], @as(usize, buf.len / 4), format } ++ promoteTuple(args));

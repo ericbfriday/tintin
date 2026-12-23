@@ -8786,7 +8786,9 @@ pub export fn update_daemon() void {
         }
     }
 }
+pub extern fn update_chat_calls() void;
 pub export fn update_chat() void {
+    update_chat_calls();
     var read_fd: fd_set = undefined;
     _ = &read_fd;
     var write_fd: fd_set = undefined;

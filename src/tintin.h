@@ -2055,6 +2055,7 @@ extern DO_BUFFER(buffer_info);
 
 extern DO_COMMAND(do_chat);
 
+extern void update_chat_calls(void);
 extern void process_chat_connections(fd_set *read_set, fd_set *write_set, fd_set *exc_set);
 extern void chat_socket_printf(struct chat_data *buddy, char *format, ...);
 extern struct chat_data *close_chat(struct chat_data *buddy, int unlink);

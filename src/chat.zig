@@ -1,3 +1,15 @@
+const std = @import("std");
+const native = @cImport({
+    // Use the POSIX pointer signatures for bind and accept on glibc.
+    @cUndef("_GNU_SOURCE");
+    @cInclude("arpa/inet.h");
+    @cInclude("netdb.h");
+    @cInclude("netinet/in.h");
+    @cInclude("sys/socket.h");
+    @cInclude("sys/stat.h");
+});
+const nonblocking: c_int = @bitCast(std.posix.O{ .NONBLOCK = true });
+
 const __root = @This();
 pub const __builtin = @import("std").zig.c_translation.builtins;
 pub const __helpers = @import("std").zig.c_translation.helpers;
@@ -7689,34 +7701,141 @@ pub export fn chat_accept(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
         chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c"))))))), .{CHAT_FILE_BLOCK_REQUEST, CHAT_END_OF_COMMAND});
     }
 }
-pub export fn chat_call(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
-    var arg1 = arg_arg1;
-    _ = &arg1;
-    var arg2 = arg_arg2;
-    _ = &arg2;
-    const static_local_buf = struct {
-        var buf: [100][200]u8 = @import("std").mem.zeroes([100][200]u8);
-    };
-    _ = &static_local_buf;
-    const static_local_i = struct {
-        var i: c_int = 0;
-    };
-    _ = &static_local_i;
-    var thread: pthread_t = undefined;
-    _ = &thread;
-    if (((strlen(arg1) +% strlen(arg2)) +% @as(usize, 5)) >= @as(usize, 200)) {
-        chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("The call arguments {%s} and {%s} exceed the maximum length of 200 characters."))))))), .{arg1, arg2});
+const ChatCall = struct {
+    next: ?*ChatCall = null,
+    cancelled: bool = false,
+    host: [200:0]u8 = undefined,
+    port: [200:0]u8 = undefined,
+    ip: [native.INET_ADDRSTRLEN:0]u8 = undefined,
+    fd: c_int = -1,
+    result: enum { no_host, resolve_failed, socket_failed, connect_failed, connected } = undefined,
+    done: std.atomic.Value(bool) = .init(false),
+};
+
+var pending_calls: ?*ChatCall = null;
+
+pub export fn chat_call(host: [*c]u8, port: [*c]u8) void {
+    if (strlen(host) + strlen(port) + 5 >= 200) {
+        chat_printf(@constCast("The call arguments {%s} and {%s} exceed the maximum length of 200 characters."), .{ host, port });
         return;
     }
-    _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf[@bitCast(@as(isize, @intCast(static_local_i.i)))])), "{%s} {%s}", arg1, arg2);
-    _ = pthread_create(&thread, null, threaded_chat_call, @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&static_local_buf.buf[@bitCast(@as(isize, @intCast(static_local_i.i)))]))))));
-    if ((blk: {
-        const ref = &static_local_i.i;
-        ref.* += 1;
-        break :blk ref.*;
-    }) > @as(c_int, 99)) {
-        static_local_i.i = 0;
+    const allocator = std.heap.c_allocator;
+    const call = allocator.create(ChatCall) catch {
+        chat_printf(@constCast("Failed to allocate chat call arguments."), .{});
+        return;
+    };
+    call.* = .{ .next = pending_calls };
+    _ = strcpy(&call.host, host);
+    if (port[0] == 0) {
+        _ = sprintf(&call.port, "%d", DEFAULT_PORT);
+    } else {
+        _ = strcpy(&call.port, port);
     }
+    const thread = std.Thread.spawn(.{
+        // glibc includes static TLS in the allocation. Zig Debug can use
+        // 16 MiB of TLS before the resolver needs any stack of its own.
+        .stack_size = if (@import("builtin").os.tag == .linux)
+            32 * 1024 * 1024
+        else
+            std.Thread.SpawnConfig.default_stack_size,
+    }, connect_chat_call, .{call}) catch {
+        allocator.destroy(call);
+        chat_printf(@constCast("Failed to start chat call thread."), .{});
+        return;
+    };
+    thread.detach();
+    pending_calls = call;
+    chat_printf(@constCast("Attempting to call {%s} {%s} ..."), .{ host, port });
+}
+
+fn connect_chat_call(call: *ChatCall) void {
+    // Only the main loop can emit messages, execute events or link peers.
+    defer call.done.store(true, .release);
+    var hints = std.mem.zeroes(native.struct_addrinfo);
+    hints.ai_family = native.AF_INET;
+    hints.ai_protocol = native.IPPROTO_TCP;
+    hints.ai_socktype = native.SOCK_STREAM;
+    var address: [*c]native.struct_addrinfo = null;
+    switch (native.getaddrinfo(&call.host, &call.port, &hints, &address)) {
+        0 => {},
+        native.EAI_NONAME => {
+            call.result = .no_host;
+            return;
+        },
+        else => {
+            call.result = .resolve_failed;
+            return;
+        },
+    }
+    defer native.freeaddrinfo(address);
+    const fd = native.socket(address.*.ai_family, address.*.ai_socktype, address.*.ai_protocol);
+    if (fd < 0) {
+        call.result = .socket_failed;
+        return;
+    }
+    call.ip[0] = 0;
+    _ = native.getnameinfo(address.*.ai_addr, address.*.ai_addrlen, &call.ip, call.ip.len, null, 0, native.NI_NUMERICHOST);
+    if (native.connect(fd, address.*.ai_addr, address.*.ai_addrlen) != 0) {
+        _ = close(fd);
+        call.result = .connect_failed;
+        return;
+    }
+    call.fd = fd;
+    call.result = .connected;
+}
+
+pub export fn update_chat_calls() void {
+    var pending = &pending_calls;
+    while (pending.*) |call| {
+        if (!call.done.load(.acquire)) {
+            pending = &call.next;
+            continue;
+        }
+        pending.* = call.next;
+        defer std.heap.c_allocator.destroy(call);
+        if (call.cancelled or gtd.*.chat == null) {
+            if (call.fd >= 0) _ = close(call.fd);
+            continue;
+        }
+        switch (call.result) {
+            .no_host => chat_printf(@constCast("Failed to call %s, unknown host."), .{@as([*c]u8, &call.host)}),
+            .resolve_failed => chat_printf(@constCast("Failed to call %s."), .{@as([*c]u8, &call.host)}),
+            .socket_failed => chat_printf(@constCast("Failed to open a chat socket for %s."), .{@as([*c]u8, &call.host)}),
+            .connect_failed => chat_printf(@constCast("Failed to connect to %s:%s"), .{ @as([*c]u8, &call.ip), @as([*c]u8, &call.port) }),
+            .connected => finish_chat_call(call),
+        }
+    }
+}
+
+fn finish_chat_call(call: *ChatCall) void {
+    const buddy: [*c]struct_chat_data = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_chat_data)) orelse {
+        _ = close(call.fd);
+        chat_printf(@constCast("Failed to allocate chat peer."), .{});
+        return;
+    }));
+    buddy.*.fd = call.fd;
+    buddy.*.port = atoi(&call.port);
+    buddy.*.color = strdup("");
+    buddy.*.download = strdup("");
+    buddy.*.group = strdup("");
+    buddy.*.ip = strdup(&call.ip);
+    buddy.*.name = strdup("");
+    buddy.*.reply = strdup("");
+    buddy.*.prefix = strdup("");
+    buddy.*.version = strdup("");
+    buddy.*.timeout = gtd.*.time + CALL_TIMEOUT * 6;
+    const chat = gtd.*.chat;
+    buddy.*.prev = chat.*.prev;
+    if (chat.*.prev != null) {
+        chat.*.prev.*.next = buddy;
+    } else {
+        chat.*.next = buddy;
+    }
+    chat.*.prev = buddy;
+    var name: [256]u8 = undefined;
+    _ = strip_vt102_codes(chat.*.name, &name);
+    chat_socket_printf(buddy, @constCast("CHAT:%s\n%s%-5u"), .{ @as([*c]u8, &name), chat.*.ip, chat.*.port });
+    chat_printf(@constCast("Socket connected, negotiating protocol..."), .{});
 }
 pub export fn chat_cancelfile(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     var arg1 = arg_arg1;
@@ -8017,50 +8136,41 @@ pub const struct_sockaddr_in = extern struct {
     sin_addr: struct_in_addr = @import("std").mem.zeroes(struct_in_addr),
     sin_zero: [8]u8 = @import("std").mem.zeroes([8]u8),
 };
-pub export fn chat_initialize(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
-    var arg1 = arg_arg1;
-    _ = &arg1;
-    var arg2 = arg_arg2;
-    _ = &arg2;
-    var sa: struct_sockaddr_in = undefined;
-    _ = &sa;
-    var ld: struct_linger = undefined;
-    _ = &ld;
-    var sock: c_int = undefined;
-    _ = &sock;
-    var port: c_int = undefined;
-    _ = &port;
-    var optval: c_int = 0;
-    _ = &optval;
+pub export fn chat_initialize(arg1: [*c]u8, _: [*c]u8) void {
     if (gtd.*.chat != null) {
-        chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Already initialised"))))))), .{});
+        chat_printf(@constCast("Already initialised"), .{});
         return;
     }
-    port = if (atoi(arg1) != 0) atoi(arg1) else DEFAULT_PORT;
-    sa.sin_family = AF_INET;
-    sa.sin_port = @as(__uint16_t, @bitCast(@as(c_short, @truncate(if (__builtin.constant_p(port) != 0) @as(c_int, @as(__uint16_t, @truncate(((@as(c_uint, @bitCast(@as(c_int, @as(c_int, @as(__uint16_t, @bitCast(@as(c_short, @truncate(port)))))))) & @as(c_uint, 65280)) >> @intCast(@as(c_uint, 8))) | ((@as(c_uint, @bitCast(@as(c_int, @as(c_int, @as(__uint16_t, @bitCast(@as(c_short, @truncate(port)))))))) & @as(c_uint, 255)) << @intCast(@as(c_uint, 8)))))) else @as(c_int, _OSSwapInt16(@bitCast(@as(c_short, @truncate(port)))))))));
-    sa.sin_addr.s_addr = @bitCast(@as(c_int, @as(c_int, 0)));
-    sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < @as(c_int, 0)) {
-        syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("chat_initialize: socket"))))))), .{});
+    const requested_port = atoi(arg1);
+    const port = if (requested_port != 0) requested_port else DEFAULT_PORT;
+    var addr: native.struct_sockaddr_in = @import("std").mem.zeroes(native.struct_sockaddr_in);
+    if (@hasField(native.struct_sockaddr_in, "sin_len")) {
+        addr.sin_len = @sizeOf(native.struct_sockaddr_in);
+    }
+    addr.sin_family = native.AF_INET;
+    addr.sin_port = std.mem.nativeToBig(u16, @truncate(@as(c_uint, @bitCast(port))));
+    addr.sin_addr.s_addr = native.INADDR_ANY;
+    const sock = native.socket(native.AF_INET, native.SOCK_STREAM, 0);
+    if (sock < 0) {
+        syserr_printf(gtd.*.ses, @constCast("chat_initialize: socket"), .{});
         return;
     }
-    if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, @ptrCast(@alignCast(&optval)), @truncate(@sizeOf(c_int))) == -@as(c_int, 1)) {
-        syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("chat_initialize: setsockopt"))))))), .{});
+    const optval: c_int = 0;
+    if (native.setsockopt(sock, native.SOL_SOCKET, native.SO_REUSEADDR, &optval, @sizeOf(c_int)) == -1) {
+        syserr_printf(gtd.*.ses, @constCast("chat_initialize: setsockopt"), .{});
     }
-    ld.l_onoff = 0;
-    ld.l_linger = 100;
-    _ = setsockopt(sock, SOL_SOCKET, SO_LINGER, @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&ld))))), @truncate(@sizeOf(@TypeOf(ld))));
-    if (fcntl(sock, F_SETFL, O_NONBLOCK | O_NONBLOCK) == -@as(c_int, 1)) {
-        syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("chat_initialize: fcntl O_NDELAY|O_NONBLOCK"))))))), .{});
+    const linger_opt = native.struct_linger{ .l_onoff = 0, .l_linger = 100 };
+    _ = native.setsockopt(sock, native.SOL_SOCKET, native.SO_LINGER, &linger_opt, @sizeOf(native.struct_linger));
+    if (std.c.fcntl(sock, std.c.F.SETFL, nonblocking) == -1) {
+        syserr_printf(gtd.*.ses, @constCast("chat_initialize: fcntl O_NDELAY|O_NONBLOCK"), .{});
     }
-    if (bind(sock, @ptrCast(@alignCast(&sa)), @truncate(@sizeOf(@TypeOf(sa)))) < @as(c_int, 0)) {
-        tintin_printf(null, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Port %d is already in use, cannot initiate chat."))))))), .{port});
+    if (native.bind(sock, @ptrCast(&addr), @sizeOf(native.struct_sockaddr_in)) < 0) {
+        tintin_printf(null, @constCast("Port %d is already in use, cannot initiate chat."), .{port});
         _ = close(sock);
         return;
     }
-    if (listen(sock, 32) == -@as(c_int, 1)) {
-        syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("chat_initialize: listen"))))))), .{});
+    if (native.listen(sock, 32) == -1) {
+        syserr_printf(gtd.*.ses, @constCast("chat_initialize: listen"), .{});
         _ = close(sock);
         return;
     }
@@ -8547,6 +8657,10 @@ pub export fn chat_uninitialize(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     }
     _ = close_chat(gtd.*.chat, FALSE);
     gtd.*.chat = null;
+    var pending = pending_calls;
+    while (pending) |call| : (pending = call.next) {
+        call.cancelled = true;
+    }
     show_message(gtd.*.ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: UNINITIALIZED CHAT ON PORT %d."))))))), .{port});
 }
 pub export fn chat_who(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
@@ -9806,40 +9920,27 @@ pub const pthread_jit_write_callback_t = ?*const fn (ctx: ?*anyopaque) callconv(
 pub extern fn pthread_jit_write_with_callback_np(callback: pthread_jit_write_callback_t, ctx: ?*anyopaque) c_int;
 pub extern fn pthread_jit_write_freeze_callbacks_np() void;
 pub extern fn pthread_cpu_number_np(cpu_number_out: [*c]usize) c_int;
-pub export fn chat_new(arg_s: c_int) c_int {
-    var s = arg_s;
-    _ = &s;
-    var new_buddy: [*c]struct_chat_data = undefined;
-    _ = &new_buddy;
-    var sock: struct_sockaddr_in = undefined;
-    _ = &sock;
-    var i: socklen_t = undefined;
-    _ = &i;
-    var fd: c_int = undefined;
-    _ = &fd;
-    i = @truncate(@sizeOf(@TypeOf(sock)));
-    _ = getsockname(s, @ptrCast(@alignCast(&sock)), &i);
-    if ((blk: {
-        const tmp = accept(s, @ptrCast(@alignCast(&sock)), &i);
-        fd = tmp;
-        break :blk tmp;
-    }) < @as(c_int, 0)) {
-        syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("chat_new: accept"))))))), .{});
-        return -@as(c_int, 1);
+pub export fn chat_new(s: c_int) c_int {
+    var addr: native.struct_sockaddr_in = undefined;
+    var addr_len: native.socklen_t = @sizeOf(native.struct_sockaddr_in);
+    const fd = native.accept(s, @ptrCast(&addr), &addr_len);
+    if (fd < 0) {
+        syserr_printf(gtd.*.ses, @constCast("chat_new: accept"), .{});
+        return -1;
     }
-    if (fcntl(fd, F_SETFL, O_NONBLOCK | O_NONBLOCK) == -@as(c_int, 1)) {
-        syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("chat_new: fcntl O_NDELAY|O_NONBLOCK"))))))), .{});
+    if (std.c.fcntl(fd, std.c.F.SETFL, nonblocking) == -1) {
+        syserr_printf(gtd.*.ses, @constCast("chat_new: fcntl O_NDELAY|O_NONBLOCK"), .{});
     }
     if ((gtd.*.chat.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 7)))) != 0) {
         _ = close(fd);
         return -@as(c_int, 1);
     }
-    new_buddy = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_chat_data))));
+    const new_buddy: [*c]struct_chat_data = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_chat_data))));
     new_buddy.*.fd = fd;
     new_buddy.*.color = strdup("");
     new_buddy.*.download = strdup("");
     new_buddy.*.group = strdup("");
-    new_buddy.*.ip = strdup(inet_ntoa(sock.sin_addr));
+    new_buddy.*.ip = strdup(native.inet_ntoa(addr.sin_addr));
     new_buddy.*.name = strdup("Unknown");
     new_buddy.*.prefix = strdup("");
     new_buddy.*.reply = strdup("");
@@ -10637,12 +10738,9 @@ pub export fn file_cleanup(arg_buddy: [*c]struct_chat_data) void {
         buddy.*.file_name = null;
     }
 }
-pub export fn get_file_size(arg_fpath: [*c]u8) c_int {
-    var fpath = arg_fpath;
-    _ = &fpath;
-    var statbuf: struct_stat = undefined;
-    _ = &statbuf;
-    if (stat(fpath, &statbuf) == -@as(c_int, 1)) {
+pub export fn get_file_size(pathname: [*c]u8) c_int {
+    var statbuf: native.struct_stat = undefined;
+    if (native.stat(pathname, &statbuf) == -1) {
         return 0;
     }
     return @truncate(statbuf.st_size);
@@ -10731,7 +10829,6 @@ pub export fn find_group(arg_arg: [*c]u8) [*c]struct_chat_data {
     return null;
 } // /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/sys/_types/_fd_def.h:115:33: warning: TODO implement function '__builtin_bzero' in std.zig.c_builtins
 // src/chat.c:267:7: warning: unable to translate function, demoted to extern
-pub extern fn threaded_chat_call(arg_arg: ?*anyopaque) ?*anyopaque;
 
 pub const __VERSION__ = "Aro aro-zig";
 pub const __Aro__ = "";

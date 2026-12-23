@@ -1,0 +1,63 @@
+# TinTin++ behavioral comparisons
+
+The [design](../../docs/testing/behavioral-parity.md) defines the acceptance criteria. See the [execution report](../../docs/testing/behavioral-parity-results.md) for measured results, failing cases and gaps. A green PR gate covers a subset.
+
+## Reproduce locally
+
+Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The two chat cases additionally require Linux, iproute2 and working unprivileged user and network namespaces.
+
+From the repository root, with a fresh output directory and the correct Zig on PATH, run
+
+```bash
+set -e
+unset TT_BIN
+pin=f640973a11e6012dfcb5d27d25cc876618ea7c00
+git cat-file -e "$pin^{commit}" || git fetch --no-tags --depth=1 https://github.com/scandum/tintin.git "$pin"
+mkdir -p zig-out
+out=$(mktemp -d "$PWD/zig-out/parity-run.XXXXXXXX")
+python3.14 -m venv "$out/venv"
+source "$out/venv/bin/activate"
+python3 -m pip install pyte==0.8.2
+python3 -m unittest discover -s tests/parity -v
+tests/validate_migration.sh -j4
+python3 tests/parity/build_reference.py -j4 --output "$out/c"
+python3 tests/parity/inventory.py --output "$out/inventory.json"
+ref="$out/c/tt++"
+zig="$PWD/zig-out/bin/tt++"
+python3 tests/parity/run.py --reference "$ref" --candidate "$zig" --require-pin \
+  --gate --repeat 2 --strict --zig-optimization Debug --artifacts "$out/gate"
+```
+
+Use a directory under ignored `zig-out/` or outside the checkout for large local runs. If the upstream Git object is in a separate repository, supply `--source-repo /path/to/repo` to both the reference builder and inventory. The builder exports the pinned Git tree into a new directory, runs its own configure and Make, and saves the source archive, logs, executable and provenance. Use `--sanitize` with another output directory for an independent ASan/UBSan build. Leak detection is disabled. Sanitizer failures disqualify C as an oracle for those cases.
+
+Run each full comparison even when another returns nonzero. With the shell variables above, for example
+
+```bash
+status=0
+python3 tests/parity/run.py --strict --nightly --reference "$ref" --candidate "$ref" \
+  --require-pin --artifacts "$out/c-self" || status=1
+python3 tests/parity/run.py --strict --nightly --reference "$zig" --candidate "$zig" \
+  --zig-optimization Debug --artifacts "$out/zig-self" || status=1
+python3 tests/parity/run.py --strict --nightly --reference "$ref" --candidate "$zig" \
+  --require-pin --zig-optimization Debug --minimize --artifacts "$out/differential" || status=1
+echo "Combined failure status $status"
+```
+
+The runner fails on mismatches, crashes, timeouts, instability and missing capabilities. `--allow-skips` is for local diagnostics and still fails an entirely skipped selection. No divergence is approved. An eventual review rule must identify the exact fixture, pin, rationale, owner, affected observations, per-side normalized digests and independent assertion results. Crashes, unstable results, timeouts and candidate assertion failures cannot be approved. `--strict` disables the review mechanism. Self-comparisons always enforce independent assertions, even on byte-identical runs.
+
+## Selection and evidence
+
+- The default runs the fixed corpus including audit cases. The Linux PR gate includes PTY editing and resize, chat transfer and chat cancellation. `--gate` excludes the seven upstream failures listed in the run manifest and summary. PR CI runs their Zig regression properties separately. Scheduled and manual workflows run the full strict corpus, which currently fails release qualification.
+- Select `--suite core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
+- `run.json` identifies binaries, dependencies, host, checkout inputs and harness hashes. C provenance is checked against its binary hash and `--require-pin` requires the pinned source identity. The Zig optimization label is supplied by the caller. The checkout hashes describe local sources at run time and cannot authenticate an arbitrary external executable.
+- Each case contains the materialized `fixture.json`, a shell-quoted `replay.txt`, `result.json` with assertions, raw and normalized first differences and self-differences, and separate per-side attempts. Inspect `execution.json` for the actual environment, steps, paths, port and elapsed time. Each attempt keeps raw and normalized streams, file contents and modes, process status, protocol and screen observations. PTYs merge stdout and stderr. Chat records each client's separate logs and statuses plus the received file. Its combined output is in receiver then sender order, independent of scheduling.
+- Replay a trusted local artifact with `bash "$out/differential/CASE/replay.txt"` once. Output goes to a new nested directory. For another destination or a downloaded artifact, pass `--replay /path/to/fixture.json` with local binary paths and a fresh `--artifacts`. Replays use the saved script, model and schedule. The original binary hashes are in the parent manifest. Use the same revisions. Inputs are executable TinTin programs. Never run untrusted fixtures or replay commands.
+- Generated failures can be reduced with `--minimize`. A bounded search deletes operations and simplifies arithmetic trees while preserving the mismatching observations and failing sides. The runner saves a separate reduced fixture, replay and result under `minimized/`. Check its result before promoting it. Reduction does not guarantee global minimality.
+
+## Boundaries and interpretation
+
+Each attempt gets a fresh HOME and working tree, C locale, UTC, xterm and 24 × 80 initial dimensions. Startup uses `-G -T` to suppress the random advertisement and title. Bytes, order, diagnostics, CR and ANSI are significant. Normalization covers assigned ports in specific connection messages, an unchanged materialized input script and the numeric rate fields in chat completion messages. Compressed input is a fixed fixture. The decoder also retains negotiation, decoded content, end state and trailing bytes. TCP writes can coalesce. A write partition is not a claim about exact parser reads.
+
+The runner uses a process group, six-second default deadline with a 15-second ceiling, eight CPU seconds, 4 MiB combined streams, 4 MiB file snapshot, 128 entries, 4 MiB decoded payload and 4,096 Telnet transitions. Linux ordinary builds have a 1 GiB address-space limit. ASan reserves a large virtual region and Darwin has no equivalent enforced cap here. The chat driver uses a network namespace because the clients bind wildcard addresses. On macOS and on Linux hosts without working unprivileged namespaces, the runner reports both chat cases as unsupported and strict runs fail. Other network cases use local loopback listeners. Temporary directories and limits are not a sandbox for arbitrary programs.
+
+Use `TT_BIN=/absolute/path/to/tt++` to run the existing shell and Python regressions separately. Those tests assert Zig-specific fixes, so C can fail. The aggregate migration validation should run with TT_BIN unset to validate its own build.

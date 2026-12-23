@@ -1,5 +1,6 @@
 """Standalone telnet packet, MCCP and EOF regressions. Run after zig build with Python 3."""
 
+import os
 from pathlib import Path
 import re
 import socket
@@ -8,14 +9,14 @@ import tempfile
 import time
 import zlib
 
-CLIENT = Path(__file__).resolve().parents[1] / "zig-out/bin/tt++"
+CLIENT = Path(os.environ.get("TT_BIN", Path(__file__).resolve().parents[1] / "zig-out/bin/tt++")).resolve()
 IAC, DONT, DO, WILL, SB, SE = b"\xff", b"\xfe", b"\xfd", b"\xfb", b"\xfa", b"\xf0"
 MCCP2, NEW_ENVIRON, UNKNOWN = b"\x56", b"\x27", b"\xc8"
 START_MCCP2 = IAC + SB + MCCP2 + IAC + SE
 
 
 def exchange(packets, setup="", replies=(), pause=0.2, settle=True):
-    """Send each packet as a separate read, close, and return (client output, client bytes)."""
+    """Send paced TCP chunks and return output and replies. Reads may coalesce."""
     with tempfile.TemporaryDirectory() as directory, socket.socket() as listener:
         home = Path(directory)
         listener.settimeout(5)
@@ -51,6 +52,7 @@ def exchange(packets, setup="", replies=(), pause=0.2, settle=True):
             finally:
                 if client.poll() is None:
                     client.kill()
+                    client.wait()
 
 
 def once(output, *lines):

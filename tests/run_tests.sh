@@ -2,16 +2,25 @@
 
 # Simple automated testing framework for TinTin++ Zigified
 
-TT_BIN="./zig-out/bin/tt++"
+cd "$(dirname "$0")/.." || exit 1
+export TT_BIN="${TT_BIN:-$PWD/zig-out/bin/tt++}"
+[[ $TT_BIN == /* ]] || TT_BIN="$PWD/$TT_BIN"
 SMOKE_TEST="tests/smoke_test.tin"
 
-if [ ! -f "$TT_BIN" ]; then
+if [ ! -x "$TT_BIN" ]; then
     echo "Error: TinTin++ binary not found at $TT_BIN. Run 'zig build' first."
     exit 1
 fi
 
+run_headless_script() {
+    if ! OUTPUT=$(timeout -k 2 "$1" "$TT_BIN" -H "$2" </dev/null 2>&1); then
+        echo "$OUTPUT"
+        exit 1
+    fi
+}
+
 echo "Running smoke test..."
-OUTPUT=$($TT_BIN -H "$SMOKE_TEST" 2>&1)
+run_headless_script 15 "$SMOKE_TEST"
 
 if echo "$OUTPUT" | grep -q "SMOKE TEST SUCCESS"; then
     echo "Smoke test passed!"
@@ -22,7 +31,7 @@ else
 fi
 
 echo "Running list tokenize test..."
-OUTPUT=$($TT_BIN -H "tests/list_test.tin" 2>&1)
+run_headless_script 15 "tests/list_test.tin"
 
 if echo "$OUTPUT" | grep -q "LIST 1: a ; b ; c" && echo "$OUTPUT" | grep -q "LIST 2 ITEMS 1,2,7,8: { a } {"; then
     echo "List tokenize test passed!"
@@ -33,7 +42,7 @@ else
 fi
 
 echo "Running sort regression test..."
-OUTPUT=$($TT_BIN -H "tests/sort_test.tin" 2>&1)
+run_headless_script 15 "tests/sort_test.tin"
 
 if echo "$OUTPUT" | grep -q "NUM256 OK" \
 && echo "$OUTPUT" | grep -q "NUMREV OK" \
@@ -51,7 +60,7 @@ fi
 
 # Add more tests here as they are developed
 echo "Running string regression test..."
-OUTPUT=$($TT_BIN -H "tests/string_regression.tin" 2>&1)
+run_headless_script 15 "tests/string_regression.tin"
 
 if echo "$OUTPUT" | grep -q "FORMAT 1: '     hello'" && echo "$OUTPUT" | grep -q "FORMAT 2: 'world     '" && echo "$OUTPUT" | grep -q "FORMAT 3: '    center'" && echo "$OUTPUT" | grep -q "FORMAT 5: 'tru'"; then
     echo "String regression test passed!"
@@ -62,7 +71,7 @@ else
 fi
 
 echo "Running variadic bridge test..."
-OUTPUT=$(timeout 15 $TT_BIN -H "tests/variadic_test.tin" 2>&1)
+run_headless_script 15 "tests/variadic_test.tin"
 
 if echo "$OUTPUT" | grep -q "VARIADIC FORMAT: value+42" && echo "$OUTPUT" | grep -q "VARIADIC EVENT OK" && echo "$OUTPUT" | grep -q "VARIADIC DELAY OK"; then
     echo "Variadic test passed!"
@@ -73,7 +82,7 @@ else
 fi
 
 echo "Running parser regression test..."
-OUTPUT=$(timeout 15 $TT_BIN -H "tests/parse_test.tin" 2>&1)
+run_headless_script 15 "tests/parse_test.tin"
 
 if echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'connect'. SUGGESTION: 'session' OR 'run'" \
 && echo "$OUTPUT" | grep -q "UNKNOWN TINTIN COMMAND 'forall'. SUGGESTION: 'foreach'" \
@@ -93,7 +102,7 @@ else
 fi
 
 echo "Running vt102 regression test..."
-OUTPUT=$($TT_BIN -H "tests/vt102_test.tin" 2>&1)
+run_headless_script 15 "tests/vt102_test.tin"
 
 if echo "$OUTPUT" | grep -q "VT102 STRLEN: 13" \
 && echo "$OUTPUT" | grep -q "VT102 CSILEN: 5" \
@@ -109,7 +118,7 @@ else
 fi
 
 echo "Running trigger mask pre-filter test..."
-OUTPUT=$(timeout 15 $TT_BIN -H "tests/trigger_mask_test.tin" 2>&1)
+run_headless_script 15 "tests/trigger_mask_test.tin"
 
 if echo "$OUTPUT" | grep -q "MASK ACTION PLAIN OK" \
 && echo "$OUTPUT" | grep -q "MASK ACTION BRACE OK" \
@@ -130,7 +139,7 @@ else
 fi
 
 echo "Running ignore/flush test..."
-OUTPUT=$(timeout 15 $TT_BIN -H "tests/ignore_flush_test.tin" 2>&1)
+run_headless_script 15 "tests/ignore_flush_test.tin"
 
 if echo "$OUTPUT" | grep -q "IGN BASE OK" \
 && echo "$OUTPUT" | grep -q "IGN BARE OK" \
@@ -151,10 +160,7 @@ else
 fi
 
 echo "Running math and format regression test..."
-if ! OUTPUT=$(timeout 10 "$TT_BIN" -H tests/math_format_test.tin </dev/null 2>&1); then
-    echo "$OUTPUT"
-    exit 1
-fi
+run_headless_script 10 tests/math_format_test.tin
 for expected in 'UNKNOWN ARGUMENT {%64}' FORMAT_SURVIVED 'DIV[0]' MATCH_OK 'TIME[90]'; do
     if [[ "$OUTPUT" != *"$expected"* ]]; then
         echo "Missing math/format result $expected"
@@ -169,10 +175,7 @@ bash tests/validate.sh || exit 1
 echo "Upstream validation passed!"
 
 echo "Running nest/class regression test..."
-if ! OUTPUT=$(timeout 10 "$TT_BIN" -H tests/nest_class_test.tin </dev/null 2>&1); then
-    echo "$OUTPUT"
-    exit 1
-fi
+run_headless_script 10 tests/nest_class_test.tin
 CLEAN=$(printf '%s' "$OUTPUT" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g')
 for expected in 'SIZE ROOT: 3' 'SIZE NESTED: 2' 'SIZE LEAF: 0' 'SIZE REGEX: 3' 'SIZE RANGE: 2' \
     'INDEX B: 2' 'INDEX MISSING: 0' 'KEYS ROOT: {a}{b}{c}' 'KEYS NESTED: {x}{y}' 'KEYS REGEX: {a}{b}{c}' \
@@ -208,10 +211,7 @@ bash tests/line_log_test.sh || exit 1
 echo "#line log regression test passed!"
 
 echo "Running list/variable regression test..."
-if ! OUTPUT=$(timeout 10 "$TT_BIN" -H tests/list_variable_test.tin </dev/null 2>&1); then
-    echo "$OUTPUT"
-    exit 1
-fi
+run_headless_script 10 tests/list_variable_test.tin
 CLEAN=$(printf '%s' "$OUTPUT" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g')
 for expected in 'TAB SIMPLE: {a}{b}{c} {a}{b}{c} 3' 'TAB NEST: {1}{2} {{v}{a}}{{v}{b}}' \
     '#ERROR: #LIST {bad} TABULATE: LIST IS NOT INDEXED.' '#LIST {nv} TABULATE: VARIABLE IS NOT A TABLE.' \
@@ -240,7 +240,7 @@ echo "List/variable regression test passed!"
 echo "Running large variable round-trip test..."
 # Cross the old 50,000 byte boundary and remove terminal wrapping.
 printf -v large '%090000d' 0
-output=$("$TT_BIN" -H -e "#var {big} {$large};#showme {BEGIN\$big END};#end" </dev/null) || exit 1
+output=$(timeout -k 2 15 "$TT_BIN" -H -e "#var {big} {$large};#showme {BEGIN\$big END};#end" </dev/null) || exit 1
 clean=$(printf '%s' "$output" | sed $'s/\033\\[[0-9;]*m//g' | tr -d '\r\n')
 if [[ $clean != *"BEGIN$large END"* ]]; then
     echo "Large variable did not round-trip intact"

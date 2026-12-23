@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Reconcile pinned C tables, help topics, and port manifest with the corpus."""
+
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import re
+import subprocess
+
+from build_reference import REFERENCE, ROOT
+from cases import all_cases
+
+TABLES = {
+    "command": ("command.c", "command_table", "Command variants, invalid inputs, and interactions need cases."),
+    "config": ("config.c", "config_table", "Option values, defaults, and transitions need cases."),
+    "event": ("tables.c", "event_table", "Triggers, arguments, ordering, and lifecycle need cases."),
+    "telopt": ("tables.c", "telopt_table", "Option support, direction, and negotiation state need cases."),
+    "iac_client": ("telopt_client.c", "iac_client_table", "Exact parser chunks and supported branches need cases."),
+    "iac_server": ("telopt_server.c", "iac_server_table", "Served Telnet is deferred."),
+    "help": ("help.c", "help_table", "Help text and documented examples need a corpus."),
+    "list": ("list.c", "array_table", "List index, value, and malformed variants need cases."),
+    "class": ("class.c", "class_table", "Class persistence, lifecycle, and callback cases are incomplete."),
+    "line": ("line.c", "line_table", "Command wrappers and flag interactions need cases."),
+    "log": ("log.c", "log_table", "Log modes, recovery, and permissions need cases."),
+    "map": ("tables.c", "map_table", "Route selection, edits, and malformed maps need cases."),
+    "path": ("tables.c", "path_table", "Walking, reversal, and serialization need cases."),
+    "buffer": ("tables.c", "buffer_table", "Scrollback, rendering, and boundary variants need cases."),
+    "chat": ("tables.c", "chat_table", "Chat negotiation, transfer and cleanup need broader coverage."),
+    "daemon": ("tables.c", "daemon_table", "Daemon attach and detach are deferred."),
+    "port": ("tables.c", "port_table", "Server lifecycle and served protocols are deferred."),
+    "cursor": ("tables.c", "cursor_table", "Input editing and terminal sequences need cases."),
+    "edit": ("tables.c", "edit_table", "Editor lifecycle and persistence need cases."),
+    "history": ("tables.c", "history_table", "History persistence and special keys need cases."),
+    "draw": ("draw.c", "draw_table", "Rendering and screen-cell cases are incomplete."),
+    "scan": ("scan.c", "scan_table", "Input formats, EOF, and malformed files need cases."),
+    "screen": ("screen.c", "screen_table", "Terminal state and rendering need cases."),
+    "msdp": ("msdp.c", "msdp_table", "Server variables and subscription cases are deferred."),
+    "telcmd": ("tables.c", "telcmds", "Command state handling and directional coverage need cases."),
+}
+
+# Only link direct observations. A case link means partial coverage of the named entry.
+LINKS = {
+    "command:chat": ["chat-transfer", "chat-cancel"],
+    "chat:INITIALIZE": ["chat-transfer"], "chat:CALL": ["chat-transfer"],
+    "chat:SENDFILE": ["chat-transfer"], "chat:ACCEPT": ["chat-transfer"],
+    "chat:CANCELFILE": ["chat-cancel"], "chat:MESSAGE": ["chat-cancel"],
+    "event:CHAT MESSAGE": ["chat-transfer"], "event:VARIABLE UPDATED ": ["lifetime-seed-23"],
+    "event:RECEIVED INPUT": ["event-chunk10-test"],
+    "class:CLOSE": ["lifetime-seed-23"], "map:GET": ["mapper-inverse"],
+    "map:ROOMFLAG": ["mapper-cleanup"], "map:LINK": ["mapper-inverse"],
+    "map:MOVE": ["mapper-inverse"], "command:draw": ["parse-test"],
+    "draw:TABLE": ["parse-test"], "command:function": ["parse-test"],
+    "command:return": ["parse-test"], "command:loop": ["parse-test"],
+    "command:parse": ["parse-test"], "command:foreach": ["parse-test"],
+    "telopt:NEW-ENVIRON": ["tcp-environment"], "iac_client:client_recv_sb_new_environ": ["tcp-environment"],
+    "command:action": ["trigger-mask-test"], "command:alias": ["class-destroy-event", "pty-edit-history-resize"],
+    "command:buffer": ["buffer-clear-test"],
+    "command:cat": ["nest-queries"], "command:class": ["class-destroy-event"],
+    "command:config": ["pty-edit-history-resize"], "command:delay": ["variadic-test"],
+    "command:end": ["smoke-test"], "command:event": ["event-chunk10-test", "class-destroy-event"],
+    "command:format": ["math-format-test", "string-regression"], "command:gag": ["trigger-mask-test"],
+    "command:highlight": ["trigger-mask-test"], "command:if": ["math-format-test"],
+    "command:line": ["ignore-flush-test", "log-failed-open-recovery"], "command:list": ["list-test", "list-seed-23"],
+    "command:log": ["log-move-and-reopen"], "command:map": ["mapper-save-reload"],
+    "command:math": ["math-seed-23", "math-format-test"], "command:read": ["parser-malformed", "variable-save-reload"],
+    "command:send": ["tcp-ipv4"], "command:session": ["tcp-ipv4", "tcp-ipv6"],
+    "command:showme": ["smoke-test"],
+    "command:substitute": ["trigger-mask-test"], "command:unevent": ["event-chunk10-test"],
+    "command:unvariable": ["variable-save-reload"], "command:variable": ["nest-queries", "list-variable-test"],
+    "command:write": ["variable-save-reload"],
+    "config:CHARSET": ["pty-edit-history-resize"],
+    "event:CLASS DESTROYED": ["class-destroy-event"], "event:PROGRAM START": ["variadic-test"],
+    "event:SESSION DISCONNECTED": ["tcp-immediate-eof"], "event:SCREEN RESIZE": ["pty-edit-history-resize"],
+    "command:undelay": ["timer-cancel"], "command:test": ["validator-local"],
+    "telopt:MCCP4": ["mccp4-stream", "mccp4-exact-fill"],
+    "iac_client:client_recv_will_mccp4": ["mccp4-stream"],
+    "iac_client:client_init_mccp4": ["mccp4-stream"],
+    "telopt:MCCP2": ["mccp2-stream", "mccp2-inline-tail"],
+    "telopt:ATCP": ["tcp-ipv4"],
+    "iac_client:client_recv_will_mccp2": ["mccp2-stream"],
+    "iac_client:client_init_mccp2:TELOPT_MCCP2": ["mccp2-stream"],
+    "telcmd:SB": ["mccp2-stream"], "telcmd:SE": ["mccp2-stream"],
+    "telcmd:WILL": ["tcp-ipv4", "mccp2-stream"], "telcmd:DONT": ["tcp-ipv4"],
+    "telcmd:DO": ["mccp2-stream"],
+    "class:OPEN": ["class-destroy-event"], "class:KILL": ["class-destroy-event"],
+    "list:ADD": ["list-variable-test", "list-seed-23"], "list:DELETE": ["list-seed-23"],
+    "list:TABULATE": ["list-variable-test"], "list:TOKENIZE": ["list-test"],
+    "line:IGNORE": ["ignore-flush-test"], "line:LOG": ["log-failed-open-recovery"],
+    "log:MOVE": ["log-move-and-reopen"], "map:CREATE": ["mapper-save-reload"],
+    "map:DESTROY": ["mapper-save-reload"], "map:DIG": ["mapper-save-reload"], "map:GOTO": ["mapper-save-reload"],
+    "map:READ": ["mapper-save-reload"], "map:WRITE": ["mapper-save-reload"],
+    "buffer:CLEAR": ["buffer-clear-test"], "buffer:GET": ["buffer-clear-test"],
+}
+
+MANIFEST = {
+    1: ([], "Existing Linux ABI test covers selected modules; frozen copies and target matrix need auditing."),
+    2: (["trigger-mask-test"], "Capture budget, matching state, and nested overwrites need boundary cases."),
+    3: (["trigger-mask-test"], "Priority ties, recursive matches, and edits during callbacks need cases."),
+    4: (["mccp2-stream", "mccp2-inline-tail", "mccp4-exact-fill"], "Server, additional encodings and exact parser chunks need cases."),
+    5: (["ignore-flush-test", "log-failed-open-recovery"], "Log mode and timing combinations need cases."),
+    6: (["parse-test", "parser-malformed"], "Recursive substitution, multiple lines, and prompt timing need cases."),
+    7: (["vt102-test", "pty-edit-history-resize"], "Screen modes, Unicode rendering, mouse, and OSC need cases."),
+    8: (["mapper-save-reload"], "Lifecycle repetition, sanitizers, and malformed inputs need broader cases."),
+    9: (["banner-suppressed"], "Help examples, banner variants, and validator parity need more evidence."),
+    10: (["chat-transfer", "chat-cancel", "nest-queries", "class-destroy-event", "event-chunk10-test", "list-variable-test"],
+         "Chat transfer is blocked on Linux Zig initialization. Keepalive and misc fixes need cases."),
+}
+
+TOKEN = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[{}]', re.S)
+
+
+def c_source(repo, filename):
+    return subprocess.check_output(["git", "-C", repo, "show", f"{REFERENCE}:src/{filename}"], text=True)
+
+
+def entries(source, table, category):
+    declaration = re.search(rf"\b{table}\s*\[[^\]]*\]\s*=\s*\{{", source)
+    if declaration is None:
+        raise ValueError(f"pinned table missing: {table}")
+    depth = 1
+    for match in TOKEN.finditer(source, declaration.end()):
+        token = match.group()
+        if token == "{":
+            depth += 1
+            if depth == 2:
+                row_start = match.end()
+        elif token == "}":
+            if depth == 2:
+                row = source[row_start:match.start()]
+                line = source.count("\n", 0, row_start) + 1
+                if category.startswith("iac_"):
+                    handler = re.search(r"&([a-zA-Z_]\w*)", row)
+                    if handler:
+                        yield handler[1], line, " ".join(row.split())
+                else:
+                    name = re.match(r'\s*"([^"]*)"', row)
+                    if name and name[1]:
+                        yield name[1], line, None
+            depth -= 1
+            if depth == 0:
+                return
+        elif depth == 1 and category == "telcmd" and token.startswith('"'):
+            yield token[1:-1], source.count("\n", 0, match.start()) + 1, None
+    raise ValueError(f"unterminated table: {table}")
+
+
+def inventory(repo):
+    rows = []
+    sources = {}
+    supported_case_ids = {case["id"] for case in all_cases(nightly=True)}
+    commands = set()
+    for category, (filename, table, gap) in TABLES.items():
+        if filename not in sources:
+            sources[filename] = c_source(repo, filename)
+        data = list(entries(sources[filename], table, category))
+        if not data:
+            raise ValueError(f"zero rows from {table}")
+        alternate_mccp4 = None
+        if category == "telopt":
+            mccp4 = [row for row in data if row[0] == "MCCP4"]
+            if len(mccp4) != 2 or len(data) != 257:
+                raise ValueError("expected one option per byte and the conditional MCCP4 row")
+            alternate_mccp4 = mccp4[1][1]
+            data.remove(mccp4[1])
+        for index, (name, line, detail) in enumerate(data):
+            key = f"{category}:{name}"
+            if category == "iac_client" and name in ("client_init_mccp2", "client_mark_prompt"):
+                key += ":" + re.search(r"{IAC,\s*(?:SB,\s*)?(\w+)", detail)[1]
+            links = LINKS.get(key, [])
+            row = {"key": key, "source": f"src/{filename}:{line}", "cases": links,
+                   "disposition": "partial" if links else "gap", "gap": gap}
+            if category == "command":
+                commands.add(name)
+            if category == "help":
+                row["matching_command"] = name.lower() if name.lower() in commands else None
+            if category == "telopt":
+                row["option"] = index
+                if name == "MCCP4":
+                    row["without_zstd"] = f"src/{filename}:{alternate_mccp4}"
+            if detail:
+                row["dispatch"] = detail
+            rows.append(row)
+    manifest = (ROOT / "docs/agents/port-2.02.62.md").read_text()
+    headings = re.findall(r"^### Chunk (\d+)\s+—\s+(.+)$", manifest, re.M)
+    if {int(number) for number, _ in headings} != MANIFEST.keys():
+        raise ValueError("port manifest chunk headings changed")
+    for number, title in headings:
+        cases, gap = MANIFEST[int(number)]
+        rows.append({"key": "manifest:" + number, "source": "docs/agents/port-2.02.62.md",
+                     "title": title, "cases": cases, "disposition": "partial" if cases else "gap", "gap": gap})
+    duplicates = [key for key, count in Counter(row["key"] for row in rows).items() if count > 1]
+    if duplicates:
+        raise ValueError(f"ambiguous inventory entries: {duplicates}")
+    unknown_keys = LINKS.keys() - {row["key"] for row in rows}
+    unknown_cases = {case for row in rows for case in row["cases"]} - supported_case_ids
+    if unknown_keys or unknown_cases:
+        raise ValueError(f"stale inventory links: {sorted(unknown_keys)} {sorted(unknown_cases)}")
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-repo", type=Path, default=ROOT)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    rows = inventory(args.source_repo)
+    counts = Counter(row["disposition"] for row in rows)
+    categories = Counter(row["key"].split(":", 1)[0] for row in rows)
+    report = {
+        "upstream_commit": REFERENCE, "counts": counts, "categories": categories,
+        "help_topics_without_same_name_command": sum(
+            row.get("matching_command", False) is None for row in rows
+        ),
+        "rows": rows,
+    }
+    args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(f"{len(rows)} rows: {dict(counts)}; {args.output}")
+
+
+if __name__ == "__main__":
+    main()

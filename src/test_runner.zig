@@ -150,7 +150,7 @@ test {
     _ = &missing_phase8.port_call;
     _ = &missing_phase8.daemon_attach;
     _ = &missing_phase8.tintin2msdp;
-    _ = &missing_phase8.threaded_chat_call;
+    _ = &chat.update_chat_calls;
 }
 
 pub const missing_phase5 = @import("missing_phase5.zig");

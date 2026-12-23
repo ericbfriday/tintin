@@ -1,12 +1,13 @@
 """Standalone session and TLS regression checks. Run after zig build with Python 3 and openssl."""
 
+import os
 from pathlib import Path
 import socket
 import ssl
 import subprocess
 import tempfile
 
-CLIENT = Path(__file__).resolve().parents[1] / "zig-out/bin/tt++"
+CLIENT = Path(os.environ.get("TT_BIN", Path(__file__).resolve().parents[1] / "zig-out/bin/tt++")).resolve()
 
 
 def exchange(home, listener, tls=None):
@@ -34,6 +35,7 @@ def exchange(home, listener, tls=None):
         finally:
             if client.poll() is None:
                 client.kill()
+                client.wait()
 
 
 def check(home, host, family):

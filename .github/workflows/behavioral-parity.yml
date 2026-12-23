@@ -1,0 +1,117 @@
+name: Behavioral parity
+
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "32 6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        optimization: [Debug, ReleaseSafe, ReleaseFast]
+        lane: [ordinary, sanitizer]
+        pr:
+          - ${{ github.event_name == 'pull_request' }}
+        exclude:
+          - lane: sanitizer
+            pr: true
+          - lane: sanitizer
+            os: macos-15
+          - lane: sanitizer
+            optimization: ReleaseSafe
+          - lane: sanitizer
+            optimization: ReleaseFast
+          - pr: true
+            os: macos-15
+          - pr: true
+            optimization: ReleaseSafe
+          - pr: true
+            optimization: ReleaseFast
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      OPT: ${{ matrix.optimization }}
+      LANE: ${{ matrix.lane }}
+      PIN: f640973a11e6012dfcb5d27d25cc876618ea7c00
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpcre2-dev zlib1g-dev libzstd-dev libgnutls28-dev iproute2
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: |
+          brew install gnutls pcre2 zlib zstd coreutils pkgconf
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "CPATH=$(brew --prefix)/include:$(brew --prefix zlib)/include" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$(brew --prefix)/lib:$(brew --prefix zlib)/lib" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$(brew --prefix zlib)/lib/pkgconfig" >> "$GITHUB_ENV"
+      - name: Verify runner and inventory
+        run: |
+          python3 -m pip install pyte==0.8.2
+          python3 -m unittest discover -s tests/parity -v
+          git fetch --no-tags --depth=1 https://github.com/scandum/tintin.git "$PIN"
+          mkdir -p evidence
+          python3 tests/parity/inventory.py --output evidence/inventory.json
+      - name: Validate migration
+        shell: bash
+        run: |
+          unset TT_BIN
+          tests/validate_migration.sh -j4 -Doptimize="$OPT" 2>&1 | tee evidence/validation.log
+      - name: Build isolated C
+        shell: bash
+        run: |
+          flags=()
+          if [[ $LANE == sanitizer ]]; then flags+=(--sanitize); fi
+          python3 tests/parity/build_reference.py -j4 --output zig-out/reference "${flags[@]}"
+      - name: Run comparisons
+        shell: bash
+        run: |
+          flags=(--nightly --strict --minimize)
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then flags=(--gate --strict); fi
+          ref=zig-out/reference/tt++
+          zig=zig-out/bin/tt++
+          status=0
+          compare() {
+            python3 tests/parity/run.py --reference "$1" --candidate "$2" --artifacts "evidence/$3" \
+              --repeat 2 "${flags[@]}" "${@:4}" || status=1
+          }
+          compare "$ref" "$ref" c-self --require-pin
+          compare "$zig" "$zig" zig-self --zig-optimization "$OPT"
+          compare "$ref" "$zig" differential --require-pin --zig-optimization "$OPT"
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            # Independent Zig assertions still run when the upstream oracle is invalid.
+            flags=(--strict)
+            compare "$zig" "$zig" regression --zig-optimization "$OPT" \
+              --case class-destroy-event --case mapper-cleanup --case mapper-malformed \
+              --case log-move-and-reopen --case log-failed-open-recovery \
+              --case mccp2-inline-tail --case mccp4-exact-fill
+          fi
+          exit "$status"
+      - name: Retain raw results on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-${{ matrix.os }}-${{ matrix.optimization }}-${{ matrix.lane }}
+          path: |
+            evidence/
+            zig-out/reference/*.log
+            zig-out/reference/provenance.json
+          retention-days: 14

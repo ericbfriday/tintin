@@ -2,7 +2,8 @@
 # Pack and unpack write files in the current directory. Isolate them from src/.
 set -eu
 repo=$(cd "$(dirname "$0")/.." && pwd)
-client="$repo/zig-out/bin/tt++"
+client="${TT_BIN:-$repo/zig-out/bin/tt++}"
+[[ $client == /* ]] || client="$PWD/$client"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 export HOME="$work"

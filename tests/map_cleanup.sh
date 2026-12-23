@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")/.."
+TT_BIN="${TT_BIN:-$PWD/zig-out/bin/tt++}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -30,7 +31,7 @@ cat > "$work/rooms.tin" <<TIN
 #map write $work/after.map
 #end
 TIN
-timeout 15 ./zig-out/bin/tt++ -H "$work/rooms.tin" </dev/null > "$work/output"
+timeout -k 2 15 "$TT_BIN" -H "$work/rooms.tin" </dev/null > "$work/output"
 grep -aq 'FLAG 64' "$work/output"
 [[ $(grep -c '^E ' "$work/before.map") == 3 ]]
 [[ $(grep -c '^R ' "$work/after.map") == 2 ]]
@@ -45,7 +46,7 @@ R {500} {0} {} {} { } {} {} {} {} {} {1.0} {}
 E {1}{n}{n}{1}{0}{}{1.000}{}{0.00}
 MAP
 printf '#map read %s/bad.map\n#showme {MAP DONE}\n#end\n' "$work" > "$work/bad.tin"
-timeout 15 ./zig-out/bin/tt++ -H "$work/bad.tin" </dev/null > "$work/output" 2>&1
+timeout -k 2 15 "$TT_BIN" -H "$work/bad.tin" </dev/null > "$work/output" 2>&1
 grep -aq 'MAP CREATE_ROOM 500: INVALID VNUM' "$work/output"
 grep -aq 'MAP CREATE_EXIT 0: INVALID VNUM' "$work/output"
 grep -aq 'MAP DONE' "$work/output"

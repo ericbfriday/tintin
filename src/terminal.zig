@@ -1,3 +1,9 @@
+const native = @cImport({
+    @cInclude("sys/ioctl.h");
+    @cInclude("termios.h");
+    @cInclude("unistd.h");
+});
+
 const __root = @This();
 pub const __builtin = @import("std").zig.c_translation.builtins;
 pub const __helpers = @import("std").zig.c_translation.helpers;
@@ -7918,94 +7924,93 @@ pub extern fn client_end_mccp2(ses: [*c]struct_session) void;
 pub extern fn end_mccp2(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
 pub extern fn client_end_mccp3(ses: [*c]struct_session) void;
 pub extern fn end_mccp3(ses: [*c]struct_session, buddy: [*c]struct_port_data) void;
-pub export fn init_terminal(arg_ses: [*c]struct_session) void {
-    var ses = arg_ses;
-    _ = &ses;
-    var io: struct_termios = undefined;
-    _ = &io;
-    if ((gtd.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 14)))) != 0) {
-        return;
+// The shared fields retain their frozen layout. Store native termios bytes
+// there so reset_terminal and #RUN (forkpty) can use the same saved settings.
+comptime {
+    if (@sizeOf(native.struct_termios) > @sizeOf(struct_termios) or
+        @alignOf(native.struct_termios) > @alignOf(struct_termios))
+    {
+        @compileError("native termios does not fit the shared terminal fields");
     }
-    if (tcgetattr(0, &gtd.*.old_terminal) != 0) {
-        syserr_fatal(-@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("init_terminal: tcgetattr 1"))))))));
-    }
-    io = gtd.*.old_terminal;
-    io.c_lflag &= @bitCast(@as(c_long, ~ICANON));
-    io.c_cc[VMIN] = 1;
-    io.c_cc[VTIME] = 0;
-    io.c_cc[VSTART] = 255;
-    io.c_cc[VSTOP] = 255;
-    io.c_cc[VINTR] = 4;
-    io.c_lflag &= @bitCast(@as(c_long, ~(((ECHO | ECHONL) | IEXTEN) | ISIG)));
-    io.c_cflag |= @bitCast(@as(c_long, CS8));
-    if (tcsetattr(0, TCSANOW, &io) != 0) {
-        syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("init_terminal: tcsetattr"))))))), .{});
-    }
-    if (tcgetattr(0, &gts.*.cur_terminal) != 0) {
-        syserr_fatal(-@as(c_int, 1), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("init_terminal: tcgetattr 2"))))))));
-    }
-    print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[?1004h\x1b=\x1b[>4;1m"))))))));
 }
-pub export fn reset_terminal(arg_ses: [*c]struct_session) void {
-    var ses = arg_ses;
-    _ = &ses;
-    if ((gtd.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 14)))) != 0) {
+
+pub export fn init_terminal(ses: [*c]struct_session) void {
+    if ((gtd.*.flags & TINTIN_FLAG_NOHUP) != 0) {
         return;
     }
-    if (gtd.*.detach_port == @as(c_int, 0)) {
-        if (tcsetattr(0, TCSANOW, &gtd.*.old_terminal) != 0) {
-            syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("reset_terminal: tcsetattr"))))))), .{});
+    const old: *native.struct_termios = @ptrCast(&gtd.*.old_terminal);
+    if (native.tcgetattr(native.STDIN_FILENO, old) != 0) {
+        syserr_fatal(-1, @constCast("init_terminal: tcgetattr 1"));
+        return;
+    }
+    var io = old.*;
+    io.c_lflag &= ~@as(native.tcflag_t, native.ICANON | native.ECHO | native.ECHONL | native.IEXTEN | native.ISIG);
+    io.c_cc[native.VMIN] = 1;
+    io.c_cc[native.VTIME] = 0;
+    io.c_cc[native.VSTART] = 255;
+    io.c_cc[native.VSTOP] = 255;
+    io.c_cc[native.VINTR] = 4;
+    io.c_cflag |= native.CS8;
+    if (native.tcsetattr(native.STDIN_FILENO, native.TCSANOW, &io) != 0) {
+        syserr_printf(ses, @constCast("init_terminal: tcsetattr"), .{});
+    }
+    if (native.tcgetattr(native.STDIN_FILENO, @ptrCast(&gts.*.cur_terminal)) != 0) {
+        syserr_fatal(-1, @constCast("init_terminal: tcgetattr 2"));
+        return;
+    }
+    print_stdout(0, 0, @constCast("\x1b[?1004h\x1b=\x1b[?7727h\x1b[>4;1m"));
+}
+
+pub export fn reset_terminal(ses: [*c]struct_session) void {
+    if ((gtd.*.flags & TINTIN_FLAG_NOHUP) != 0) {
+        return;
+    }
+    if (gtd.*.detach_port == 0) {
+        if (native.tcsetattr(native.STDIN_FILENO, native.TCSANOW, @ptrCast(&gtd.*.old_terminal)) != 0) {
+            syserr_printf(ses, @constCast("reset_terminal: tcsetattr"), .{});
         }
     }
-    if ((gtd.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 7)))) != 0) {
-        print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[?1000l\x1b[?1002l\x1b[?1006l"))))))));
+    if ((gtd.*.flags & TINTIN_FLAG_MOUSETRACKING) != 0) {
+        print_stdout(0, 0, @constCast("\x1b[?1000l\x1b[?1002l\x1b[?1006l"));
     }
-    print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[?25h\x1b[23t\x1b[?1004l\x1b[>4n\x1b[>4;0m\x1b[?47l\x1b[r\x1b[0#t"))))))));
+    print_stdout(0, 0, @constCast("\x1b[?25h\x1b[23t\x1b[?1004l\x1b[?7727l\x1b[>4n\x1b[>4;0m\x1b[?47l\x1b[r\x1b[0#t"));
 }
-pub export fn save_session_terminal(arg_ses: [*c]struct_session) void {
-    var ses = arg_ses;
-    _ = &ses;
-    _ = tcgetattr(0, &ses.*.cur_terminal);
+
+pub export fn save_session_terminal(ses: [*c]struct_session) void {
+    _ = native.tcgetattr(native.STDIN_FILENO, @ptrCast(&ses.*.cur_terminal));
 }
-pub export fn refresh_session_terminal(arg_ses: [*c]struct_session) void {
-    var ses = arg_ses;
-    _ = &ses;
+
+pub export fn refresh_session_terminal(_: [*c]struct_session) void {}
+
+pub export fn echo_on(_: [*c]struct_session) void {
+    var io: native.struct_termios = undefined;
+    if (native.tcgetattr(native.STDIN_FILENO, &io) != 0) return;
+    io.c_lflag |= native.ECHO | native.ECHONL;
+    _ = native.tcsetattr(native.STDIN_FILENO, native.TCSADRAIN, &io);
 }
-pub export fn echo_on(arg_ses: [*c]struct_session) void {
-    var ses = arg_ses;
-    _ = &ses;
-    var io: struct_termios = undefined;
-    _ = &io;
-    _ = tcgetattr(STDIN_FILENO, &io);
-    io.c_lflag |= @bitCast(@as(c_long, ECHO | ECHONL));
-    _ = tcsetattr(STDIN_FILENO, TCSADRAIN, &io);
+
+pub export fn echo_off(_: [*c]struct_session) void {
+    var io: native.struct_termios = undefined;
+    if (native.tcgetattr(native.STDIN_FILENO, &io) != 0) return;
+    io.c_lflag &= ~@as(native.tcflag_t, native.ECHO | native.ECHONL);
+    _ = native.tcsetattr(native.STDIN_FILENO, native.TCSADRAIN, &io);
 }
-pub export fn echo_off(arg_ses: [*c]struct_session) void {
-    var ses = arg_ses;
-    _ = &ses;
-    var io: struct_termios = undefined;
-    _ = &io;
-    _ = tcgetattr(STDIN_FILENO, &io);
-    io.c_lflag &= @bitCast(@as(c_long, ~(ECHO | ECHONL)));
-    _ = tcsetattr(STDIN_FILENO, TCSADRAIN, &io);
-}
-pub export fn init_terminal_size(arg_ses: [*c]struct_session) void {
-    var ses = arg_ses;
-    _ = &ses;
-    push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("init_terminal_size(%p)"))))))), .{ses});
+
+pub export fn init_terminal_size(ses: [*c]struct_session) void {
+    push_call(@constCast("init_terminal_size(%p)"), .{ses});
     if (ses == gts) {
-        var screen: struct_winsize = undefined;
-        _ = &screen;
-        if (((ioctl(1, ((@as(c_ulong, @as(__uint32_t, @bitCast(@as(c_int, @as(c_int, 1073741824))))) | ((@sizeOf(struct_winsize) & @as(c_ulong, IOCPARM_MASK)) << @intCast(@as(c_ulong, 16)))) | @as(c_ulong, @bitCast(@as(c_long, @as(c_int, 't') << @intCast(@as(c_int, 8)))))) | @as(c_ulong, @bitCast(@as(c_long, @as(c_int, 104)))), &screen) >= @as(c_int, 0)) and (@as(c_int, screen.ws_row) > @as(c_int, 0))) and (@as(c_int, screen.ws_col) > @as(c_int, 0))) {
+        var screen: native.struct_winsize = undefined;
+        if (native.ioctl(native.STDOUT_FILENO, native.TIOCGWINSZ, &screen) >= 0 and
+            screen.ws_row > 0 and screen.ws_col > 0)
+        {
             init_resize(gts, screen.ws_row, screen.ws_col, screen.ws_ypixel, screen.ws_xpixel);
         } else {
-            init_resize(gts, SCREEN_HEIGHT, SCREEN_WIDTH, SCREEN_HEIGHT * @as(c_int, 16), SCREEN_WIDTH * @as(c_int, 10));
+            init_resize(gts, SCREEN_HEIGHT, SCREEN_WIDTH, SCREEN_HEIGHT * 16, SCREEN_WIDTH * 10);
         }
     } else {
         init_resize(ses, gtd.*.screen.*.rows, gtd.*.screen.*.cols, gtd.*.screen.*.height, gtd.*.screen.*.width);
     }
     pop_call();
-    return;
 }
 pub export fn init_resize(arg_ses: [*c]struct_session, arg_rows: c_int, arg_cols: c_int, arg_height: c_int, arg_width: c_int) void {
     var ses = arg_ses;

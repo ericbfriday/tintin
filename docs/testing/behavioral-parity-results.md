@@ -1,0 +1,149 @@
+# Behavioral parity execution report
+
+**2026-12-23 · Linux x86_64 · Release qualification failed on seven upstream cases.** The PTY resize and both chat fixtures now agree with the pinned C reference. Across all three Zig optimization levels, passes rose from 121 to 124 of 131, mismatches fell from eight to five, and the same two upstream C log crashes reproduced. No divergence was approved.
+
+See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Terminal and chat repair
+
+The rerun evidence is in `zig-out/parity/platform-fix.OUa3nVuU/`. It reuses the pinned executable and verified provenance under `qualification/c/` and the sanitizer build under `qualification/asan/`. The `before` run reproduced all three mismatches with the original Zig Debug executable. The `validated/focused` run passed all three cases with two executions per side and no comparison differences.
+
+- The terminal applies native termios flags, control-character indexes and resize requests while storing the native snapshots in the existing shared fields. The PTY fixture checks noncanonical input, disabled kernel echo, redraw at row 18 and width 64, mode 7727 enable and disable, and exact termios restoration on exit.
+- Chat now uses native socket, resolver and file metadata definitions. Once the listeners started, the outgoing call exposed a Linux worker stack fault and a race over the client's script stack. The worker now resolves and connects, and the main loop registers peers and emits chat events. The transfer delivers 703 identical bytes and completion acknowledgments. The cancellation case checks the cancellation acknowledgment and messages in both directions afterward. The isolated `validated/chat-reinitialize` check also exercised reinitialization with an outstanding call.
+- The modified terminal and chat modules cross-compiled to arm64 macOS objects with Zig 0.16.0. A macOS runtime was unavailable. The chat harness explicitly requires Linux user and network namespaces, so a strict run on macOS reports both chat cases as unsupported.
+
+### Rerun results
+
+Each nightly lane ran the full 131-case corpus with `--strict --nightly --repeat 2`. The paths are relative to `zig-out/parity/platform-fix.OUa3nVuU/`.
+
+| Evidence directory | Reference | Candidate | Pass | Mismatch | Crash |
+| --- | --- | --- | ---: | ---: | ---: |
+| `c-self` | C | C | 124 | 5 | 2 |
+| `validated/Debug` | C | Zig Debug | 124 | 5 | 2 |
+| `validated/ReleaseSafe` | C | Zig ReleaseSafe | 124 | 5 | 2 |
+| `validated/ReleaseFast` | C | Zig ReleaseFast | 124 | 5 | 2 |
+| `validated/Sanitizer` | C ASan/UBSan | Zig Debug | 124 | 5 | 2 |
+| `validated/Debug-self` | Zig Debug | Zig Debug | 131 | 0 | 0 |
+| `validated/ReleaseSafe-self` | Zig ReleaseSafe | Zig ReleaseSafe | 131 | 0 | 0 |
+| `validated/ReleaseFast-self` | Zig ReleaseFast | Zig ReleaseFast | 131 | 0 | 0 |
+
+All four differential lanes failed on the same five upstream assertion mismatches and two upstream crashes as C self. Each Zig self-comparison passed. There were zero skips, timeouts, flaky classifications or approved differences. Each repaired fixture also passed in every nightly lane with zero normalized differences across binaries and repetitions.
+
+The expanded PR gate passed 55/55 for C self, Zig Debug self and C versus Zig Debug. The seven upstream failures stay in the full nightly corpus and passed their independent Zig assertions in `validated/gate-regressions`. The 24 Python harness tests passed. The `validated/migration-validation.log` records the passing `tests/validate_migration.sh -j4` run, including 14 unit and ABI checks, the shell suite, loopback and all 14 packet cases. The ReleaseSafe and ReleaseFast unit and ABI runs also passed 14/14 each.
+
+### Rerun commands
+
+The final runs used Zig 0.16.0 and the same Python and native dependencies as the baseline. The commands below recreate the final candidate builds and repeated comparisons under a fresh directory. A nonzero comparison exit preserves the evidence for review and the remaining lanes still run.
+
+```bash
+P="$PWD/zig-out/parity/qualification"
+V=$(mktemp -d "$PWD/zig-out/parity-rerun.XXXXXXXX")
+ref="$P/c/tt++"
+unset TT_BIN
+tests/validate_migration.sh -j4
+python3 -m unittest discover -s tests/parity -v
+status=0
+compare() {
+    local name=$1 left=$2 right=$3
+    shift 3
+    python3 tests/parity/run.py --reference "$left" --candidate "$right" \
+        --strict --repeat 2 --artifacts "$V/$name" "$@" || status=1
+}
+compare c-self "$ref" "$ref" --require-pin --nightly
+compare gate-c-self "$ref" "$ref" --require-pin --gate
+for opt in Debug ReleaseSafe ReleaseFast; do
+    zig build -j4 -Doptimize="$opt" --prefix "$V/$opt-build"
+    zig build test -j4 -Doptimize="$opt" --summary all
+    candidate="$V/$opt-build/bin/tt++"
+    compare "$opt" "$ref" "$candidate" --require-pin --nightly --minimize --zig-optimization "$opt"
+    compare "$opt-self" "$candidate" "$candidate" --nightly --zig-optimization "$opt"
+done
+candidate="$V/Debug-build/bin/tt++"
+compare focused "$ref" "$candidate" --require-pin --zig-optimization Debug \
+    --case pty-edit-history-resize --case chat-transfer --case chat-cancel
+compare gate-differential "$ref" "$candidate" --require-pin --gate --zig-optimization Debug
+compare gate-zig-self "$candidate" "$candidate" --gate --zig-optimization Debug
+compare gate-regressions "$candidate" "$candidate" --zig-optimization Debug \
+    --case class-destroy-event --case mapper-cleanup --case mapper-malformed \
+    --case log-move-and-reopen --case log-failed-open-recovery \
+    --case mccp2-inline-tail --case mccp4-exact-fill
+compare Sanitizer "$P/asan/tt++" "$candidate" --require-pin --nightly --minimize --zig-optimization Debug
+echo "Combined comparison status $status"
+```
+
+## Baseline evidence
+
+The local evidence root is `zig-out/parity/qualification/` in this checkout. It is gitignored. Each directory below contains `run.json`, `summary.json`, per-case results, raw observations, normalized observations and saved fixtures. All rows used `--strict --nightly --repeat 2`, or four executions per fixture across the two sides. All six full commands returned 1.
+
+| Directory | Reference | Candidate | Pass | Mismatch | Crash |
+| --- | --- | --- | ---: | ---: | ---: |
+| c-self | C | C | 124 | 5 | 2 |
+| zig-self | Zig Debug | Zig Debug | 128 | 3 | 0 |
+| Debug | C | Zig Debug | 121 | 8 | 2 |
+| ReleaseSafe | C | Zig ReleaseSafe | 121 | 8 | 2 |
+| ReleaseFast | C | Zig ReleaseFast | 121 | 8 | 2 |
+| Sanitizer | C ASan/UBSan | Zig Debug | 121 | 8 | 2 |
+
+There were zero skips, timeouts, flaky classifications or approved differences in these runs. Both self-comparisons had zero normalized byte differences, including between repetitions. Their failures came from independent assertions and signals. The sanitizer traces contain different runtime addresses across repetitions on the two crashing cases. Those diagnostics are retained and crash classification takes precedence.
+
+All ten Debug failures were rerun from the saved `replay.txt` commands. The fixture bytes, normalized differences, assertion results and classifications reproduced. See `Debug/<case>/replay/<case>/result.json`. Assigned TCP ports change in raw transcripts.
+
+The baseline PR gate passed 52/52 for C self, Zig self and C versus Zig. See `gate-c-self`, `gate-zig-self` and `gate-differential`. Its summaries name ten exclusions. The seven cases below where the C oracle violates an expectation also passed as Zig-only checks in `gate-regressions`. The PTY and both chat fixtures now run in the Linux PR gate. Full scheduled and manual comparisons retain all fixtures. The workflow passed actionlint 1.7.9 and shell syntax checks during baseline qualification. Hosted CI was not run.
+
+## Triage
+
+The table records observed behavior against the pinned source. These entries are pending review and confer no waiver.
+
+| Fixture | C evidence | Zig evidence and disposition |
+| --- | --- | --- |
+| `log-move-and-reopen` | SIGSEGV on logging to the original name after a move. Only moved.log contains the first line. | Writes first to moved.log and second to old.log. Keep the recovery assertion. |
+| `log-failed-open-recovery` | SIGSEGV on retry after an intervening failed open. Only the first line survives. | Reports the failed open and writes both lines to first.log. Keep the recovery assertion. |
+| `mccp2-inline-tail` | Emits 60 y characters, then 11 more y characters in place of the following plain line. | Emits PLAIN_TAIL exactly once. The independent inflater records a complete stream and the plain tail. |
+| `mccp4-exact-fill` | Reports an unknown Zstandard frame descriptor and loses the output. | Delivers 256 rows plus RAW_TAIL once. The independent decoder confirms 16,384 decoded bytes plus the tail. |
+| `class-destroy-event` | Killing the same open class twice emits CLASS DESTROYED twice. | Emits it once as required by the existing lifecycle regression. |
+| `mapper-cleanup` | Leaves exit 99 after removing adjacent invalid exit 98. The first saved map contains exits 99, 2, 3, 4. | Reports both invalid exits and saves 2, 3, 4. Both retain exit 4 after area removal. |
+| `mapper-malformed` | Reports CREATE_EXIT 500 after rejecting room 500. | Reports CREATE_EXIT 0, consistent with clearing the rejected room. |
+| `pty-edit-history-resize` | Disables kernel echo and canonical mode. Redraw uses row 18 and width 64 after resize. | The baseline echoed input, redrew at 24 × 80 and omitted mode 7727 controls. The repaired client matches the terminal transcript and checkpoints. |
+| `chat-transfer` | Transfers 703 bytes unchanged and exchanges acknowledgments. | Both baseline peers reported setsockopt error 92 and failed initialization. The repaired client matches the transfer transcript and file bytes. |
+| `chat-cancel` | Cancels after acceptance, receives cancellation and exchanges subsequent messages. | The baseline failed initialization. The repaired client matches the cancellation and subsequent exchange. |
+
+UBSan identifies the same null stream at pinned `src/log.c:294` in `fputs(out, file)`, called from `src/line.c:366` for both log failures. See `Sanitizer/log-*/reference-1/raw/stderr`. The crashing C implementation cannot define the required log behavior. The [migration log](../agents/migration-plan.md) records the log, packet and class fixes.
+
+## Corpus, controls and gaps
+
+The nightly corpus includes 20 core, 10 file, 26 TCP, one PTY, two chat and 72 generated cases. The generator used 24 seeds (0–19, 23, 62, 973, 2026) for nested arithmetic, list operations and variable/event/class lifetime. All generated models passed. A synthetic faulty client exercised reduction. TCP included 25 distinct action schedules, shared once by IPv4 and IPv6, and nine additional write partitions compared with the fixed corpus. Tests include a compressed UTF-8 colored line driving a capture, variable update, file log and acknowledgment. MCCP2 checks bracket the pinned 16,384-byte initial buffer at N−1, N and N+1 with complete frames. These differ from the existing ongoing-stream sync-flush test.
+
+`inventory.json` maps 1,020 unique entries extracted from 25 pinned source tables and the ten port-manifest chunks. There are 96 partial links and 924 explicit gaps. Partial links include 36/99 commands, 7/133 events, 1/33 configuration entries and 4/256 Telnet options. All 104 help topics are inventoried, with 26 lacking an identically named command. Links identify fixture intent, including failures. They do not measure branch coverage or full feature coverage. Dynamic subcommands and option combinations outside the extracted tables require manual reconciliation.
+
+ReleaseSmall, cross-platform ABI audits of every frozen copy, Zig sanitizers, coverage-guided fuzzing, branch coverage, deterministic parser chunk injection, fake clocks, long keepalive and resource-stability campaigns remain unverified. TCP write splits can coalesce. The chat pair captures separate application transcripts and file bytes, without a wire proxy. Chat requires Linux namespace support, including in CI. Random banner content, terminal restoration after signals, complex interactive rendering, served Telnet and daemon behavior need additional tests. TLS and legacy certificate persistence are checked by the existing loopback suite outside the differential driver.
+
+## Baseline build and validation record
+
+- Source checkout `91ed763422f977764b69ac73907edc20e073c4b6` with uncommitted test and documentation work. The C pin is `f640973a11e6012dfcb5d27d25cc876618ea7c00`, tree `72c2b09bcfa99791c0e9890e0d68ad9215ac6f11`. The isolated source exports, configure flags, compiler, dependencies and SHA-256 hashes are in `c/provenance.json`, `asan/provenance.json` and each run manifest.
+- Omarchy 4.6.1, Linux 7.3.10, glibc 2.44, GCC 16.2.1, Zig 0.16.0, Python 3.14.10, pyte 0.8.2, PCRE2 10.49, zlib 1.4, Zstandard 1.6.0 and GnuTLS 3.8.14.
+- `tests/validate_migration.sh -j4` passed, including 14 Zig unit/ABI checks, shell regressions, IPv4/IPv6, TLS and all 14 packet tests. `zig build test -j4 -Doptimize=ReleaseSafe` and the corresponding ReleaseFast run each passed 14/14. The Python runner and fault-injection tests passed 24/24.
+- With TT_BIN set to C, the legacy shell suite stopped at the bundled validator. C expects a local validate.h. With the same header and two controlled startup lines required by the buffer tests, the differential validator passed on both clients. The two-session fixture also needed an alias in the target session to avoid caller-side expansion. Both clients then sent the correct independent values.
+- Separate C runs passed the buffer and event helpers. The mapper and log helpers failed as above. The TLS test reached a successful handshake but C failed the Zig-specific legacy filename lookup. Nine legacy packet tests passed. Exact MCCP2 sync-flush fill, split start, inline tail, negotiation spanning compression end and MCCP4 fill with tail failed. The negotiation test timed out awaiting its reply. See `c-legacy.txt` and the per-script logs. The paced legacy packet tests cannot isolate exact parser read boundaries.
+
+The [runner instructions](../../tests/parity/README.md) reproduce the ordinary comparisons. The additional local commands used the following paths under a fresh evidence root. Failure exits are intentional evidence and should be retained.
+
+```bash
+P="$PWD/zig-out/parity/qualification"
+python3 tests/parity/build_reference.py --output "$P/c"
+python3 tests/parity/build_reference.py --output "$P/asan" --sanitize
+tests/validate_migration.sh -j4
+mkdir -p "$P/debug/bin"
+cp zig-out/bin/tt++ "$P/debug/bin/tt++"
+zig build -j4 -Doptimize=ReleaseSafe --prefix "$P/safe"
+zig build -j4 -Doptimize=ReleaseFast --prefix "$P/fast"
+python3 tests/parity/inventory.py --output "$P/inventory.json"
+python3 -m unittest discover -s tests/parity -v
+compare_build() {
+    python3 tests/parity/run.py --reference "$P/$1/tt++" --candidate "$P/$2/bin/tt++" \
+        --require-pin --strict --nightly --repeat 2 --minimize --zig-optimization "$3" --artifacts "$P/$4"
+}
+compare_build c debug Debug Debug
+compare_build c safe ReleaseSafe ReleaseSafe
+compare_build c fast ReleaseFast ReleaseFast
+compare_build asan debug Debug Sanitizer
+```
