@@ -1,6 +1,6 @@
 const std = @import("std");
 
-pub const tintin_c = @import("tintin_c.zig");
+pub const tintin_c = @import("tintin_header");
 
 // --- TinTin++ struct type aliases ---
 pub const struct_session = tintin_c.struct_session;

@@ -29,7 +29,7 @@
 *                       modified by Bill Reiss 1993                           *
 *                    recoded by Igor van den Hoven 2004                       *
 ******************************************************************************/
-	
+
 #include <stdio.h>
 #include <zlib.h>
 #include <ctype.h>
@@ -85,11 +85,9 @@
 #define BADSIG (void (*)(int))-1
 #endif
 
-
 #ifdef HAVE_NET_ERRNO_H
 #include <net/errno.h>
 #endif
-
 
 #ifdef HAVE_GNUTLS_H
 #include <gnutls/gnutls.h>
@@ -113,6 +111,7 @@
 #if !defined(SO_PEERCRED)
 	#define SO_PEERCRED 17
 #endif
+
 
 #ifndef __TINTIN_H__
 #define __TINTIN_H__
@@ -229,15 +228,14 @@
 #define SPC_50                             "                                                  "
 #define SPC_500                            SPC_50 SPC_50 SPC_50 SPC_50 SPC_50 SPC_50 SPC_50 SPC_50 SPC_50 SPC_50
 
-
-#define XT_E                            0x27
-#define XT_C                            0x5B
-#define XT_O                            0x5D
-#define XT_W                            0x74
-#define XT_T                            0x07
-#define XT_CS                           0x73
-#define XT_S                            "\073"
-#define XT_V                            "\000"
+#define XT_E                         0x27
+#define XT_C                         0x5B
+#define XT_O                         0x5D
+#define XT_W                         0x74
+#define XT_T                         0x07
+#define XT_CS                        0x73
+#define XT_S                       "\073"
+#define XT_V                       "\000"
 
 /*
 	<faa> - red
@@ -708,7 +706,6 @@ enum operators
 #define SES_FLAG_UPDATEVTMAP          BV15
 #define SES_FLAG_FILEUPDATE           BV16
 
-
 #define TELOPT_FLAG_TELNET            BV01
 #define TELOPT_FLAG_SGA               BV02
 #define TELOPT_FLAG_ECHO              BV03
@@ -757,7 +754,6 @@ enum operators
 #define LOG_FLAG_STAMP                BV09
 #define LOG_FLAG_FLUSH                BV10
 #define LOG_FLAG_UPDATE               BV11
-
 
 // Saved in map files, so don't swap around
 
@@ -1085,8 +1081,6 @@ enum operators
 
 #define IS_IGNORED(listtype)      (HAS_BIT(gtd->ignore_flags[gtd->level->ignore], 1 << listtype))
 
-
-
 /*
 	Compatibility
 */
@@ -1211,8 +1205,7 @@ struct tintin_data
 	struct memory_data    * memory;
 	struct system_data    * system;
 	struct termios          old_terminal;
-	// ABI pad: the Zig translate-c files embed a Darwin-sized termios (72 bytes);
-	// glibc's is 60. Pad the C layout so both agree on all following offsets.
+	// ABI pad for the translated termios storage.
 	char                    zig_abi_pad_tintin[8];
 	pcre2_match_data      * match_data;
 	pcre2_match_context   * match_context;
@@ -1282,7 +1275,6 @@ struct session
 #endif
 	gnutls_session_t        ssl;
 	struct termios          cur_terminal;
-	// ABI pad: see zig_abi_pad_tintin above (Darwin vs glibc termios size).
 	char                    zig_abi_pad_session[8];
 	struct log_data       * log;
 	struct scroll_data    * scroll;
@@ -1421,6 +1413,7 @@ struct log_data
 	char                  * stamp_strf;
 	time_t                  stamp_time;
 };
+
 
 struct buffer_data
 {
@@ -2056,6 +2049,7 @@ extern DO_BUFFER(buffer_info);
 extern DO_COMMAND(do_chat);
 
 extern void update_chat_calls(void);
+
 extern void process_chat_connections(fd_set *read_set, fd_set *write_set, fd_set *exc_set);
 extern void chat_socket_printf(struct chat_data *buddy, char *format, ...);
 extern struct chat_data *close_chat(struct chat_data *buddy, int unlink);
@@ -2684,7 +2678,7 @@ extern  int is_speedwalk(struct session *ses, char *input);
 extern char *substitute_speedwalk(struct session *ses, char *input, char *output);
 extern void process_speedwalk(struct session *ses, char *input);
 extern struct session *parse_tintin_command(struct session *ses, char *input);
-extern int cnt_arg_all(struct session *ses, char *string, int flag);
+extern  int cnt_arg_all(struct session *ses, char *string, int flag);
 extern char *get_arg_all(struct session *ses, char *string, char *result, int verbatim);
 extern char *sub_arg_all(struct session *ses, char *string, char *result, int verbatim, int sub);
 extern char *get_arg_in_braces(struct session *ses, char *string, char *result, int flag);
@@ -2692,7 +2686,6 @@ extern char *sub_arg_in_braces(struct session *ses, char *string, char *result, 
 extern char *get_arg_with_spaces(struct session *ses, char *string, char *result, int flag);
 extern char *get_arg_stop_spaces(struct session *ses, char *string, char *result, int flag);
 extern char *sub_arg_stop_spaces(struct session *ses, char *string, char *result, int flag, int sub);
-
 extern char *get_arg_stop_digits(struct session *ses, char *string, char *result, int flag);
 extern char *space_out(char *string);
 extern char *get_arg_to_brackets(struct session *ses, char *string, char *result);
@@ -3127,7 +3120,6 @@ extern void mainloop(void);
 extern void init_cpu(void);
 extern void show_cpu(struct session *ses);
 extern void update_files(void);
-
 
 #ifndef __UTILS_H__
 #define __UTILS_H__

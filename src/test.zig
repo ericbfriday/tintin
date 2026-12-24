@@ -1,7 +1,7 @@
 
 
 const std = @import("std");
-const stdc = @import("tintin_c.zig");
+const stdc = @import("tintin_header");
 
 pub export fn test_fn() void {
     const ses: *stdc.struct_session = @ptrCast(stdc.gtd.*.ses);

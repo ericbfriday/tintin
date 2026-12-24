@@ -36,3 +36,6 @@ MIGRATION-TODO.md
 
 # Mimosa security plugin state
 .mimosa/
+
+# Python tooling
+__pycache__/

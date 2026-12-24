@@ -81,6 +81,8 @@ jobs:
           flags=()
           if [[ $LANE == sanitizer ]]; then flags+=(--sanitize); fi
           python3 tests/parity/build_reference.py -j4 --output zig-out/reference "${flags[@]}"
+      - name: Verify the upstream inputs and generated files
+        run: bash tests/generator_test.sh zig-out/reference/source/src
       - name: Run comparisons
         shell: bash
         run: |

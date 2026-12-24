@@ -1,6 +1,6 @@
 const std = @import("std");
 
-pub const tintin_c = @import("tintin_c.zig");
+pub const tintin_c = @import("tintin_header");
 
 
 pub const CMPFUNC = tintin_c.CMPFUNC;

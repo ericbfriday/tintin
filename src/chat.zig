@@ -1,13 +1,5 @@
 const std = @import("std");
-const native = @cImport({
-    // Use the POSIX pointer signatures for bind and accept on glibc.
-    @cUndef("_GNU_SOURCE");
-    @cInclude("arpa/inet.h");
-    @cInclude("netdb.h");
-    @cInclude("netinet/in.h");
-    @cInclude("sys/socket.h");
-    @cInclude("sys/stat.h");
-});
+const native = @import("native");
 const nonblocking: c_int = @bitCast(std.posix.O{ .NONBLOCK = true });
 
 const __root = @This();

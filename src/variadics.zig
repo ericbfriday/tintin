@@ -7,7 +7,7 @@
 // pass, exact upstream semantics: REFORMAT events see the raw format, errno
 // handling, truncation limits, ...).
 //
-//   - 17 targets live in src/missing_variadics.c (C)
+//   - 17 targets live in src/missing_variadics.zig
 //   - 6 targets are `pub export fn` in Zig already (command.zig, nest.zig);
 //     set_nest_node/add_nest_node lost their varargs in 2.02.62 and are now
 //     plain forwarders kept here only so the per-module wrappers stay generic
@@ -112,7 +112,7 @@ pub inline fn promoteTuple(args: anytype) PromoteTuple(@TypeOf(args)) {
 // ==========================================
 
 const c = struct {
-    // --- src/missing_variadics.c ---
+    // --- src/missing_variadics.zig ---
     extern fn tintin_printf(ses: ?*anyopaque, format: [*c]const u8, ...) void;
     extern fn tintin_printf2(ses: ?*anyopaque, format: [*c]const u8, ...) void;
     extern fn tintin_printf3(ses: ?*anyopaque, format: [*c]const u8, ...) void;

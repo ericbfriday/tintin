@@ -135,6 +135,7 @@
 #define     MCCP4_ACCEPT_ENCODING   1
 #define     MCCP4_BEGIN_ENCODING    2
 #define     MCCP4_WONT            252
+
 /*
  TTABLE-IS ..................04
  TTABLE-REJECTED ............05

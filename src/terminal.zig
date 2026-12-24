@@ -1,8 +1,4 @@
-const native = @cImport({
-    @cInclude("sys/ioctl.h");
-    @cInclude("termios.h");
-    @cInclude("unistd.h");
-});
+const native = @import("native");
 
 const __root = @This();
 pub const __builtin = @import("std").zig.c_translation.builtins;
