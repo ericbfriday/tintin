@@ -1,0 +1,35 @@
+# Seven parity discrepancies remediation plan
+
+Reviewed on 2026-12-23 using saved reports, three subsystem reviews and the maintained Zig code at 4aa061b.
+
+Fresh Debug builds with Zig 0.16.0 and 0.17.1 each passed all 36 focused functional regressions with two repetitions per side. Both versions also passed zig build test, and the parity harness passed all 30 Python unit tests. These runs include the original seven cases and 29 additional checks.
+
+The added checks found a deferred-log move defect. Moving a file cleared the immediate-log cache but left the deferred stream open, so a subsequent log request to the old path appended to the moved file. The correction in src/log.zig closes and clears the matching deferred handle and its pending flag. Ordinary and verbatim deferred-move tests now verify the exact contents of both files.
+
+[Zig 0.16 results](/home/efriday/Projects/tintin/zig-out/parity/regression-build.VEJhiqjv/final-0.16.0/summary.json) and [Zig 0.17 results](/home/efriday/Projects/tintin/zig-out/parity/regression-build.VEJhiqjv/final-0.17.1/summary.json) retain per-case assertions, file contents, transcripts and process results. Adjacent binary.json files identify each fresh executable. Build and unit-test logs are in the same evidence root. Each process has a bounded timeout of at most 15 seconds, with a 240-second outer suite limit. Files use temporary directories that are cleaned up. Network cases bind test-owned loopback endpoints on ephemeral ports. Retained evidence copies are intentional.
+
+| Case | Expected behavior and evidence | Classification and remediation |
+| --- | --- | --- |
+| log-move-and-reopen | Moved log contains first line and newly opened original path contains second line. Fresh fixture checks exact bytes. | Saved upstream failure concerns reuse of a cleared stream. Zig line.zig requires a live cached handle. Carry that guard into corrected C, including ordinary, deferred and verbatim paths. |
+| log-failed-open-recovery | Failed open reports an error, then the prior log can reopen and contain both successful lines. Fresh fixture checks exact bytes. | Same upstream cache defect. Zig already checks the handle before reuse. Retain both regressions. |
+| class-destroy-event | Killing an open class twice emits one destruction event. Fresh fixture checks occurrence count. | Upstream close recreates an already removed class. Zig class.zig checks membership before updating and handles an empty class list. Apply equivalent lifecycle correction upstream. |
+| mapper-cleanup | Loading removes both adjacent invalid exits, preserving exits 2, 3, 4. Area removal leaves exit 4. Fresh fixture checks saved map exits. | Upstream iteration skips the new head after deletion. Zig caches the next exit before deleting. Use that traversal pattern in corrected C. |
+| mapper-malformed | Reject the invalid room and subsequent exit, then complete normally. Fresh fixture checks diagnostics. | The exact diagnostic differs. C reports rejected room 500 and Zig reports no-current-room 0. Both reject this fixture's exit. Treat the numeric assertion as a Zig contract, not a portable proof of incorrect acceptance. Zig frees the rejected room and resets parser state. |
+| mccp2-inline-tail | Preserve the decoded line and PLAIN_TAIL once. Fresh fixture checks text and tail occurrence. | Upstream recursive decoding overwrites shared input containing the tail. Zig preserves input across recursion and propagates pending input length. Retain these corrections in any C proposal. |
+| mccp4-exact-fill | Preserve 256 decoded rows and RAW_TAIL once when output fills the buffer. Fresh fixture checks counts. | Upstream retries decompression after frame completion. Zig grows only when the frame is incomplete, then processes the plain tail. Apply equivalent completion ordering upstream. |
+
+Code reviewed includes [line.zig](/home/efriday/Projects/tintin/src/line.zig:7876), [class.zig](/home/efriday/Projects/tintin/src/class.zig:8196), [mapper.zig](/home/efriday/Projects/tintin/src/mapper.zig:10054), [missing_variadics.zig](/home/efriday/Projects/tintin/src/missing_variadics.zig:1002) and [telopt_client.zig](/home/efriday/Projects/tintin/src/telopt_client.zig:8087).
+
+The six functional expectations outside mapper-malformed remain appropriate. The new mapper-rejected-room-state fixture verifies that an exit following a rejected room cannot attach to an earlier valid room. It saves the map and checks that room 1 survives with no exits. A separate room-membership fixture checks rooms 1, 2, 3, 4 before area deletion and rooms 1, 4 afterward. Exact diagnostic checks remain Zig-specific.
+
+The focused suite now covers immediate and deferred ordinary/verbatim log move and failed-open recovery, normal class close and active-class fallback, destruction counts, and alias ownership after fallback. Compression checks use complete 16383-, 16384- and 16385-byte frames for MCCP2 and MCCP4 with inline, empty and separately delivered tails. The separate-tail cases wait for an acknowledgment triggered by the final decoded line before sending plain text. Each case starts a fresh process.
+
+The maintained-client runner is tests/parity/maintained_regressions.py. It accepts one executable and uses the existing bounded driver and independent assertions. CI now invokes it separately from comparisons against C. Prepare focused C changes and equivalent functional tests if pursuing upstream remediation. Audit callers when changing create_room to return null.
+
+Preserve upstream pin f640973a11e6012dfcb5d27d25cc876618ea7c00 and its provenance. Keep the seven independent Zig checks in CI. Any corrected C reference must have an explicit separate identity. Adopting a new upstream pin requires source review, regeneration checks and coordinated updates to the builder, runner, workflow and documentation before removing audit exclusions.
+
+Historical evidence under zig-out/parity/upstream-seven.5z5YiBBx records seven passes for scratch corrected C against Zig 0.16 and 0.17, seven sanitized corrected-C self passes, and 247 passes in a corrected-C versus Zig nightly run. Those summaries were read during this review. They are historical experiment results and do not establish current release qualification or upstream acceptance. The experimental patch remains uncommitted in that ignored directory.
+
+No vulnerable upstream binaries were executed for this work. Previously saved evidence supports the upstream findings. Skipped checks include upstream crash reproduction, a fresh full nightly matrix, sanitizer reruns, macOS, hosted CI and other optimization modes. All 36 focused cases passed without skips or timeouts on both fresh Debug builds. Hosted validation is tracked separately below.
+
+Pushes to zigified now run the focused maintained-client suite and unit tests on Linux with both Zig versions. The existing upstream comparison jobs are excluded from push events. Scheduled and manually dispatched comparison behavior is unchanged. Hosted results are pending.

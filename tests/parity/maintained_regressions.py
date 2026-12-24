@@ -1,0 +1,112 @@
+"""Focused functional checks for the maintained client, using disposable loopback fixtures.
+
+Run with Python 3.14, --binary PATH and --artifacts NEW_DIRECTORY.
+This suite deliberately accepts one maintained binary and never selects upstream C.
+"""
+import argparse
+import copy
+import json
+from pathlib import Path
+from compression import zstd
+import zlib
+
+from cases import all_cases, fixture, DONE, steps_for_ready
+from run import read_binary, run_case
+
+SEVEN = {
+    "log-move-and-reopen", "log-failed-open-recovery", "class-destroy-event",
+    "mapper-cleanup", "mapper-malformed", "mccp2-inline-tail", "mccp4-exact-fill",
+}
+
+
+def regressions():
+    originals = {case["id"]: case for case in all_cases() if case["id"] in SEVEN}
+    yield from originals.values()
+    for command in ("log", "logverbatim"):
+        for deferred in (False, True):
+            for operation in ("move", "failed-open"):
+                def line(path, text):
+                    if deferred:
+                        return f"#line {command} {{{path}}}\n#showme {{{text}}}\n"
+                    return f"#line {command} {{{path}}} {{{text}}}\n"
+                script = line("first.log", "first")
+                if operation == "move":
+                    script += "#log move {first.log} {moved.log}\n"
+                    expected = {"work/moved.log": "first\n", "work/first.log": "second\n"}
+                else:
+                    script += line("missing/bad.log", "bad")
+                    expected = {"work/first.log": "first\nsecond\n"}
+                script += line("first.log", "second")
+                yield fixture(f"log-{command}-{deferred}-{operation}".lower(),
+                              script + DONE, file_bytes=expected)
+    yield fixture("class-close-fallback", """#event {CLASS DESTROYED} {#showme {DESTROYED[%0]}}
+#event {CLASS ACTIVATED} {#showme {ACTIVE[%0]}}
+#class keep open
+#class probe open
+#class probe close
+#class probe open
+#class probe kill
+#class probe kill
+#alias owned {#showme OWNED}
+#class keep kill
+owned
+""" + DONE, counts={"DESTROYED[probe]": 1, "DESTROYED[keep]": 1,
+                   "ACTIVE[keep]": 3, "OWNED": 0})
+    case = copy.deepcopy(originals["mapper-cleanup"])
+    case["id"] = "mapper-room-membership"
+    case["map_rooms"] = {"work/before.map": [1, 2, 3, 4], "work/after.map": [1, 4]}
+    yield case
+    bad = originals["mapper-malformed"]["files"]["bad.map"]
+    room = "R {1}{0}{}{}{ }{}{}{}{}{}{1.000}{}\n"
+    yield fixture("mapper-rejected-room-state",
+                  "#map read bad.map\n#map write checked.map\n" + DONE,
+                  files={"bad.map": bad.replace("C 100\n\n", "C 100\n\n" + room)},
+                  present=["work/checked.map"], map_exits={"work/checked.map": []},
+                  map_rooms={"work/checked.map": [1]},
+                  expect=["MAP CREATE_ROOM 500: INVALID VNUM", "MAP CREATE_EXIT 0: INVALID VNUM"])
+    for protocol, source in (("mccp2", "mccp2-inline-tail"), ("mccp4", "mccp4-exact-fill")):
+        for size in (16383, 16384, 16385):
+            for tail in ("inline", "empty", "separate"):
+                case = copy.deepcopy(originals[source])
+                case["id"] = f"{protocol}-boundary-{size}-{tail}"
+                row = b"x" * 63 + b"\n"
+                last = b"z" * (size - 255 * len(row) - 1)
+                payload = row * 255 + last + b"\n"
+                encoded = zlib.compress(payload) if protocol == "mccp2" else zstd.compress(payload)
+                marker = bytes.fromhex("fffa56fff0" if protocol == "mccp2" else "fffa58027a737464fff0")
+                case["script"] = case["script"].replace("#send {CLIENT_READY}",
+                    "#action {^" + last.decode() + "$} {#send {DECODED_ACK}}\n#send {CLIENT_READY}")
+                case["steps"] = case["steps"][:3] + [["send", (marker + encoded +
+                    (b"PLAIN_TAIL\n" if tail == "inline" else b"")).hex()]]
+                if tail == "separate":
+                    case["steps"] += [steps_for_ready("client-to-server", b"DECODED_ACK"),
+                                      ["send", b"PLAIN_TAIL\n".hex()]]
+                case["steps"] += [["eof", None]]
+                case["expect"] = [last.decode()] + (["PLAIN_TAIL"] if tail != "empty" else [])
+                case["once"] = [last.decode()] + (["PLAIN_TAIL"] if tail != "empty" else [])
+                case["counts"] = {"x" * 63: 255, "COMPRESSION ERROR": 0,
+                                  **({"PLAIN_TAIL": 0} if tail == "empty" else {})}
+                yield case
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--artifacts", type=Path, required=True)
+    args = parser.parse_args()
+    binary = read_binary(args.binary)
+    args.artifacts.mkdir(parents=True, exist_ok=False)
+    (args.artifacts / "binary.json").write_text(json.dumps(binary.provenance, indent=2))
+    summary = {}
+    for case in regressions():
+        result = run_case(case, {"reference": binary, "candidate": binary}, 2,
+                          args.artifacts / case["id"], allow_reviewed=False)
+        (args.artifacts / case["id"] / "result.json").write_text(json.dumps(result, indent=2))
+        summary[case["id"]] = result["status"]
+        print(result["status"], case["id"], flush=True)
+    (args.artifacts / "summary.json").write_text(json.dumps(summary, indent=2))
+    return int(any(status != "pass" for status in summary.values()))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

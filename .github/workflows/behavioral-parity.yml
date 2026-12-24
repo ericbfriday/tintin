@@ -1,6 +1,8 @@
 name: Behavioral parity
 
 on:
+  push:
+    branches: [zigified]
   pull_request:
   workflow_dispatch:
   schedule:
@@ -10,7 +12,48 @@ permissions:
   contents: read
 
 jobs:
+  maintained:
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        zig: ['0.16.0', '0.17.1']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ matrix.zig }}
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpcre2-dev zlib1g-dev libzstd-dev libgnutls28-dev
+          python3 -m pip install pyte==0.8.2
+      - name: Build and test maintained client
+        run: |
+          mkdir -p evidence
+          (cd src && ./configure)
+          zig version | tee evidence/zig-version.txt
+          zig build -j4
+          zig build test -j4
+          python3 -m unittest discover -s tests/parity -v
+          timeout -k 5 240 python3 tests/parity/maintained_regressions.py --binary zig-out/bin/tt++ --artifacts evidence/maintained-regressions
+      - name: Retain results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maintained-zig-${{ matrix.zig }}
+          path: evidence/
+          retention-days: 14
+
   zig-compatibility:
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -31,6 +74,7 @@ jobs:
         run: tests/validate_migration.sh -j4
 
   compare:
+    if: github.event_name != 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -127,6 +171,9 @@ jobs:
               --case mccp2-inline-tail --case mccp4-exact-fill
           fi
           exit "$status"
+      - name: Maintained client functional regressions
+        if: always()
+        run: python3 tests/parity/maintained_regressions.py --binary zig-out/bin/tt++ --artifacts evidence/maintained-regressions
       - name: Retain raw results on failure
         if: always()
         uses: actions/upload-artifact@v4

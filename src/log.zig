@@ -8628,6 +8628,13 @@ pub export fn log_move(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
         ses.*.log.*.line_file = null;
     }
 
+    // Deferred line logging caches a separate stream for the same path.
+    if ((ses.*.log.*.next_file != null) and (strcmp(ses.*.log.*.next_name, arg2) == 0)) {
+        _ = fclose(ses.*.log.*.next_file);
+        ses.*.log.*.next_file = null;
+        ses.*.log.*.mode &= ~@as(c_int, LOG_FLAG_NEXT);
+    }
+
     result = rename(arg2, arg3);
     if (result == @as(c_int, 0)) {
         if ((ses.*.log.*.file != null) and (strcmp(ses.*.log.*.name, arg2) == 0)) {

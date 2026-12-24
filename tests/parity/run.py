@@ -122,6 +122,10 @@ def violations(case, outcome):
         observed = re.findall(rb"^E \{([0-9]+)\}", outcome.files.get(name, b""), re.M)
         if list(map(int, observed)) != exits:
             errors.append(f"expected exits {exits} in {name}")
+    for name, rooms in case.get("map_rooms", {}).items():
+        observed = re.findall(rb"^R \{([0-9]+)\}", outcome.files.get(name, b""), re.M)
+        if name not in outcome.files or list(map(int, observed)) != rooms:
+            errors.append(f"expected rooms {rooms} in {name}")
     for check, count in case.get("counts", {}).items():
         if output.count(check.encode()) != count:
             errors.append(f"expected {count} occurrences of {check}")

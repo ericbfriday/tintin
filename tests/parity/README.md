@@ -117,3 +117,19 @@ Each attempt gets a fresh HOME and working tree, C locale, UTC, xterm and 24 × 
 The runner uses a process group, six-second default deadline with a 15-second ceiling, eight CPU seconds, 4 MiB combined streams, 4 MiB file snapshot, 128 entries, 4 MiB decoded payload and 4,096 Telnet transitions. Linux ordinary builds have a 1 GiB address-space limit. ASan reserves a large virtual region and Darwin has no equivalent enforced cap here. The chat driver uses a network namespace because the clients bind wildcard addresses. On macOS and on Linux hosts without working unprivileged namespaces, the runner reports both chat cases as unsupported and strict runs fail. Other network cases use local loopback listeners. Temporary directories and limits are not a sandbox for arbitrary programs.
 
 Use `TT_BIN=/absolute/path/to/tt++` to run the existing shell and Python regressions separately. Those tests assert Zig-specific fixes, so C can fail. The aggregate migration validation should run with TT_BIN unset to validate its own build.
+
+## Maintained-client recovery regressions
+
+Run `python3 tests/parity/maintained_regressions.py --binary zig-out/bin/tt++ --artifacts zig-out/maintained-regressions`
+with Python 3.14 and a freshly built maintained client. The artifact directory
+must be new. This suite includes the seven documented regressions, deferred
+and verbatim log recovery, class close and fallback, mapper room membership
+and rejected-room state, and MCCP2/MCCP4 complete frames of 16383, 16384 and
+16385 bytes with inline, empty and separately delivered plain tails.
+
+The driver uses disposable files, limits each process to at most 15 seconds,
+and binds test-owned loopback listeners. Separate-tail schedules wait for a
+decoded-line acknowledgment before sending the tail. It accepts one maintained
+or corrected binary and performs two repetitions per side with independent
+assertions. It does not select the pinned upstream executable. See
+[the remediation report](../../docs/testing/upstream-remediation-plan.md).

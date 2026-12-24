@@ -33,6 +33,15 @@ class ComparatorTests(unittest.TestCase):
         if offset is not None:
             self.assertEqual(result["differences"][0]["offset"], offset)
 
+    def test_map_room_membership(self):
+        case = {"driver": "headless", "map_rooms": {"work/map": [1, 4]}}
+        self.good.files["work/map"] = b"R {1}{}\nR {4}{}\n"
+        self.assertEqual(violations(case, self.good), [])
+        self.good.files["work/map"] += b"R {500}{}\n"
+        self.assertIn("expected rooms [1, 4] in work/map", violations(case, self.good))
+        del self.good.files["work/map"]
+        self.assertIn("expected rooms [1, 4] in work/map", violations(case, self.good))
+
     def test_missing_line(self):
         self.assert_fault(lambda run: run.streams["stdout"].__delitem__(slice(0, 6)), "stdout", 0)
 
