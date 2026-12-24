@@ -1,0 +1,12 @@
+#nop Regression for the list expansion crash tracked in #2: a backslash as
+#nop the last character of a line used to read past the end of the buffer.
+#list y create {3;1;2}
+#showme P7: &$y\
+#showme P7 CONTINUED
+#showme P7a: &$y
+#showme P7b: &$y\,
+#showme P7c: [&$y\]
+#showme {P7d: &$y\}
+#showme {P7e: $y\}
+#showme P7f: *$y\
+#end

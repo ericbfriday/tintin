@@ -1,0 +1,13 @@
+#nop Check the 2.02.62 list, trigger and time event features.
+#nop #LIST TABULATE orders a plain list into a table.
+#list t create {c;a;b}
+#list t tabulate
+#showme T5 TABULATE: $t[] &t[] *t[]
+#nop #LINE IGNORE runs one command with every trigger ignored.
+#action {^You are hit} {#showme T5 ACTION FIRED}
+#line ignore {#showme You are hit}
+#showme T5 IGNORED
+#showme You are hit again
+#nop The SECOND time event fires within a second and ends the script.
+#showme T5 WAITING
+#event {SECOND} {#showme T5 TIME SECOND;#end}

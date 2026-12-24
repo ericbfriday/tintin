@@ -1,0 +1,4 @@
+#nop The runner supplies the ephemeral port in $port.
+#session {probe} {localhost} {$port}
+#send {HOSTNAME_CONNECT_OK}
+#end

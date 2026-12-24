@@ -13,9 +13,12 @@ if [ ! -x "$TT_BIN" ]; then
 fi
 
 run_headless_script() {
-    if ! OUTPUT=$(timeout -k 2 "$1" "$TT_BIN" -H "$2" </dev/null 2>&1); then
-        echo "$OUTPUT"
-        exit 1
+    local status=0
+    OUTPUT=$(timeout -k 2 "$1" "$TT_BIN" -H "$2" </dev/null 2>&1) || status=$?
+    if (( status != 0 )); then
+        echo "$OUTPUT" >&2
+        echo "$2 failed with exit status $status (124 = timeout, 139 = segmentation fault)" >&2
+        exit "$status"
     fi
 }
 
@@ -246,6 +249,8 @@ if [[ $clean != *"BEGIN$large END"* ]]; then
     echo "Large variable did not round-trip intact"
     exit 1
 fi
+
+python3 tests/runtime_suites.py || exit 1
 
 echo "All tests completed successfully."
 exit 0

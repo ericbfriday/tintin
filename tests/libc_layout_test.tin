@@ -1,0 +1,29 @@
+#nop Layout-sensitive libc calls: fopen, fseek and ftell through #write and
+#nop #read, fopen and fwrite through #log, and scandir and stat through
+#nop #scan dir. The harness runs this script inside a scratch directory that
+#nop holds alpha.txt and sub/alpha.txt (6 bytes each) and sub/beta.txt
+#nop (4 bytes).
+#variable roundtrip {written by the first run}
+#variable nest {{x}{y}}
+#write {written.tin}
+#variable roundtrip {changed after writing}
+#read {written.tin}
+#showme T4 READBACK: [$roundtrip] [$nest[x]]
+
+#log overwrite {plain.log}
+#showme T4 LOGGED LINE
+#log off
+#showme T4 NOT LOGGED
+#log append {plain.log}
+#showme T4 APPENDED LINE
+#log off
+
+#scan dir {sub} {listing}
+#showme T4 SCAN COUNT: &listing[]
+#showme T4 SCAN ALPHA: $listing[alpha.txt][FILE] $listing[alpha.txt][SIZE]
+#showme T4 SCAN BETA: $listing[beta.txt][FILE] $listing[beta.txt][SIZE]
+#showme T4 SCAN DOT: $listing[.][FILE]
+#scan dir {alpha.txt} {single}
+#showme T4 SCAN FILE: $single[alpha.txt][FILE] $single[alpha.txt][SIZE]
+#showme T4 DONE
+#end
