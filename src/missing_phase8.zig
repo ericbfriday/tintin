@@ -537,13 +537,7 @@ pub const struct_timespec = extern struct {
     pub const timespec_get = __root.timespec_get;
     pub const get = __root.timespec_get;
 };
-pub const struct_timeval = extern struct {
-    tv_sec: __darwin_time_t = 0,
-    tv_usec: __darwin_suseconds_t = 0,
-    pub const adjtime = __root.adjtime;
-    pub const settimeofday = __root.settimeofday;
-    pub const gettimeofday = __root.gettimeofday;
-};
+pub const struct_timeval = native.struct_timeval;
 pub const sigset_t = __darwin_sigset_t;
 pub extern fn pselect(c_int, noalias [*c]fd_set, noalias [*c]fd_set, noalias [*c]fd_set, noalias [*c]const struct_timespec, noalias [*c]const sigset_t) c_int;
 pub extern fn select(c_int, noalias [*c]fd_set, noalias [*c]fd_set, noalias [*c]fd_set, noalias [*c]struct_timeval) c_int;

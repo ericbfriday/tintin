@@ -1,0 +1,6 @@
+#scan dir {data} {items}
+#showme {SCAN_FILE=$items[file][FILE]:$items[file][SIZE]:$items[file][MODE]:$items[file][TIME]}
+#showme {SCAN_DIR=$items[subdir][FILE]}
+#scan dir {data/file} {one}
+#showme {SCAN_SINGLE=$one[data/file][FILE]:$one[data/file][SIZE]:$one[data/file][MODE]:$one[data/file][TIME]}
+#end

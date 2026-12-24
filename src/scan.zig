@@ -8301,74 +8301,59 @@ pub export fn scan_csv(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_arg: [
     }
     return ses;
 }
-pub export fn scan_dir(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
-    var ses = arg_ses;
-    _ = &ses;
-    var fp = arg_fp;
-    _ = &fp;
-    var arg = arg_arg;
-    _ = &arg;
-    var arg1 = arg_arg1;
-    _ = &arg1;
-    var arg2 = arg_arg2;
-    _ = &arg2;
-    var cwd: [4096]u8 = undefined;
-    _ = &cwd;
-    var filename: [8192]u8 = undefined;
-    _ = &filename;
-    var dirlist: [*c][*c]struct_dirent = undefined;
-    _ = &dirlist;
-    var info: struct_stat = undefined;
-    _ = &info;
-    var size: c_int = undefined;
-    _ = &size;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    arg = get_arg_in_braces(ses, arg, arg2, GET_ALL);
-    if (@as(c_int, arg2.*) == @as(c_int, 0)) {
-        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #SCAN DIR {%s} <VARIABLE>"))))))), .{arg1});
+const native = @import("native");
+
+fn saveScanEntry(ses: [*c]struct_session, variable: [*c]u8, name: [*c]const u8, filename: [*c]const u8) void {
+    var info: native.struct_stat = undefined;
+    if (native.stat(filename, &info) != 0) {
+        syserr_printf(ses, "scan_dir: stat(%s): error:", .{filename});
+        return;
+    }
+    const modified = if (@hasField(native.struct_stat, "st_mtim")) info.st_mtim else info.st_mtimespec;
+    _ = add_nest_node_ses(ses, variable, "{%s}{{FILE}{%d}{MODE}{%u}{SIZE}{%lld}{TIME}{%lld}}", .{
+        name,
+        @as(c_int, @intFromBool((info.st_mode & native.S_IFMT) != native.S_IFDIR)),
+        @as(c_uint, info.st_mode),
+        @as(c_longlong, info.st_size),
+        @as(c_longlong, modified.tv_sec),
+    });
+}
+
+pub export fn scan_dir(ses: [*c]struct_session, _: [*c]FILE, arg: [*c]u8, path: [*c]u8, variable: [*c]u8) [*c]struct_session {
+    _ = get_arg_in_braces(ses, arg, variable, GET_ALL);
+    if (variable[0] == 0) {
+        show_error(ses, LIST_COMMAND, "#SYNTAX: #SCAN DIR {%s} <VARIABLE>", .{path});
         return ses;
     }
-    _ = set_nest_node_ses(ses, arg2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))), .{});
-    if (@as(c_int, arg1.*) == @as(c_int, 0)) {
-        if (@as(?*anyopaque, @ptrCast(@alignCast(getcwd(@ptrCast(@alignCast(&cwd)), PATH_MAX)))) == @as(?*anyopaque, null)) {
-            syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("scan_dir: getcwd:"))))))), .{});
-            cwd[@as(c_int, 0)] = 0;
-        }
-        arg1 = @ptrCast(@alignCast(&cwd));
-    }
-    size = scandir(arg1, &dirlist, null, null);
-    if (size == -@as(c_int, 1)) {
-        if (stat(arg1, &info) == -@as(c_int, 1)) {
-            syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("scan_dir: stat(%s): error:"))))))), .{arg1});
-            return ses;
-        }
-        arg = arg1;
-        while (strchr(arg, '\\') != null) {
-            arg = strchr(arg, '\\');
-        }
-        _ = add_nest_node_ses(ses, arg2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{%s}{{FILE}{%d}{MODE}{%u}{SIZE}{%lld}{TIME}{%lld}}"))))))), .{arg, @as(c_int, @intFromBool(!((@as(c_int, info.st_mode) & S_IFMT) == S_IFDIR))), info.st_mode, info.st_size, @as(c_longlong, info.st_mtimespec.tv_sec)});
+    _ = set_nest_node_ses(ses, variable, "", .{});
+    var cwd: [PATH_SIZE]u8 = undefined;
+    const directory = if (path[0] == 0) native.getcwd(&cwd, cwd.len) else path;
+    if (directory == null) {
+        syserr_printf(ses, "scan_dir: getcwd:", .{});
         return ses;
     }
-    {
-        index_1 = 0;
-        while (index_1 < size) : (index_1 += 1) {
-            _ = sprintf(@ptrCast(@alignCast(&filename)), "%s%s%s", arg1, if (is_suffix(arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("/")))))))) != 0) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("/"))))))), @as([*c]u8, @ptrCast(@alignCast(&dirlist[@bitCast(@as(isize, @intCast(index_1)))].*.d_name))));
-            if (stat(@ptrCast(@alignCast(&filename)), &info) == -@as(c_int, 1)) {
-                syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("scan_dir: stat(%s): error:"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&filename)))});
-                continue;
-            }
-            _ = add_nest_node_ses(ses, arg2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{%s}{{FILE}{%d}{MODE}{%u}{SIZE}{%lld}{TIME}{%lld}}"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&dirlist[@bitCast(@as(isize, @intCast(index_1)))].*.d_name))), @as(c_int, @intFromBool(!((@as(c_int, info.st_mode) & S_IFMT) == S_IFDIR))), info.st_mode, info.st_size, @as(c_longlong, info.st_mtimespec.tv_sec)});
-        }
+
+    var entries: [*c][*c]native.struct_dirent = null;
+    const count = native.scandir(directory, &entries, null, null);
+    if (count < 0) {
+        // SCAN DIR also accepts a single file. A backslash is legal in a POSIX filename.
+        saveScanEntry(ses, variable, directory, directory);
+        return ses;
     }
-    {
-        index_1 = 0;
-        while (index_1 < size) : (index_1 += 1) {
-            free(@ptrCast(@alignCast(dirlist[@bitCast(@as(isize, @intCast(index_1)))])));
+    defer free(@ptrCast(entries));
+    const separator: [*c]const u8 = if (is_suffix(directory, @constCast("/")) != 0) "" else "/";
+    for (0..@intCast(count)) |i| {
+        defer free(entries[i]);
+        const name: [*c]const u8 = @ptrCast(&entries[i].*.d_name);
+        var filename: [PATH_SIZE * 2]u8 = undefined;
+        const len = snprintf(&filename, filename.len, "%s%s%s", directory, separator, name);
+        if (len < 0 or len >= filename.len) {
+            show_error(ses, LIST_COMMAND, "#SCAN DIR: FILE NAME TOO LONG: {%s}.", .{name});
+            continue;
         }
+        saveScanEntry(ses, variable, name, &filename);
     }
-    free(@ptrCast(@alignCast(dirlist)));
-    show_message(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SCAN DIR: DIRECTORY {%s} SAVED TO {%s}."))))))), .{arg1, arg2});
+    show_message(ses, LIST_COMMAND, "#SCAN DIR: DIRECTORY {%s} SAVED TO {%s}.", .{ directory, variable });
     return ses;
 }
 pub export fn scan_file(arg_ses: [*c]struct_session, arg_fp: [*c]FILE, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
