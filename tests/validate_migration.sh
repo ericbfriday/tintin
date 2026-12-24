@@ -21,4 +21,7 @@ zig build test --summary all "$@"
 bash tests/run_tests.sh </dev/null
 python3 tests/network_loopback.py
 python3 tests/telopt_packets_test.py
+if [[ $(uname -s) == Linux ]]; then
+    python3 tests/client_runtime.py
+fi
 echo "All automated migration checks passed."

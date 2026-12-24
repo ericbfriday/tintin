@@ -1,3 +1,4 @@
+const native = @import("native");
 const __root = @This();
 pub const __builtin = @import("std").zig.c_translation.builtins;
 pub const __helpers = @import("std").zig.c_translation.helpers;
@@ -8678,7 +8679,7 @@ pub export fn update_daemon() void {
                     gtd.*.time_daemon = gtd.*.time + @as(time_t, 10);
                     if (gtd.*.detach_sock != 0) {
                         tintin_printf2(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#DAEMON UPDATE: ANOTHER CONNECTION IS TAKING OVER {%s}."))))))), .{gtd.*.detach_file});
-                        _ = kill(gtd.*.detach_sock, SIGTSTP);
+                        // Closing the stream tells the previous viewer to detach on EOF.
                         _ = close(gtd.*.detach_sock);
                     }
                     gtd.*.detach_sock = accept(gtd.*.detach_port, null, null);
@@ -8687,13 +8688,13 @@ pub export fn update_daemon() void {
                         gtd.*.detach_sock = close(gtd.*.detach_sock);
                         break;
                     }
-                    if (fcntl(gtd.*.detach_sock, F_SETFL, O_NONBLOCK | O_NONBLOCK) == -@as(c_int, 1)) {
+                    if (fcntl(gtd.*.detach_sock, F_SETFL, @as(c_int, native.O_NONBLOCK)) == -@as(c_int, 1)) {
                         syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("update_daemon: detach_port: fcntl O_NDELAY|O_NONBLOCK"))))))), .{});
                         gtd.*.detach_sock = close(gtd.*.detach_sock);
                         break;
                     }
                     len = @truncate(@sizeOf(struct_process_data));
-                    if (getsockopt(gtd.*.detach_sock, SOL_SOCKET, SO_PEERCRED, @ptrCast(@alignCast(&gtd.*.detach_info)), &len) == -@as(c_int, 1)) {
+                    if (getsockopt(gtd.*.detach_sock, native.SOL_SOCKET, if (@hasDecl(native, "SO_PEERCRED")) native.SO_PEERCRED else SO_PEERCRED, @ptrCast(@alignCast(&gtd.*.detach_info)), &len) == -@as(c_int, 1)) {
                         syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("update_daemon: getsockopt:"))))))), .{});
                         gtd.*.detach_sock = close(gtd.*.detach_sock);
                         break;

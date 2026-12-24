@@ -1,3 +1,4 @@
+const native = @import("native");
 const __root = @This();
 pub const __builtin = @import("std").zig.c_translation.builtins;
 pub const __helpers = @import("std").zig.c_translation.helpers;
@@ -7512,19 +7513,8 @@ pub extern fn tintoi(str: [*c]u8) c_longdouble;
 pub extern fn tintou(str: [*c]u8) c_ulonglong;
 pub extern fn do_configure(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn do_daemon(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
-pub const struct_dirent = extern struct {
-    d_ino: __uint64_t = 0,
-    d_seekoff: __uint64_t = 0,
-    d_reclen: __uint16_t = 0,
-    d_namlen: __uint16_t = 0,
-    d_type: __uint8_t = 0,
-    d_name: [1024]u8 = @import("std").mem.zeroes([1024]u8),
-};
-pub const struct_sockaddr_un = extern struct {
-    sun_len: u8 = 0,
-    sun_family: sa_family_t = 0,
-    sun_path: [104]u8 = @import("std").mem.zeroes([104]u8),
-};
+pub const struct_dirent = native.struct_dirent;
+pub const struct_sockaddr_un = native.struct_sockaddr_un;
 pub export fn daemon_attach(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     var ses = arg_ses;
     _ = &ses;
@@ -7552,7 +7542,7 @@ pub export fn daemon_attach(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_ar
     _ = &@"error";
     var repeat: c_int = 0;
     _ = &repeat;
-    var timeout: struct_timeval = undefined;
+    var timeout = @import("std").mem.zeroes(struct_timeval);
     _ = &timeout;
     var wds: fd_set = undefined;
     _ = &wds;
@@ -7765,6 +7755,9 @@ pub export fn daemon_attach(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_ar
         }
         _ = memset(@ptrCast(@alignCast(&rds)), 0, @sizeOf(@TypeOf(rds)));
         __darwin_fd_set(gtd.*.attach_sock, &rds);
+        // An idle daemon only polls its socket about once a second.
+        timeout.tv_sec = 2;
+        timeout.tv_usec = 0;
         @"error" = select(__DARWIN_FD_SETSIZE, &rds, null, null, &timeout);
         if (@"error" < @as(c_int, 0)) {
             const extern_local_syserr_printf = struct {
@@ -7790,7 +7783,7 @@ pub export fn daemon_attach(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_ar
             };
             _ = &extern_local_ntos;
             _ = check_all_events(gtd.*.ses, @as(c_int, 1) << @intCast(@as(c_int, 14)), 0, 2, @constCast("DAEMON ATTACH TIMEOUT"), .{@as([*c]u8, @ptrCast(@alignCast(&sock_file))), ntos(pid)});
-            gtd.*.attach_sock = 0;
+            gtd.*.attach_sock = close(gtd.*.attach_sock);
             return;
         }
         const extern_local_tintin_printf2 = struct {
@@ -8302,15 +8295,9 @@ pub export fn port_call(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     _ = &host;
     var port: [BUFFER_SIZE]u8 = undefined;
     _ = &port;
-    var address: [*c]struct_addrinfo = undefined;
-    _ = &address;
-    const static_local_hints = struct {
-        var hints: struct_addrinfo = @import("std").mem.zeroes(struct_addrinfo);
-    };
-    _ = &static_local_hints;
     var new_buddy: [*c]struct_port_data = undefined;
     _ = &new_buddy;
-    var to: struct_timeval = undefined;
+    var to = @import("std").mem.zeroes(struct_timeval);
     _ = &to;
     var wds: fd_set = undefined;
     _ = &wds;
@@ -8325,71 +8312,33 @@ pub export fn port_call(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     };
     _ = &extern_local_port_printf;
     port_printf(ses, @constCast("Attempting to call {%s} {%s} ..."), .{@as([*c]u8, @ptrCast(@alignCast(&host))), @as([*c]u8, @ptrCast(@alignCast(&port)))});
-    static_local_hints.hints.ai_family = AF_INET;
-    static_local_hints.hints.ai_protocol = IPPROTO_TCP;
-    static_local_hints.hints.ai_socktype = SOCK_STREAM;
-    const extern_local_getaddrinfo = struct {
-        extern fn getaddrinfo(noalias [*c]const u8, noalias [*c]const u8, noalias [*c]const struct_addrinfo, noalias [*c][*c]struct_addrinfo) c_int;
-    };
-    _ = &extern_local_getaddrinfo;
-    @"error" = getaddrinfo(@ptrCast(@alignCast(&host)), @ptrCast(@alignCast(&port)), &static_local_hints.hints, &address);
-    if (@"error" != 0) {
-        static_local_hints.hints.ai_family = AF_INET6;
-        @"error" = extern_local_getaddrinfo.getaddrinfo(@ptrCast(@alignCast(&host)), @ptrCast(@alignCast(&port)), &static_local_hints.hints, &address);
-        if (@"error" != 0) {
-            port_printf(ses, @constCast("Failed to call %s, unknown host."), .{@as([*c]u8, @ptrCast(@alignCast(&host)))});
+    {
+        var hints = @import("std").mem.zeroes(native.struct_addrinfo);
+        hints.ai_family = native.AF_INET;
+        hints.ai_protocol = native.IPPROTO_TCP;
+        hints.ai_socktype = native.SOCK_STREAM;
+        var address: [*c]native.struct_addrinfo = null;
+        if (native.getaddrinfo(&host, &port, &hints, &address) != 0) {
+            hints.ai_family = native.AF_INET6;
+            if (native.getaddrinfo(&host, &port, &hints, &address) != 0) {
+                port_printf(ses, @constCast("Failed to call %s, unknown host."), .{&host});
+                return ses;
+            }
+        }
+        defer native.freeaddrinfo(address);
+        sock = native.socket(address.*.ai_family, address.*.ai_socktype, address.*.ai_protocol);
+        if (sock < 0) {
+            syserr_printf(ses, @constCast("port_call: socket"), .{});
+            return ses;
+        }
+        _ = native.getnameinfo(address.*.ai_addr, address.*.ai_addrlen, &host, host.len, null, 0, native.NI_NUMERICHOST);
+        if (native.connect(sock, address.*.ai_addr, address.*.ai_addrlen) != 0) {
+            syserr_printf(ses, @constCast("port_call: connect"), .{});
+            port_printf(ses, @constCast("Failed to connect to %s:%s"), .{ &host, &port });
+            _ = close(sock);
             return ses;
         }
     }
-    sock = socket(address.*.ai_family, address.*.ai_socktype, address.*.ai_protocol);
-    if (sock < @as(c_int, 0)) {
-        syserr_printf(ses, @constCast("port_call: socket"), .{});
-        const extern_local_freeaddrinfo = struct {
-            extern fn freeaddrinfo([*c]struct_addrinfo) void;
-        };
-        _ = &extern_local_freeaddrinfo;
-        freeaddrinfo(address);
-        return ses;
-    }
-    while (true) {
-        switch (address.*.ai_family) {
-            AF_INET => {
-                const extern_local_inet_ntop = struct {
-                    extern fn inet_ntop(c_int, ?*const anyopaque, [*c]u8, __size: socklen_t) [*c]const u8;
-                };
-                _ = &extern_local_inet_ntop;
-                _ = inet_ntop(address.*.ai_family, @ptrCast(@alignCast(&@as([*c]struct_sockaddr_in, @ptrCast(@alignCast(address.*.ai_addr))).*.sin_addr)), @ptrCast(@alignCast(&host)), address.*.ai_addrlen);
-                break;
-            },
-            AF_INET6 => {
-                const extern_local_inet_ntop = struct {
-                    extern fn inet_ntop(c_int, ?*const anyopaque, [*c]u8, __size: socklen_t) [*c]const u8;
-                };
-                _ = &extern_local_inet_ntop;
-                _ = inet_ntop(address.*.ai_family, @ptrCast(@alignCast(&@as([*c]struct_sockaddr_in6, @ptrCast(@alignCast(address.*.ai_addr))).*.sin6_addr)), @ptrCast(@alignCast(&host)), address.*.ai_addrlen);
-                break;
-            },
-            else => {},
-        }
-        break;
-    }
-    @"error" = connect(sock, address.*.ai_addr, address.*.ai_addrlen);
-    if (@"error" != 0) {
-        syserr_printf(ses, @constCast("port_call: connect"), .{});
-        port_printf(ses, @constCast("Failed to connect to %s:%s"), .{@as([*c]u8, @ptrCast(@alignCast(&host))), @as([*c]u8, @ptrCast(@alignCast(&port)))});
-        _ = close(sock);
-        const extern_local_freeaddrinfo = struct {
-            extern fn freeaddrinfo([*c]struct_addrinfo) void;
-        };
-        _ = &extern_local_freeaddrinfo;
-        freeaddrinfo(address);
-        return ses;
-    }
-    const extern_local_freeaddrinfo = struct {
-        extern fn freeaddrinfo([*c]struct_addrinfo) void;
-    };
-    _ = &extern_local_freeaddrinfo;
-    freeaddrinfo(address);
     _ = memset(@ptrCast(@alignCast(&wds)), 0, @sizeOf(@TypeOf(wds)));
     __darwin_fd_set(sock, &wds);
     @"error" = select(__DARWIN_FD_SETSIZE, null, &wds, null, &to);
@@ -8432,7 +8381,7 @@ pub export fn port_call(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
         return ses;
     }
 
-    if (process_port_input(ses, new_buddy) == -@as(c_int, 1)) {
+    if (@"error" == 0 or process_port_input(ses, new_buddy) == -@as(c_int, 1)) {
         __darwin_fd_clr(new_buddy.*.fd, &rds);
         const extern_local_close_port = struct {
             extern fn close_port(ses: [*c]struct_session, buddy: [*c]struct_port_data, unlink: c_int) void;
@@ -8450,7 +8399,7 @@ pub export fn port_call(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
         return ses;
     }
 
-    if (fcntl(sock, F_SETFL, O_NONBLOCK | O_NONBLOCK) == -@as(c_int, 1)) {
+    if (fcntl(sock, F_SETFL, @as(c_int, native.O_NONBLOCK)) == -@as(c_int, 1)) {
         syserr_printf(ses, @constCast("port_new: fcntl O_NDELAY|O_NONBLOCK"), .{});
     }
     ses.*.port.*.total += 1;

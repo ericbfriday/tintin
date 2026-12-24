@@ -1,3 +1,4 @@
+const native = @import("native");
 const __root = @This();
 pub const __builtin = @import("std").zig.c_translation.builtins;
 pub const __helpers = @import("std").zig.c_translation.helpers;
@@ -7755,13 +7756,7 @@ pub const struct_in_addr = extern struct {
     pub const lnaof = __root.inet_lnaof;
     pub const netof = __root.inet_netof;
 };
-pub const struct_sockaddr_in = extern struct {
-    sin_len: __uint8_t = 0,
-    sin_family: sa_family_t = 0,
-    sin_port: in_port_t = 0,
-    sin_addr: struct_in_addr = @import("std").mem.zeroes(struct_in_addr),
-    sin_zero: [8]u8 = @import("std").mem.zeroes([8]u8),
-};
+pub const struct_sockaddr_in = native.struct_sockaddr_in;
 const union_unnamed_12 = extern union {
     __u6_addr8: [16]__uint8_t,
     __u6_addr16: [8]__uint16_t,
@@ -7949,7 +7944,7 @@ pub export fn port_initialize(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_
     _ = &temp;
     var file: [BUFFER_SIZE]u8 = undefined;
     _ = &file;
-    var sin_1: struct_sockaddr_in = undefined;
+    var sin_1 = @import("std").mem.zeroes(struct_sockaddr_in);
     _ = &sin_1;
     var ld: struct_linger = undefined;
     _ = &ld;
@@ -7976,23 +7971,26 @@ pub export fn port_initialize(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_
     _ = snprintf(@ptrCast(@alignCast(&temp)), BUFFER_SIZE, "{localhost} {%d} {%.*s}", atoi(arg2), PATH_SIZE, @as([*c]u8, @ptrCast(@alignCast(&file))));
     port = atoi(arg2);
     if (port != 0) {
-        sin_1.sin_family = AF_INET;
+        if (@hasField(struct_sockaddr_in, "sin_len")) sin_1.sin_len = @sizeOf(struct_sockaddr_in);
+        sin_1.sin_family = native.AF_INET;
         sin_1.sin_addr.s_addr = @bitCast(@as(c_int, @as(c_int, 0)));
-        sin_1.sin_port = @as(__uint16_t, @bitCast(@as(c_short, @truncate(if (__builtin.constant_p(port) != 0) @as(c_int, @as(__uint16_t, @truncate(((@as(c_uint, @bitCast(@as(c_int, @as(c_int, @as(__uint16_t, @bitCast(@as(c_short, @truncate(port)))))))) & @as(c_uint, 65280)) >> @intCast(@as(c_uint, 8))) | ((@as(c_uint, @bitCast(@as(c_int, @as(c_int, @as(__uint16_t, @bitCast(@as(c_short, @truncate(port)))))))) & @as(c_uint, 255)) << @intCast(@as(c_uint, 8)))))) else @as(c_int, _OSSwapInt16(@bitCast(@as(c_short, @truncate(port)))))))));
+        sin_1.sin_port = native.htons(@truncate(@as(c_uint, @bitCast(port))));
         sock = socket(AF_INET, SOCK_STREAM, 0);
         if (sock < @as(c_int, 0)) {
             syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("port_initialize: socket"))))))), .{});
             return ses;
         }
-        if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, @ptrCast(@alignCast(&reuse)), @truncate(@sizeOf(c_int))) == -@as(c_int, 1)) {
+        if (setsockopt(sock, native.SOL_SOCKET, native.SO_REUSEADDR, @ptrCast(@alignCast(&reuse)), @truncate(@sizeOf(c_int))) == -@as(c_int, 1)) {
             syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("port_initialize: setsockopt"))))))), .{});
+            _ = close(sock);
             return ses;
         }
         ld.l_onoff = 0;
         ld.l_linger = 100;
-        _ = setsockopt(sock, SOL_SOCKET, SO_LINGER, @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&ld))))), @truncate(@sizeOf(@TypeOf(ld))));
-        if (fcntl(sock, F_SETFL, O_NONBLOCK | O_NONBLOCK) == -@as(c_int, 1)) {
+        _ = setsockopt(sock, native.SOL_SOCKET, native.SO_LINGER, @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&ld))))), @truncate(@sizeOf(@TypeOf(ld))));
+        if (fcntl(sock, F_SETFL, @as(c_int, native.O_NONBLOCK)) == -@as(c_int, 1)) {
             syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("port_initialize: fcntl O_NDELAY|O_NONBLOCK"))))))), .{});
+            _ = close(sock);
             return ses;
         }
         if (bind(sock, @ptrCast(@alignCast(&sin_1)), @truncate(@sizeOf(@TypeOf(sin_1)))) < @as(c_int, 0)) {
@@ -8324,8 +8322,7 @@ pub export fn port_new(arg_ses: [*c]struct_session, arg_sock: c_int) c_int {
     var fd: c_int = undefined;
     _ = &fd;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("port_new(%p,%d)"))))))), .{ses, sock});
-    len = @truncate(@sizeOf(@TypeOf(sock)));
-    _ = getsockname(sock, @ptrCast(@alignCast(&sock_addr)), &len);
+    len = @sizeOf(@TypeOf(sock_addr));
     if ((blk: {
         const tmp = accept(sock, @ptrCast(@alignCast(&sock_addr)), &len);
         fd = tmp;
@@ -8335,7 +8332,7 @@ pub export fn port_new(arg_ses: [*c]struct_session, arg_sock: c_int) c_int {
         pop_call();
         return -@as(c_int, 1);
     }
-    if (fcntl(fd, F_SETFL, O_NONBLOCK | O_NONBLOCK) == -@as(c_int, 1)) {
+    if (fcntl(fd, F_SETFL, @as(c_int, native.O_NONBLOCK)) == -@as(c_int, 1)) {
         syserr_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("port_new: fcntl O_NDELAY|O_NONBLOCK"))))))), .{});
     }
     if ((ses.*.port.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 7)))) != 0) {
@@ -8344,8 +8341,8 @@ pub export fn port_new(arg_ses: [*c]struct_session, arg_sock: c_int) c_int {
         return -@as(c_int, 1);
     }
     if ((ses.*.port.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) {
-        if (strcmp(inet_ntoa(sock_addr.sin_addr), "127.0.0.1") != 0) {
-            port_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s D%d Refusing remote connection, private flag set."))))))), .{inet_ntoa(sock_addr.sin_addr), fd});
+        if (strcmp(native.inet_ntoa(sock_addr.sin_addr), "127.0.0.1") != 0) {
+            port_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s D%d Refusing remote connection, private flag set."))))))), .{native.inet_ntoa(sock_addr.sin_addr), fd});
             _ = close(fd);
             pop_call();
             return -@as(c_int, 1);
@@ -8355,7 +8352,7 @@ pub export fn port_new(arg_ses: [*c]struct_session, arg_sock: c_int) c_int {
     new_buddy.*.fd = fd;
     new_buddy.*.name = strdup(ntos(fd));
     new_buddy.*.group = strdup("");
-    new_buddy.*.ip = strdup(inet_ntoa(sock_addr.sin_addr));
+    new_buddy.*.ip = strdup(native.inet_ntoa(sock_addr.sin_addr));
     new_buddy.*.prefix = strdup("");
     new_buddy.*.color = strdup("");
     new_buddy.*.proxyip = strdup("");

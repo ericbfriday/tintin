@@ -1,3 +1,4 @@
+const native = @import("native");
 const __root = @This();
 pub const __builtin = @import("std").zig.c_translation.builtins;
 pub const __helpers = @import("std").zig.c_translation.helpers;
@@ -7498,19 +7499,8 @@ pub export fn do_daemon(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     }
     return ses;
 }
-pub const struct_dirent = extern struct {
-    d_ino: __uint64_t = 0,
-    d_seekoff: __uint64_t = 0,
-    d_reclen: __uint16_t = 0,
-    d_namlen: __uint16_t = 0,
-    d_type: __uint8_t = 0,
-    d_name: [1024]u8 = @import("std").mem.zeroes([1024]u8),
-};
-pub const struct_sockaddr_un = extern struct {
-    sun_len: u8 = 0,
-    sun_family: sa_family_t = 0,
-    sun_path: [104]u8 = @import("std").mem.zeroes([104]u8),
-}; // src/daemon.c:116:2: warning: TODO goto
+pub const struct_dirent = native.struct_dirent;
+pub const struct_sockaddr_un = native.struct_sockaddr_un; // src/daemon.c:116:2: warning: TODO goto
 // src/daemon.c:89:11: warning: unable to translate function, demoted to extern
 pub extern fn daemon_attach(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) void;
 pub export fn daemon_detach(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
