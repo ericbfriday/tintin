@@ -60,7 +60,7 @@ Each program declares its exact stdout, including diagnostics, control bytes, li
 
 ## Reproduce locally
 
-Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The two chat cases additionally require Linux, iproute2 and working unprivileged user and network namespaces.
+Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The two chat cases and the Linux interactive migration checks require iproute2, util-linux and working unprivileged user and network namespaces. The interactive checks also use pidfds. The parity commands below use Zig 0.16 optimization names. The migration runner accepts both 0.16.x and 0.17.x.
 
 From the repository root, with a fresh output directory and the correct Zig on PATH, run
 

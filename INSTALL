@@ -1,29 +1,16 @@
-INSTALLATION
-------------
+INSTALLATION ON THE ZIGIFIED BRANCH
+-----------------------------------
 
-Installation should be easy; cd to the src/ directory, then type:
+Install Zig 0.16.x or 0.17.x, a C compiler, pkg-config and development packages for
+PCRE2 (8-bit), zlib, zstd and GnuTLS. Run these commands from the project root.
 
-./configure
+    (cd src && ./configure)
+    zig build
+    ./zig-out/bin/tt++
 
-make install
-
-If this went without errors or serious warnings type this to start tintin:
-
-tt++
-
-You might need to install the following libraries:
-
- pcre2: pcre.org
-  zlib: zlib.net
-gnutls: gnutls.org
-
-If you have any trouble with installing/compiling tintin you should check out
-the install section on the website.
-
-https://tintin.mudhalla.net/install.php
-
-If that doesn't do the trick you can ask for assistance on the forum.
-
+The Zig build translates the native headers for the host. Configure again
+after switching hosts or changing the system dependencies. See AGENTS.md
+for package names, WSL2 notes, validation and upstream regeneration.
 
 TERMINAL EMULATION
 ------------------

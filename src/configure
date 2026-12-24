@@ -6978,6 +6978,6 @@ fi
 
 
 echo
-echo "Configure has finished.  To compile, type: make"
+echo "Configure has finished. Run zig build from the repository root."
 echo
 

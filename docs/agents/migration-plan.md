@@ -1,6 +1,7 @@
 # Zig Migration Plan — execution slices and waves
 
-Living tracker for finishing the C→Zig migration. Chunk numbering and per-chunk
+The implementation port is complete. Sections 1–4 record the original plan.
+For current build instructions use [AGENTS.md](../../AGENTS.md). Chunk numbering and per-chunk
 detail live in `docs/agents/port-2.02.62.md` (the 2.02.62 port manifest); this
 file covers how the work is sliced across parallel agents, the merge protocol,
 and the progress log.
@@ -197,7 +198,7 @@ re-run the offsetof audit described in the manifest.
   and multiple arguments display the merged table. The OSC R handling in
   vt102_a.zig already matches both upstream branches of the parser.
 
-### Verification status
+### Earlier verification status
 
 All issues identified by the independent review against `f640973` have
 been addressed. On Linux with Zig 0.16.0 the build, 14 unit tests including
@@ -210,11 +211,47 @@ The test results do not establish exhaustive behavioral parity. Interactive
 terminal behavior, chat transfers, keepalive timing and macOS remain
 unverified.
 
+### 2026-12-23 — Issue closeout
+
+The fork's master and the Zig reference now agree on upstream `f640973`.
+The build translates host, dictionary and TinTin++ headers in the Zig cache.
+The upstream check regenerates the headers with local overlays, validator,
+version and port manifest. It records upstream implementation changes for
+manual review. See the [regeneration procedure](../../AGENTS.md#zig-conversion-and-regeneration).
+
+The build no longer depends on `@cImport`. Zig 0.17 caught an extra
+list index when reading the OSC command information flag. A PTY test turns
+on command diagnostics and checks the report. The indentation buffer uses
+a sentinel array initialized with `@splat`. A unit test exercises empty and
+mixed argument tuples through the variadic promotion bridge on both compiler
+series. The Linux compatibility job runs alongside the 0.16 parity matrix.
+
+The directory scan now uses the host's scandir and stat types. On Linux the
+older layout removed the first two characters of names and read unrelated
+bytes for file size. The metadata regression compares file type, size,
+mode and modification time with the filesystem for a listing and a single
+file. These observations also passed against the upstream client.
+
+The Linux PTY tests uncovered Darwin socket constants and OS structure
+layouts in the port and daemon paths. These now use host bindings.
+The daemon gives an idle peer two seconds to answer attach and closes the
+previous viewer's socket on takeover. The previous code passed a file
+descriptor to kill as a process ID. Port calls resolve hostnames with the
+native address layout and stop on a read timeout. Tests cover both directions
+of chat and port traffic, daemon detach, list, attach, takeover and shutdown,
+plus line editing and split-screen resize. The interactive tests isolate
+wildcard listeners in a loopback-only network namespace.
+
+The complete migration runner passed on Linux x86_64 with Zig 0.16.0,
+0.17.0 and 0.17.1 at `f5cd7ec`. See the [verification report](../testing/behavioral-parity-results.md#zig-compatibility-and-runtime-checks)
+for suite counts and comparison scope. The manual checks below remain useful
+for real terminals, timing and platform-specific behavior.
+
 ### Validation checklist
 
-From the repository root, put Zig 0.16.x on PATH and install the native
+From the repository root, put Zig 0.16.x or 0.17.x on PATH and install the native
 dependencies in AGENTS.md. The full run also needs Python 3, OpenSSL,
-GNU timeout and access to IPv4 and IPv6 loopback. The runner generates
+GNU timeout and access to IPv4 and IPv6 loopback. Linux also needs iproute2, util-linux, pidfds and unprivileged namespaces. The runner generates
 src/config.h if missing. It forwards the job limit to both Zig builds.
 
 ```bash

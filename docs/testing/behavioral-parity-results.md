@@ -4,6 +4,31 @@
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
 
+## Zig compatibility and runtime checks
+
+On 2026-12-23, Linux x86_64 Debug migration validation passed with Zig
+0.16.0, 0.17.0 and 0.17.1 at `f5cd7ec`. Each run included 15 unit and ABI
+tests, 23 black-box suites, file metadata, IPv4, IPv6, TLS, 14 packet checks
+and four interactive groups. The 0.16 run used a separate clean checkout.
+The generator test verified a clean regeneration and rejected a stale output,
+a missing header and an upstream C-only change.
+
+The five [headless runtime suites](../../tests/runtime_suites.py) also passed
+against C at `f640973`. They assert the exact list expansion at a trailing
+backslash, substitution and control flow, a message received from a session
+opened by hostname, file and log contents, directory entries, tabulation,
+trigger suppression and a SECOND event. A separate [metadata check](../../tests/scan_metadata.py)
+compares the file mode, byte count and modification time to the filesystem.
+Simulated exits 124 and 139 produced distinct failure diagnostics.
+
+Zig 0.16.0 and 0.17.1 each passed 131/131 differential gate cases against
+the pinned C client and 138/138 default self-comparison cases with
+`--strict --repeat 2`. The self-comparisons include the seven cases omitted
+from the C gate. Local evidence is in `zig-out/parity/final-diff-{16,171}`
+and `zig-out/parity/self-closeout-{16,171}`.
+The harness passed 29 unit tests. These are local Debug results. The nightly
+matrix below describes the earlier run.
+
 ## Expanded script coverage
 
 The nightly corpus grew from 190 to 247 cases, and the PR gate grew from 94 to 131. The added programs exercise argument syntax, substitutions and captures, function scope, control flow, list state, file parsing and command diagnostics. The [script report](script-parity-results.md#reproduced-differences-and-repairs) documents the Zig repairs. All 190 previous nightly fixtures and all 94 previous gate fixtures retained byte-identical inputs and expectations.

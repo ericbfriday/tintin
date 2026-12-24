@@ -1,5 +1,9 @@
 # Port Manifest: upstream 2.02.61 → 2.02.62 (semantic delta for the Zig tree)
 
+**Historical plan, retired 2026-12-23.** The port targeted `f640973`.
+See the progress log below and [migration history](migration-plan.md).
+Use [AGENTS.md](../../AGENTS.md) for current build and regeneration commands.
+
 Delta base: `git diff 010881e..a4710ab -- src/` (010881e = 2.02.61 fork point, a4710ab = 2.02.62).
 Header-churn filter applied throughout: the ~15-line GPL-3 boilerplate was replaced by
 `SPDX-License-Identifier: LGPL-2.1-or-later` + copyright-year bump in every file. That churn is
@@ -29,7 +33,7 @@ excluded from all counts below.
 
 ### Chunk 1 — ABI foundation: tintin.h / telnet.h struct + flag + constant changes
 **Complexity: L (ABI-critical).** Zig: `src/tintin.h` (shared contract) **and every frozen
-translate-c struct copy** (`tintin_c.zig`, `missing_phase*.zig`, raw modules embedding
+translate-c struct copy** (`missing_phase*.zig`, raw modules embedding
 `struct tintin_data`/`struct session`); `src/main.zig` (gtd definition).
 
 Upstream commits (all Scandum "2.02.62"): b591329, 26c3475, e5c42f0, f9ae6a2, 01319df, aa292b4,
@@ -376,3 +380,16 @@ search_data/event_type/ttre_data).
   with chunk 10's setrlimit/stack work; per-mirror `CLIENT_VERSION` consts in non-binding mirrors
   still read "2.02.61 " (dead code; runtime-visible strings in main/data/chat updated); SCROLL/
   VERBATIM were renamed to IS_SCROLL/IS_VERBATIM everywhere (zero Zig callers existed).
+
+- **2026-12-23 — Chunks 2–10 delivered.** The committed implementation
+  landed in incremental Zig ports and follow-up fixes. The proposed full
+  source generator described in the early issue discussion was never committed.
+  The port keeps those implementations and regenerates the upstream header
+  inputs and module inventory with `tools/gen.sh`. The build translates native
+  bindings on each target. The Linux layout test now covers the shared types
+  found in the header, including the nine originally audited here.
+- **Upstream sync.** Fast-forwarded master from `a4710ab` to `f640973` after
+  reviewing 12 commits. The header delta changes the trigger mask argument
+  to a pointer. The Zig declarations and callers already use that convention.
+  The post-release fixes include EOF handling, integer division and loop
+  cleanup. The parity harness uses that same revision.

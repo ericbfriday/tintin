@@ -7,6 +7,17 @@ ABOUT
   interprocess communication, redirection, xterm terminal emulation, and
   multiplexing / demultiplexing.
 
+BUILDING THE ZIGIFIED BRANCH
+
+  Use Zig 0.16.x or 0.17.x, a C compiler, pkg-config and the PCRE2, zlib, zstd and
+  GnuTLS development packages. From the project root run
+
+    (cd src && ./configure)
+    zig build
+    ./zig-out/bin/tt++
+
+  See AGENTS.md for regression tests and the upstream regeneration workflow.
+
 INFO
 
   You'll find answers to common questions in the FAQ and INSTALL documents. A
