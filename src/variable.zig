@@ -8089,12 +8089,10 @@ pub export fn do_replace(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1:
         str = str_alloc_stack(0);
         tmp = str_alloc_stack(0);
         while (true) {
-            if (@as(c_int, @as([*c]u8, @ptrCast(@constCast(&@as([*c][*c]u8, @ptrCast(&gtd.*.cmds))[0]))).*) == @as(c_int, 0)) {
-                break;
-            }
-            ptm = pti + @as([*c]usize, @ptrCast(&gtd.*.match))[@as(c_int, 0)];
-            ptm.* = 0;
-            ptm = pti + @as([*c]usize, @ptrCast(&gtd.*.match))[@as(c_int, 1)];
+            // A zero-length match cannot advance the replacement cursor.
+            if (gtd[0].cmds[0].* == 0) break;
+            pti[gtd[0].match[0]] = 0;
+            ptm = pti + gtd[0].match[1];
             _ = substitute(ses, arg3, tmp, @as(c_int, 1) << @intCast(@as(c_int, 3)));
             _ = substitute(ses, tmp, tmp, (@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5))));
             _ = str_cat_printf(&str, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s"))))))), pti, tmp);

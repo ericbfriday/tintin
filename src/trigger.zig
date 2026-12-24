@@ -8030,6 +8030,9 @@ pub export fn do_delay(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
         } else {
             var node: [*c]struct_listnode = undefined;
             _ = &node;
+            if (is_number(arg1) != 0) {
+                show_error(ses, LIST_DELAY, "#WARNING: #DELAY {%s}. A NAMED DELAY SHOULD NOT HAVE A NUMERIC NAME.", .{arg1});
+            }
             get_number_string(ses, arg3, @ptrCast(@alignCast(&time_1)));
             _ = sprintf(arg3, "%lld", gtd.*.utime);
             node = update_node_list(ses[0].list[LIST_TICKER], arg1, arg2, @ptrCast(@alignCast(&time_1)), arg3);
@@ -8917,6 +8920,9 @@ pub export fn do_alias(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [
             show_message(ses, LIST_ALIAS, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ALIAS: NO MATCHES FOUND FOR {%s}."))))), .{arg1});
         }
     } else {
+        if (arg3.* != 0 and (atof(arg3) < 1 or atof(arg3) >= 10)) {
+            show_error(ses, LIST_ALIAS, "#WARNING: #ALIAS {%s} {..} {%s} SHOULD HAVE A PRIORITY BETWEEN 1.000 and 9.999.", .{ arg1, arg3 });
+        }
         _ = update_node_list(ses[0].list[LIST_ALIAS], arg1, arg2, arg3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))));
         show_message(ses, LIST_ALIAS, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ALIAS {%s} NOW TRIGGERS {%s} @ {%s}."))))), .{arg1, arg2, arg3});
     }
@@ -8967,6 +8973,9 @@ pub export fn do_button(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     } else {
         gtd.*.event_flags |= @as(c_int, 1) << @intCast(@as(c_int, 8));
         ses.*.event_flags |= @as(c_int, 1) << @intCast(@as(c_int, 8));
+        if (arg3.* != 0 and (atof(arg3) < 1 or atof(arg3) >= 10)) {
+            show_error(ses, LIST_BUTTON, "#WARNING: #BUTTON {%s} {..} {%s} SHOULD HAVE A PRIORITY BETWEEN 1.000 and 9.999.", .{ arg1, arg3 });
+        }
         node = update_node_list(ses[0].list[LIST_BUTTON], arg1, arg2, arg3, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))));
         show_message(ses, LIST_BUTTON, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#OK: BUTTON {%s} NOW TRIGGERS {%s} @ {%s}."))))), .{arg1, arg2, arg3});
         arg = arg1;

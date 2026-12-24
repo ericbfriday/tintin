@@ -112,7 +112,7 @@ print('diagnostic', file=sys.stderr)
         self.assertEqual(summary["excluded_from_gate"], {})
 
     def test_scripts_are_headless_and_required(self):
-        for nightly, expected in ((False, 39), (True, 59)):
+        for nightly, expected in ((False, 76), (True, 116)):
             scripts = [case for case in all_cases(nightly) if case["suite"] == "scripts"]
             self.assertEqual(len({case["id"] for case in scripts}), expected)
             for case in scripts:
@@ -130,6 +130,20 @@ print('diagnostic', file=sys.stderr)
         reduced = generated_case("flow", 1, operations[1:], "flow")
         self.assertIn("MODEL[0]=[12][2]", reduced["stdout"])
         self.assertNotIn("MODEL[1]", reduced["stdout"])
+        self.assertEqual(reduced["suite"], "scripts")
+
+    def test_call_arguments_and_reduction(self):
+        operations = [["relay", -3, "{{a;b} c}"], ["function", 2, r"a\;b"],
+                      ["store", -1, "{}"], ["relay", 1, None]]
+        case = generated_case("calls", 1, operations, "calls")
+        self.assertIn(r"#list cells set 2 {@wrapped{a\;b}}", case["script"])
+        self.assertIn("store -1 {}\n", case["script"])
+        self.assertIn("relay 1\n", case["script"])
+        self.assertIn("MODEL[2]={x{a;b} c}{xa;b}{x}", case["stdout"])
+        self.assertIn("MODEL[3]={x}{xa;b}{x}", case["stdout"])
+        reduced = generated_case("calls", 1, operations[1:], "calls")
+        self.assertIn("MODEL[0]={a}{xa;b}{c}", reduced["stdout"])
+        self.assertNotIn("MODEL[3]", reduced["stdout"])
         self.assertEqual(reduced["suite"], "scripts")
 
     def test_scripts_reject_shared_errors(self):

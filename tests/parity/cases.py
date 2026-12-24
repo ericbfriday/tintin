@@ -489,6 +489,218 @@ advance 2
                               "#LIST {items} DELETE: INVALID INDEX {5}.", "after:{a}{b}"])
 
 
+def script_edges():
+    yield script_fixture("script-alias-braces", r"""#alias put {#showme {[%0]|[%1]|[%2]|[%3]}}
+put {{a;b} c} {d {e}} {}
+put a\;b {c\;d} {e\\f}
+put   x   y   z
+put { } {} {{}}""", ["[{{a;b} c} {d {e}} {}]|[{a;b} c]|[d {e}]|[]",
+                       r"[a;b {c;d} {e\f}]|[a;b]|[c;d]|[e\f]",
+                       "[  x   y   z]|[x]|[y]|[z]", "[{ } {} {{}}]|[ ]|[]|[{}]"])
+    yield script_fixture("script-alias-digits", """#alias view {#showme {[%1][%01][%9][%10][%11][%99][%%1][%%%1]}}
+view a b c d e f g h i j k
+view next
+view""", ["[a][a][i][j][k][][%1][%%1]", "[next][next][][][][][%1][%%1]", "[][][][][][][%1][%%1]"])
+    yield script_fixture("script-alias-redefine", """#alias emit {#showme {[%0][%1][%2]}}
+#alias f {emit}
+f {} {a b}
+f
+#alias f {emit {%2} {%1};}
+f red blue
+#alias f {emit fixed}
+f next
+#alias f {#showme literal;}
+f
+#alias f {#showme {%%1};}
+f y""", ["[{} {a b}][][a b]", "[][][]", "[{blue} {red}][blue][red]", "[fixed next][fixed][next]",
+         "literal", "%1"])
+    yield script_fixture("script-alias-priority", """#alias {^go %1$} {#showme {any:%1}} {3}
+#alias go {#showme {word:%1}} {2}
+go red
+#alias go {#showme {later:%1}} {4}
+go blue
+#unalias go
+go yellow""", ["word:red", "any:blue", "any:yellow"])
+    yield script_fixture("script-function-separators", r"""#function parts {#return {[%0]|[%1]|[%2]|[%3]|[%4]}}
+#showme {@parts{;b;;}}
+#showme {@parts{{};{a;{b;c}};{ };t}}
+#showme {@parts{x\;y;z}}
+#showme {@parts{{{{nested}}}}}
+#showme {@parts{one;two;}}
+#showme {@parts{}}""", ["[;b;;]|[]|[b]|[]|[]", "[{};{a;{b;c}};{ };t]|[]|[a;{b;c}]|[ ]|[t]",
+                       "[x;y;z]|[x;y]|[z]|[]|[]", "[{{{nested}}}]|[{{nested}}]|[]|[]|[]",
+                       "[one;two;]|[one]|[two]|[]|[]", "[]|[]|[]|[]|[]"])
+    yield script_fixture("script-return-empty", """#var x root
+#function inner {#local x I%1;#if {%1 == 0} {#return {}};#return {$x}}
+#function middle {#local x M%1;#local a {@inner{%1}};#return {$x:[$a]:@inner{0}:$x}}
+#function outer {#local x O%1;#return {$x:@middle{%1}:$x}}
+#showme {[@outer{2}][$x][@outer{0}][$x]}""", ["[O2:M2:[I2]::M2:O2][root][O0:M0:[]::M0:O0][root]"])
+    yield script_fixture("script-return-recursive", """#var label root
+#function rec {
+    #local label L%1;
+    #if {%1 == 0} {#return {$label}};
+    #local n 0;#math n {%1 - 1};
+    #local child {@rec{$n}};
+    #return {$label($child)$label}
+}
+#showme {@rec{3}:$label:&{child}:&{n}}""", ["L3(L2(L1(L0)L1)L2)L3:root:0:0"])
+    yield script_fixture("script-substitution-order", """#var x old
+#function setx {#var x {%1};#return {$x}}
+#function pair {#return {(%1,%2)}}
+#showme {[$x][@pair{@setx{one};$x}][$x][@pair{$x;@setx{two}}][$x]}
+#showme {[$x][@@setx{later}][$$x]}""", ["[old][(one,one)][one][(one,two)][two]", "[two][@setx{later}][$x]"])
+    # A repeated destination overwrites &1 twice. &2 still holds the earlier x
+    # until the next match explicitly assigns it an empty capture.
+    yield script_fixture("script-regexp-remap", """#regexp {ab:cd:ef} {^%1:%2:%3$} {#showme {A[&0][&1][&2][&3]}}
+#regexp {x:y} {^%2:%1$} {#showme {B[&0][&1][&2][&3]}}
+#regexp {q:r} {^%1:%1$} {#showme {C[&0][&1][&2][&3]}}
+#regexp {u:} {^%1:%2$} {#showme {D[&0][&1][&2][&3]}}""",
+                         ["A[ab:cd:ef][ab][cd][ef]", "B[x:y][y][x][]", "C[q:r][r][x][]", "D[u:][u][][]"])
+    yield script_fixture("script-regexp-nested", """#regexp {a:b} {^%1:%2$} {
+    #showme {before:&1:&2};
+    #regexp {c:d} {^%1:%2$} {#showme {inner:&&1:&&2}};
+    #showme {after:&1:&2}
+}""", ["before:a:b", "inner:c:d", "after:a:b"])
+    yield script_fixture("script-replace-captures", """#var t {abc axc ayyc}
+#replace t {a%1c} {<&1>}
+#showme {$t}""", ["<b> <x> <yy>"])
+    yield script_fixture("script-replace-boundaries", r"""#var t {abc abc}
+#replace t {^} {BAD}
+#showme {empty:$t}
+#replace t {\Aabc} {one}
+#showme {first:$t}
+#var prefix P
+#function wrap {#return {(%1)}}
+#replace t {a%1c} {$prefix@wrap{&1}}
+#showme {suffix:$t}""", ["empty:abc abc", "first:one abc", "suffix:one P(b)"])
+    yield script_fixture("script-loop-boundaries", """#loop 0 0 i {#showme {once:$i}}
+#loop -2 2 i {#if {$i==0} {#continue};#showme {up:$i}}
+#loop 2 -2 i {#if {$i==-1} {#break};#showme {down:$i}}
+#showme {last:$i}
+#foreach {} w {#showme BAD}
+#parse {} ch {#showme BAD}
+#while 0 {#showme BAD;#break}""", ["once:0", "up:-2", "up:-1", "up:1", "up:2",
+                                    "down:2", "down:1", "down:0", "last:-1"])
+    yield script_fixture("script-loop-foreach", """#loop 2 0 i {
+    #foreach {a;b;c} w {
+        #if {"$w"=="b"} {#continue};
+        #if {$i==1} {#break};
+        #showme {$i.$w}
+    };
+    #if {$i==1} {#continue};
+    #showme {end:$i}
+}""", ["2.a", "2.c", "end:2", "0.a", "0.c", "end:0"])
+    yield script_fixture("script-loop-parse", """#loop 1 2 i {
+    #parse {abc} ch {
+        #if {"$ch"=="a"} {#continue};
+        #if {"$ch"=="c"} {#break};
+        #showme {$i.$ch}
+    };
+    #showme {end:$i}
+}""", ["1.b", "end:1", "2.b", "end:2"])
+    yield script_fixture("script-list-signed", """#list v create {{a}{b}{c}}
+#list v get 0 zero
+#list v get 4 high
+#list v get -3 first
+#list v get -1 last
+#list v get -4 low
+#showme {get:$low,$first,$zero,$last,$high}
+#showme {var:[$v[0]][$v[4]][$v[-4]][$v[-3]][$v[-1]]}
+#showme {ranges:$v[-1..-3]:$v[2..2]:$v[3..1]:$v[2..-1]}""",
+                         ["get:0,a,0,c,0", "var:[][][][a][c]", "ranges:{c}{b}{a}:{b}:{c}{b}{a}:{b}{c}"])
+    yield script_fixture("script-list-mutate", """#list v create {{a}{b}{c}}
+#list v insert -1 tail
+#list v insert -2 mid
+#showme {ins:$v[]}
+#list v set -1 end
+#list v swap 1 -2
+#showme {swap:$v[]}
+#list v delete -2
+#list v find end pos
+#list v find gone miss
+#showme {del:$v[]:*v[]:&v[]:$pos:$miss}""",
+                         ["ins:{a}{b}{c}{mid}{tail}", "swap:{mid}{b}{c}{a}{end}",
+                          "del:{mid}{b}{c}{end}:{1}{2}{3}{4}:4:4:0"])
+    yield script_fixture("script-key-order", """#var t {{a b}{space}{10}{ten}{2}{two}{A}{upper}{a}{lower}{none}{}}
+#var k {a b}
+#showme {[$t[$k]][$t[none]][&{t[none]}][&{t[miss]}]}
+#showme {keys:*t[]:$t[]}
+#showme {bykey:$t[2],$t[10],$t[A],$t[a],$t[-1]}
+#var t[$k] changed
+#unvar t[A]
+#showme {keys:*t[]:$t[]}""", ["[space][][4][0]", "keys:{A}{a}{a b}{none}{2}{10}:{upper}{lower}{space}{}{two}{ten}",
+                             "bykey:two,ten,upper,lower,ten", "keys:{a}{a b}{none}{2}{10}:{lower}{changed}{}{two}{ten}"])
+    yield script_fixture("script-list-renumber", """#var v {{z}{3}{y}{1}{x}{11}}
+#list v order
+#showme {ordered:*v[]:$v[]}
+#var w {{z}{3}{y}{1}{x}{11}}
+#list w sort
+#showme {sorted:*w[]:$w[]}""", ["ordered:{1}{2}{3}:{1}{3}{11}", "sorted:{1}{2}{3}:{1}{11}{3}"])
+    yield script_fixture("script-list-table", """#var v {{1}{{k}{2}{tag}{z}}{2}{{k}{10}{tag}{a}}}
+#list v order
+#list v sort
+#showme {rows:$v[1][tag],$v[2][tag]}
+#list v indexate k
+#list v sort
+#showme {alpha:$v[1][tag],$v[2][tag]}
+#list v order
+#showme {num:$v[1][tag],$v[2][tag]}""", ["#ERROR: #LIST {v} ORDER: LIST IS NOT INDEXED.",
+                                        "#ERROR: #LIST {v} SORT: LIST IS NOT INDEXED.",
+                                        "rows:z,a", "alpha:a,z", "num:z,a"])
+    yield script_fixture("script-list-stable", """#var v {{r}{{k}{2}{tag}{z}}{q}{{k}{10}{tag}{a}}{s}{{k}{2}{tag}{b}}}
+#list v indexate k
+#list v sort
+#showme {alpha:*v[]:$v[1][tag],$v[2][tag],$v[3][tag]}
+#list v order
+#showme {num:*v[]:$v[1][tag],$v[2][tag],$v[3][tag]}""", ["alpha:{1}{2}{3}:a,z,b", "num:{1}{2}{3}:z,b,a"])
+    for suffix, part, lines in (
+        ("mixed", "#var n a\r\n\n/* outer /* inner */ #cat n bad */\r\n#cat n {/* literal */}\n#cat n c",
+         ["end:a/* literal */c"]),
+        ("cr", "#showme a\r#showme b\r", ["a#showme b", "end:start"]),
+        ("crlf-body", "#alias a\r\n{\r\n #cat n {one\r\n  two};\r\n #showme {$n}\r\n}\r\na",
+         ["startone two", "end:startone two"]),
+        ("escape-lines", "#showme a\\\n#showme b\n#showme c\\\\", ["a", "b", "c\\", "end:start"]),
+        ("semicolon", "#alias a {\n #var n ok\n #showme x\n}\na\n",
+         ["#WARNING: #READ {part.tin}: MISSING SEMICOLON ON LINE 2.", "end:ok #showme x"]),
+        ("bad-start", "plain\n#var n bad\n", ["#ERROR: #READ {part.tin}: INVALID START OF FILE 'p'.", "end:start"]),
+    ):
+        yield script_fixture(f"script-read-{suffix}", "#var n start\n#read {part.tin}\n#showme {end:$n}",
+                             lines, files={"part.tin": part})
+    yield script_fixture("script-invalid-index", """#list v create {{a}{b}}
+#list v insert 0 x
+#list v set -3 x
+#list v get 2
+#list v find a
+#showme {end:$v[]}""", ["#LIST INSERT: INVALID INDEX {0}.", "#LIST {v} SET: INVALID INDEX {-3}.",
+                       "#SYNTAX: #LIST <VARIABLE> GET <INDEX> <VARIABLE>",
+                       "#SYNTAX: #LIST <VARIABLE> FIND <TEXT> <VARIABLE>", "end:{a}{b}"])
+    yield script_fixture("script-regexp-syntax", """#regexp {a} {b}
+#regex {a} {b} {}
+#regexp {a} {a} {#showme good}""", ["#SYNTAX: #REGEX <TEXT> <EXPRESSION> <TRUE> [FALSE]"] * 2 + ["good"])
+    yield script_fixture("script-alias-bounds", """#alias a {#showme {low:%1}} {0}
+a x
+#alias a {#showme {ok:%1}} {1}
+a y
+#alias a {#showme {frac:%1}} {9.999}
+a z
+#alias a {#showme {high:%1}} {10}
+a q""", ["#WARNING: #ALIAS {a} {..} {0} SHOULD HAVE A PRIORITY BETWEEN 1.000 and 9.999.",
+         "low:x", "ok:y", "frac:z", "#WARNING: #ALIAS {a} {..} {10} SHOULD HAVE A PRIORITY BETWEEN 1.000 and 9.999.",
+         "high:q"])
+    yield script_fixture("script-button-bounds", """#button {1 1 2 2} {#nop} {10}
+#button {1 1 2 2} {#nop} {9.5}
+#button {0 1 2 2} {#nop} {1}""", ["#WARNING: #BUTTON {1 1 2 2} {..} {10} SHOULD HAVE A PRIORITY BETWEEN 1.000 and\n"
+                                 "\x1b[0m9.999.", "#ERROR: #BUTTON {0 1 2 2} IS NOT A VALID SQUARE COORDINATE."])
+    yield script_fixture("script-delay-name", """#delay {7} {#showme BAD} {60}
+#delay {later} {#showme BAD} {60}
+#undelay {later}
+#showme done""", ["#WARNING: #DELAY {7}. A NAMED DELAY SHOULD NOT HAVE A NUMERIC NAME.", "done"])
+    yield script_fixture("script-highlight-case", """#highlight {foo} {RED}
+#highlight {bar} {Blue}
+#showme {foo bar}""", ["#WARNING: #HIGHLIGHT COLOR {RED} SHOULD BE CHANGED TO {red}.",
+                       "\x1b[22;38;5;124mfoo\x1b[0m\x1b[0m \x1b[22;38;5;21mbar\x1b[0m\x1b[0m"])
+
+
 def math_tree(rng, depth):
     if not depth:
         return rng.randrange(10)
@@ -575,9 +787,35 @@ def flow_commands(operations):
         yield command, ("[$total][$visits]", f"[{total}][{visits}]")
 
 
+# Each spelling and its display value are specified independently of the clients.
+# None omits the argument, while {} passes an explicit empty one.
+CALL_ARGUMENTS = {
+    None: "", "{}": "", "word": "word", "{a b}": "a b", "{ }": " ",
+    "{a;b}": "a;b", r"a\;b": "a;b", "{{a;b} c}": "{a;b} c", "$word": "value",
+}
+
+
+def call_commands(operations):
+    """Mix argument syntax and invocation paths while checking every signed write."""
+    yield "#list cells create {{a}{b}{c}};#var word value", None
+    yield "#alias store {#list cells set %1 {x%2}};#alias relay {store}", None
+    yield "#function wrapped {#return {x%1}}", None
+    cells = ["a", "b", "c"]
+    for form, index, spelling in operations:
+        if form == "function":
+            command = f"#list cells set {index} {{@wrapped{{{spelling or ''}}}}}"
+        else:
+            command = f"{form} {index}" + ("" if spelling is None else f" {spelling}")
+        cells[index - 1 if index > 0 else index] = "x" + CALL_ARGUMENTS[spelling]
+        expected = "".join("{" + cell + "}" for cell in cells)
+        yield command, ("$cells[]", expected)
+
+
 def commands(operations, kind):
     if kind == "flow":
         yield from flow_commands(operations)
+    elif kind == "calls":
+        yield from call_commands(operations)
     elif kind == "lifetime":
         yield from lifetime_commands(operations)
     elif kind == "math":
@@ -610,7 +848,7 @@ def generated_case(id_, seed, operations, kind):
             script.append(f"#showme {{{prefix}{query}}}")
             expectations.append(prefix + expected)
     generation = {"version": MODEL_VERSION, "seed": seed, "kind": kind, "operations": operations}
-    if kind == "flow":
+    if kind in ("flow", "calls"):
         return script_fixture(id_, "\n".join(script), expectations, generation=generation)
     return fixture(id_, "\n".join([*script, DONE]), suite="generated", model=expectations,
                    generation=generation)
@@ -653,10 +891,16 @@ def generated_fixtures(nightly):
                                flow.choice(("direct", "alias", "function")), flow.randint(1, 5)])
         yield generated_case(f"script-flow-seed-{seed}", seed, operations, "flow")
 
+        calls = random.Random(seed)
+        operations = [[calls.choice(("store", "relay", "function")), calls.choice((-3, -2, -1, 1, 2, 3)),
+                       calls.choice(tuple(CALL_ARGUMENTS))] for _ in range(24 if nightly else 10)]
+        yield generated_case(f"script-calls-seed-{seed}", seed, operations, "calls")
+
 
 def all_cases(nightly=False):
     yield from legacy_fixtures()
     yield from script_fixtures()
+    yield from script_edges()
     yield fixture("banner-suppressed", DONE, counts={"T I N T I N": 0, "To connect to": 0})
     yield fixture("parser-separators", "#showme {A;B};#showme {nested {x} end}\n" + DONE,
                   expect=["A;B", "nested {x} end"])

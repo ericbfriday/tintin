@@ -8716,7 +8716,7 @@ pub export fn addregextoken(arg_root: [*c]struct_scriptroot, arg_lvl: c_int, arg
     str = get_arg_in_braces(root.*.ses, str, @ptrCast(@alignCast(&arg2)), GET_ONE);
     str = get_arg_in_braces(root.*.ses, str, @ptrCast(@alignCast(&arg3)), GET_ALL);
     if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&arg3))).*) == @as(c_int, 0)) {
-        show_error(root.*.ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #REGEXP <TEXT> <EXPRESSION> <TRUE> [FALSE]"))))))), .{});
+        show_error(root.*.ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #REGEX <TEXT> <EXPRESSION> <TRUE> [FALSE]"))))))), .{});
     }
     addtoken(root, lvl, @"type", cmd, @ptrCast(@alignCast(&arg1)));
     regex = @ptrCast(@alignCast(calloc(1, @sizeOf(struct_script_regex))));

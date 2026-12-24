@@ -1,12 +1,32 @@
 # Behavioral parity execution report
 
-**2026-12-23 · Linux x86_64 · The 94-case PR gate passes.** The [script fixes](script-parity-results.md) resolve both alias diagnostics and the trailing-backslash timeout. Full release qualification still fails on the same seven upstream cases.
+**2026-12-23 · Linux x86_64 · All 131 PR gate cases passed.** The [script suite](script-parity-results.md) passed 116/116 in every nightly script comparison. Full release qualification still fails on the same seven upstream cases.
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
 
+## Expanded script coverage
+
+The nightly corpus grew from 190 to 247 cases, and the PR gate grew from 94 to 131. The added programs exercise argument syntax, substitutions and captures, function scope, control flow, list state, file parsing and command diagnostics. The [script report](script-parity-results.md#reproduced-differences-and-repairs) documents the Zig repairs. All 190 previous nightly fixtures and all 94 previous gate fixtures retained byte-identical inputs and expectations.
+
+All comparisons used `--strict --repeat 2`. Nightly runs included every audit case. The gate excluded exactly the [seven documented upstream failures](#triage), which separately passed all seven independent Debug regression checks. C self, sanitized C self, Zig self and C vs Zig passed the full gate, with all three Zig optimization levels tested. Terminal resizing, chat transfer and chat cancellation passed throughout.
+
+| Full nightly comparison | Pass | Mismatch | Crash |
+| --- | ---: | ---: | ---: |
+| C self | 240 | 5 | 2 |
+| C ASan/UBSan self | 240 | 5 | 2 |
+| Zig self, each of Debug, ReleaseSafe and ReleaseFast | 247 | 0 | 0 |
+| C vs Zig, each of Debug, ReleaseSafe and ReleaseFast | 240 | 5 | 2 |
+| C ASan/UBSan vs Zig Debug | 240 | 5 | 2 |
+
+The two log crashes and five independent assertion failures reproduced in both C self-comparisons and every full differential comparison. All other cases passed. There were no skips, timeouts, unstable results or approved differences in the repaired runs.
+
+The 29 harness tests and `tests/validate_migration.sh -j4` passed, including 14 Zig unit and ABI checks, shell tests, IPv4/IPv6, TLS and 14 packet checks. ReleaseSafe and ReleaseFast also passed 14/14 unit and ABI checks each. The [inventory](../../tests/parity/inventory.py) has 120 partially covered entries and 900 gaps. Newly linked entries include three commands and six list operations, bringing the totals to 50/99 commands and 13/28 list operations. These links record exercised behavior only.
+
+Local evidence is in `zig-out/parity/script-edges.5nCsUN33/`. The `gate-*` and `full-*` directories include the manifests, summaries, assertions, raw and normalized observations and replays. See `verify.sh`, `status.log`, `check-evidence.py`, `verified.log` and `inventory.json`. The run used Zig 0.16.0 with `-j4` at `a67e4af` plus the working changes, and verified both pinned C binaries and their source archives. Hosted CI and macOS runtime remain unverified.
+
 ## Script repair rerun
 
-The nightly corpus now includes 190 cases, with 59 script cases added to the earlier 131. The rerun used `--strict --nightly --repeat 2`, with two executions per side. Evidence is under `zig-out/parity/script-fix.yTW7oTvu/`. The `full-*` directories contain manifests, summaries and raw and normalized observations, and `verify.sh` records the commands. The runs used Zig 0.16.0 and the verified pinned C and C ASan/UBSan binaries from `qualification/`.
+The earlier nightly corpus included 190 cases, with 59 script cases added to the earlier 131. The rerun used `--strict --nightly --repeat 2`, with two executions per side. Evidence is under `zig-out/parity/script-fix.yTW7oTvu/`. The `full-*` directories contain manifests, summaries and raw and normalized observations, and `verify.sh` records the commands. The runs used Zig 0.16.0 and the verified pinned C and C ASan/UBSan binaries from `qualification/`.
 
 | Nightly comparison | Pass | Mismatch | Crash |
 | --- | ---: | ---: | ---: |
@@ -128,9 +148,9 @@ UBSan identifies the same null stream at pinned `src/log.c:294` in `fputs(out, f
 
 ## Corpus, controls and gaps
 
-The nightly corpus includes 20 core, 10 file, 26 TCP, one PTY, two chat and 72 generated cases. The generator used 24 seeds (0–19, 23, 62, 973, 2026) for nested arithmetic, list operations and variable/event/class lifetime. All generated models passed. A synthetic faulty client exercised reduction. TCP included 25 distinct action schedules, shared once by IPv4 and IPv6, and nine additional write partitions compared with the fixed corpus. Tests include a compressed UTF-8 colored line driving a capture, variable update, file log and acknowledgment. MCCP2 checks bracket the pinned 16,384-byte initial buffer at N−1, N and N+1 with complete frames. These differ from the existing ongoing-stream sync-flush test.
+The original 131-case nightly corpus included 20 core, 10 file, 26 TCP, one PTY, two chat and 72 generated cases. The generator used 24 seeds (0–19, 23, 62, 973, 2026) for nested arithmetic, list operations and variable/event/class lifetime. All generated models passed. A synthetic faulty client exercised reduction. TCP included 25 distinct action schedules, shared once by IPv4 and IPv6, and nine additional write partitions compared with the fixed corpus. Tests include a compressed UTF-8 colored line driving a capture, variable update, file log and acknowledgment. MCCP2 checks bracket the pinned 16,384-byte initial buffer at N−1, N and N+1 with complete frames. These differ from the existing ongoing-stream sync-flush test.
 
-`inventory.json` maps 1,020 unique entries extracted from 25 pinned source tables and the ten port-manifest chunks. There are 96 partial links and 924 explicit gaps. Partial links include 36/99 commands, 7/133 events, 1/33 configuration entries and 4/256 Telnet options. All 104 help topics are inventoried, with 26 lacking an identically named command. Links identify fixture intent, including failures. They do not measure branch coverage or full feature coverage. Dynamic subcommands and option combinations outside the extracted tables require manual reconciliation.
+The original `inventory.json` maps 1,020 unique entries extracted from 25 pinned source tables and the ten port-manifest chunks. That baseline had 96 partial links and 924 explicit gaps. Partial links include 36/99 commands, 7/133 events, 1/33 configuration entries and 4/256 Telnet options. All 104 help topics are inventoried, with 26 lacking an identically named command. Links identify fixture intent, including failures. They do not measure branch coverage or full feature coverage. Dynamic subcommands and option combinations outside the extracted tables require manual reconciliation.
 
 ReleaseSmall, cross-platform ABI audits of every frozen copy, Zig sanitizers, coverage-guided fuzzing, branch coverage, deterministic parser chunk injection, fake clocks, long keepalive and resource-stability campaigns remain unverified. TCP write splits can coalesce. The chat pair captures separate application transcripts and file bytes, without a wire proxy. Chat requires Linux namespace support, including in CI. Random banner content, terminal restoration after signals, complex interactive rendering, served Telnet and daemon behavior need additional tests. TLS and legacy certificate persistence are checked by the existing loopback suite outside the differential driver.
 

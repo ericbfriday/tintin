@@ -39,15 +39,9 @@ pub const str_cat_printf = tintin_c.str_cat_printf;
 pub const str_cpy_printf = tintin_c.str_cpy_printf;
 pub const str_alloc_stack = tintin_c.str_alloc_stack;
 pub const generate_rand = tintin_c.generate_rand;
-pub const malloc = tintin_c.malloc;
-pub const free = tintin_c.free;
 pub const quadsort = tintin_c.quadsort;
-pub const cmp_num = tintin_c.cmp_num;
-pub const cmp_str = tintin_c.cmp_str;
 pub const cmp_list_num = tintin_c.cmp_list_num;
-pub const str_len = tintin_c.str_len;
-pub const str_resize = tintin_c.str_resize;
-pub const hex_number_32bit = tintin_c.hex_number_32bit;
+pub const cmp_list_str = tintin_c.cmp_list_str;
 pub const is_hex = tintin_c.is_hex;
 pub const sprintf = tintin_c.sprintf;
 pub const strcpy = tintin_c.strcpy;
@@ -857,123 +851,30 @@ pub export fn array_swap(arg_ses: [*c]struct_session, arg_list: [*c]struct_listn
 }
 
 // ---------------------------------------------------------------------------
-// array_order
+// ORDER and SORT move whole rows so nested data stays with its index value.
 // ---------------------------------------------------------------------------
-pub export fn array_order(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
-    _ = array_add(arg_ses, arg_list, arg_arg, arg_var, arg_arg1, arg_arg2);
+fn sortRows(ses: [*c]struct_session, list: [*c]struct_listnode, arg: [*c]u8, variable: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, comptime numeric: bool) [*c]struct_session {
+    _ = array_add(ses, list, arg, variable, arg1, arg2);
+    const root = list.*.root;
+    if (root == null or root.*.used <= 1) return ses;
 
-    if (arg_list.*.root != null and arg_list.*.root.*.used > 1) {
-        const used: usize = @intCast(arg_list.*.root.*.used);
-        const list_arr: [*c][*c]struct_listnode = arg_list.*.root.*.list;
-
-        if (list_arr[0].*.root != null) {
-            const root_buffer: [*c][*c]struct_listroot = @ptrCast(@alignCast(malloc(used * @sizeOf([*c]struct_listroot))));
-            const arg2_buffer: [*c][*c]u8 = @ptrCast(@alignCast(malloc(used * @sizeOf([*c]u8))));
-
-            var cnt: usize = 0;
-            while (cnt < used) : (cnt += 1) {
-                const len = str_len(list_arr[cnt].*.arg2);
-
-                root_buffer[cnt] = list_arr[cnt].*.root;
-                arg2_buffer[cnt] = list_arr[cnt].*.arg2;
-
-                _ = str_resize(&arg2_buffer[cnt], 10);
-
-                _ = sprintf(arg2_buffer[cnt] + @as(usize, @intCast(len)) + 1, "%x", @as(c_int, @intCast(cnt)));
-            }
-
-            quadsort(@ptrCast(arg2_buffer), used, @sizeOf([*c]u8), @ptrCast(&cmp_num));
-
-            cnt = 0;
-            while (cnt < used) : (cnt += 1) {
-                const len = str_len(arg2_buffer[cnt]);
-                const val = hex_number_32bit(arg2_buffer[cnt] + @as(usize, @intCast(len)) + 1);
-
-                list_arr[cnt].*.root = root_buffer[val];
-                list_arr[cnt].*.arg2 = arg2_buffer[cnt];
-            }
-
-            free(@ptrCast(arg2_buffer));
-            free(@ptrCast(root_buffer));
-        } else {
-            const arg2_buffer: [*c][*c]u8 = @ptrCast(@alignCast(malloc(used * @sizeOf([*c]u8))));
-
-            var cnt: usize = 0;
-            while (cnt < used) : (cnt += 1) {
-                arg2_buffer[cnt] = list_arr[cnt].*.arg2;
-            }
-
-            quadsort(@ptrCast(arg2_buffer), used, @sizeOf([*c]u8), @ptrCast(&cmp_num));
-
-            cnt = 0;
-            while (cnt < used) : (cnt += 1) {
-                list_arr[cnt].*.arg2 = arg2_buffer[cnt];
-            }
-
-            free(@ptrCast(arg2_buffer));
-        }
+    const rows = root.*.list[0..@intCast(root.*.used)];
+    if (rows[0].*.root != null and rows[0].*.arg2.* == 0) {
+        const operation = if (numeric) "ORDER" else "SORT";
+        show_error(ses, LIST_COMMAND, "#ERROR: #LIST {%s} " ++ operation ++ ": LIST IS NOT INDEXED.", .{variable});
+        return ses;
     }
-    return arg_ses;
+    const compare = if (numeric) &cmp_list_num else &cmp_list_str;
+    quadsort(@ptrCast(rows.ptr), rows.len, @sizeOf([*c]struct_listnode), @ptrCast(compare));
+    return array_numerate(ses, list, arg, variable, arg1, arg2);
 }
 
-// ---------------------------------------------------------------------------
-// array_sort
-// ---------------------------------------------------------------------------
-pub export fn array_sort(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
-    _ = array_add(arg_ses, arg_list, arg_arg, arg_var, arg_arg1, arg_arg2);
+pub export fn array_order(ses: [*c]struct_session, list: [*c]struct_listnode, arg: [*c]u8, variable: [*c]u8, arg1: [*c]u8, arg2: [*c]u8) [*c]struct_session {
+    return sortRows(ses, list, arg, variable, arg1, arg2, true);
+}
 
-    if (arg_list.*.root != null and arg_list.*.root.*.used > 1) {
-        const used: usize = @intCast(arg_list.*.root.*.used);
-        const list_arr: [*c][*c]struct_listnode = arg_list.*.root.*.list;
-
-        if (list_arr[0].*.root != null) {
-            const root_buffer: [*c][*c]struct_listroot = @ptrCast(@alignCast(malloc(used * @sizeOf([*c]struct_listroot))));
-            const arg2_buffer: [*c][*c]u8 = @ptrCast(@alignCast(malloc(used * @sizeOf([*c]u8))));
-
-            var cnt: usize = 0;
-            while (cnt < used) : (cnt += 1) {
-                const len = str_len(list_arr[cnt].*.arg2);
-
-                root_buffer[cnt] = list_arr[cnt].*.root;
-                arg2_buffer[cnt] = list_arr[cnt].*.arg2;
-
-                _ = str_resize(&arg2_buffer[cnt], 10);
-
-                _ = sprintf(arg2_buffer[cnt] + @as(usize, @intCast(len)) + 1, "%x", @as(c_int, @intCast(cnt)));
-            }
-
-            quadsort(@ptrCast(arg2_buffer), used, @sizeOf([*c]u8), @ptrCast(&cmp_str));
-
-            cnt = 0;
-            while (cnt < used) : (cnt += 1) {
-                const len = str_len(arg2_buffer[cnt]);
-                const val = hex_number_32bit(arg2_buffer[cnt] + @as(usize, @intCast(len)) + 1);
-
-                list_arr[cnt].*.root = root_buffer[val];
-                list_arr[cnt].*.arg2 = arg2_buffer[cnt];
-            }
-
-            free(@ptrCast(arg2_buffer));
-            free(@ptrCast(root_buffer));
-        } else {
-            const arg2_buffer: [*c][*c]u8 = @ptrCast(@alignCast(malloc(used * @sizeOf([*c]u8))));
-
-            var cnt: usize = 0;
-            while (cnt < used) : (cnt += 1) {
-                arg2_buffer[cnt] = list_arr[cnt].*.arg2;
-            }
-
-            quadsort(@ptrCast(arg2_buffer), used, @sizeOf([*c]u8), @ptrCast(&cmp_str));
-
-            cnt = 0;
-            while (cnt < used) : (cnt += 1) {
-                list_arr[cnt].*.arg2 = arg2_buffer[cnt];
-            }
-
-            free(@ptrCast(arg2_buffer));
-        }
-    }
-    return arg_ses;
+pub export fn array_sort(ses: [*c]struct_session, list: [*c]struct_listnode, arg: [*c]u8, variable: [*c]u8, arg1: [*c]u8, arg2: [*c]u8) [*c]struct_session {
+    return sortRows(ses, list, arg, variable, arg1, arg2, false);
 }
 
 // ---------------------------------------------------------------------------

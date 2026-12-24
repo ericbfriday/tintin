@@ -8320,6 +8320,8 @@ pub export fn is_color_code(arg_pti: [*c]u8) c_int {
     }
     return 0;
 }
+var next_color_warning: time_t = 0;
+
 pub export fn is_color_name(arg_string: [*c]u8) c_int {
     var string = arg_string;
     _ = &string;
@@ -8382,6 +8384,10 @@ pub export fn is_color_name(arg_string: [*c]u8) c_int {
                 }
                 if (@as(c_int, color_table[@bitCast(@as(isize, @intCast(cnt)))].name.*) == @as(c_int, 0)) {
                     return FALSE;
+                }
+                if (next_color_warning < gtd.*.time) {
+                    show_error(gtd.*.ses, LIST_HIGHLIGHT, "#WARNING: #HIGHLIGHT COLOR {%s} SHOULD BE CHANGED TO {%s}.", .{ string, color_table[@intCast(cnt)].name });
+                    next_color_warning = gtd.*.time + 3600;
                 }
             }
             string += strlen(color_table[@bitCast(@as(isize, @intCast(cnt)))].name);

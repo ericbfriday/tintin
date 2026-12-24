@@ -4,7 +4,7 @@ The [design](../../docs/testing/behavioral-parity.md) defines the acceptance cri
 
 ## Compare script interpretation
 
-The [script report](../../docs/testing/script-parity-results.md) records the fixes and reruns for two alias diagnostics and a timeout at a trailing backslash. All three regression cases run in the PR gate. To run only the headless script comparisons, use Python 3.10+, Zig 0.16.x and the native build dependencies below. This selection needs no PTY decoder, network namespace or live MUD.
+The [script report](../../docs/testing/script-parity-results.md) covers argument parsing, substitution, control flow, list state, file handling and diagnostics. Every fixed script regression runs in the PR gate. To run only the headless script comparisons, use Python 3.10+, Zig 0.16.x and the native build dependencies below. This selection needs no PTY decoder, network namespace or live MUD.
 
 From the repository root run
 
@@ -34,7 +34,27 @@ echo "Combined failure status $status"
 test "$status" -eq 0
 ```
 
-The 39 cases include 35 fixed programs and four seeded programs of ten loops each. Add `--nightly` to the runner invocation for 24 seeds of 24 loops each (59 cases). The generator varies direction, bounds, break/continue, and direct, alias or function updates. A Python model calculates both the cumulative weighted sum and visit count after each loop. Saved operations support replay and shrinking. Use `--case script-flow-seed-23` or another ID from `summary.json` to focus a run in a fresh directory.
+The default selection runs 76 scripts. It includes 68 fixed programs plus four seeds each for two models, with ten operations per seed. Nightly runs use 24 seeds per model and 24 operations per seed, for 116 scripts and 1,152 modeled checkpoints.
+
+- `script-flow-seed-23` illustrates loops with different directions, bounds, break/continue and direct, alias or function updates. Python computes the cumulative weighted sum and visit count after every loop.
+- `script-calls-seed-23` illustrates signed writes to a three-element list via an alias, a forwarding alias or a function. The generator pairs argument spellings with their expected values, including omitted, empty, nested, escaped and variable arguments. Python tracks all three values after every write. Both models save operations for replay and shrinking.
+
+To run the expanded script matrix after the commands above, use the same shell and output root. Each comparison writes to a fresh subdirectory. Append `--case script-replace-captures` or another ID to focus an individual comparison.
+
+```bash
+python3 tests/parity/build_reference.py -j4 --sanitize --output "$out/asan"
+asan="$out/asan/tt++"
+compare_scripts nightly-c-self "$ref" "$ref" --require-pin --nightly
+compare_scripts nightly-asan-self "$asan" "$asan" --require-pin --nightly
+for opt in Debug ReleaseSafe ReleaseFast; do
+    zig build -j4 -Doptimize="$opt" --prefix "$out/$opt"
+    candidate="$out/$opt/bin/tt++"
+    compare_scripts "nightly-$opt-self" "$candidate" "$candidate" --nightly --zig-optimization "$opt"
+    compare_scripts "nightly-$opt-diff" "$ref" "$candidate" --nightly --require-pin --zig-optimization "$opt"
+    compare_scripts "nightly-asan-$opt" "$asan" "$candidate" --nightly --require-pin --zig-optimization "$opt"
+done
+test "$status" -eq 0
+```
 
 Each program declares its exact stdout, including diagnostics, control bytes, line order, repetitions and completion, plus empty stderr, exit 0 and the names and contents of all regular files. The runner also compares the full file tree and modes across attempts and clients. No script output is normalized. Identical wrong output fails even on a self-comparison.
 
