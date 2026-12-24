@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from cases import all_cases, fixture, generated_case
+from cases import all_cases, fixture, generated_case, script_fixture
 from driver import DriverError, Observation, execute, safe_path, snapshot
 from run import Binary, classify, normalized, read_binary, shrink, violations
 
@@ -94,6 +94,73 @@ print('diagnostic', file=sys.stderr)
             generated_case("bad", 1, [["delete", ""]], "list")
         with self.assertRaises(ValueError):
             generated_case("bad", 1, [["destroy", ""]], "lifetime")
+
+    def test_scripts_selection_and_gate(self):
+        client = self.client("print('PARITY_DONE')")
+        output = self.root / "scripts"
+        args = [sys.executable, str(Path(__file__).with_name("run.py")), "--suite", "scripts",
+                "--gate", "--repeat", "1", "--reference", str(client), "--candidate", str(client),
+                "--artifacts", str(output)]
+        wrong = subprocess.run([*args, "--case", "smoke-test"], capture_output=True, timeout=10)
+        self.assertEqual(wrong.returncode, 2)
+        self.assertIn(b"unknown case(s): smoke-test", wrong.stderr)
+        result = subprocess.run([*args, "--case", "script-alias-forward", "--case", "script-flow-seed-23"],
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        summary = json.loads((output / "summary.json").read_text())
+        self.assertEqual(summary["cases"], {"script-alias-forward": "mismatch", "script-flow-seed-23": "mismatch"})
+        self.assertEqual(summary["excluded_from_gate"], {})
+
+    def test_scripts_are_headless_and_required(self):
+        for nightly, expected in ((False, 39), (True, 59)):
+            scripts = [case for case in all_cases(nightly) if case["suite"] == "scripts"]
+            self.assertEqual(len({case["id"] for case in scripts}), expected)
+            for case in scripts:
+                self.assertEqual(case["driver"], "headless")
+                self.assertNotIn("audit_only", case)
+                self.assertEqual(case["stdout"].count("PARITY_DONE"), 1)
+                self.assertEqual(case["stderr"], "")
+                self.assertTrue(case["exact_files"])
+
+    def test_flow_checkpoints_and_reduction(self):
+        operations = [[4, 1, "continue", 2, "alias", 3], [1, 3, "break", 3, "function", 4]]
+        case = generated_case("flow", 1, operations, "flow")
+        self.assertIn("MODEL[0]=[24][3]", case["stdout"])
+        self.assertIn("MODEL[1]=[36][5]", case["stdout"])
+        reduced = generated_case("flow", 1, operations[1:], "flow")
+        self.assertIn("MODEL[0]=[12][2]", reduced["stdout"])
+        self.assertNotIn("MODEL[1]", reduced["stdout"])
+        self.assertEqual(reduced["suite"], "scripts")
+
+    def test_scripts_reject_shared_errors(self):
+        case = script_fixture("two", "#showme A;#showme B", ["A", "B"],
+                              files={"part.tin": "original"}, file_bytes={"work/state": "AB"})
+        for mutation in ("order", "duplicate", "stderr", "extra", "input", "output", "exit"):
+            with self.subTest(mutation=mutation):
+                run = Observation(returncode=0)
+                run.streams["stdout"].extend(case["stdout"].encode())
+                run.files = {"work/case.tin": case["script"].encode(), "work/part.tin": b"original",
+                             "work/state": b"AB"}
+                self.assertFalse(violations(case, run))
+                if mutation == "order":
+                    swapped = script_fixture("swapped", "", ["B", "A"])
+                    run.streams["stdout"] = bytearray(swapped["stdout"].encode())
+                elif mutation == "duplicate":
+                    run.streams["stdout"][:0] = b"\x1b[0mA\x1b[0m\n"
+                elif mutation == "stderr":
+                    run.streams["stderr"].extend(b"warning")
+                elif mutation == "extra":
+                    run.files["work/unexpected"] = b""
+                elif mutation == "input":
+                    del run.files["work/part.tin"]
+                elif mutation == "output":
+                    run.files["work/state"] = b"BA"
+                else:
+                    run.returncode = 1
+                errors = violations(case, run)
+                sides = ("reference", "candidate")
+                result = classify(case, {k: [run] for k in sides}, {k: [errors] for k in sides})
+                self.assertEqual(result["status"], "mismatch")
 
     def test_shrink_real_clients(self):
         # A deterministic model failure with a recognizable, removable expression.

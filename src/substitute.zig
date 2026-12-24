@@ -8544,7 +8544,7 @@ pub export fn substitute(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_re
         break :blk tmp;
     };
     flags_neol &= ~((@as(c_int, 1) << @intCast(@as(c_int, 8))) | (@as(c_int, 1) << @intCast(@as(c_int, 9))));
-    while (true) {
+    scan: while (true) {
         if (((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(ses, pti) != 0)) {
             (blk: {
                 const ref = &pto;
@@ -9935,10 +9935,8 @@ pub export fn substitute(arg_ses: [*c]struct_session, arg_string: [*c]u8, arg_re
                                     break;
                                 },
                                 @as(c_int, '\x00') => {
-                                    pto.* = 0;
-                                    flags &= ~(@as(c_int, 1) << @intCast(@as(c_int, 8)));
-                                    flags &= ~(@as(c_int, 1) << @intCast(@as(c_int, 9)));
-                                    continue;
+                                    flags &= ~(SUB_EOL | SUB_LNF);
+                                    continue :scan;
                                 },
                                 @as(c_int, ';'), @as(c_int, '$'), @as(c_int, '&'), @as(c_int, '*'), @as(c_int, '@'), @as(c_int, '\\') => {
                                     (blk: {

@@ -8262,10 +8262,13 @@ pub export fn check_all_aliases(arg_ses: [*c]struct_session, arg_input: [*c]u8) 
                         }
                     }
                 }
-                _ = substitute(ses, node.*.arg2, buf, @as(c_int, 1) << @intCast(@as(c_int, 0)));
-                if ((!(strncmp(node.*.arg1, line, strlen(node.*.arg1)) != 0) and !(strcmp(node.*.arg2, buf) != 0)) and (@as(c_int, gtd[0].vars[@as(c_int, 0)].*) != 0)) {
-                    show_error(ses, LIST_ACTION, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#WARNING: #ALIAS {%s} CONTAINS NO %%0-%%99 BUT IS CALLED WITH ARGUMENT {%s}."))))), .{node.*.arg1, gtd[0].vars[@as(c_int, 0)]});
-                    _ = sprintf(input, "%s %s", buf, gtd[0].vars[@as(c_int, 0)]);
+                const body_len = substitute(ses, node.*.arg2, buf, SUB_ARG);
+                const args = gtd[0].vars[0];
+                if (strncmp(node.*.arg1, line, strlen(node.*.arg1)) == 0 and strcmp(node.*.arg2, buf) == 0 and args.* != 0) {
+                    if (body_len > 0 and buf[@intCast(body_len - 1)] == ';') {
+                        show_error(ses, LIST_ACTION, "#WARNING: #ALIAS {%s} CONTAINS NO %%0-%%99, ENDS WITH ';', AND IS CALLED WITH ARGUMENT {%s}.", .{ node.*.arg1, args });
+                    }
+                    _ = sprintf(input, "%s %s", buf, args);
                 } else {
                     _ = sprintf(input, "%s", buf);
                 }

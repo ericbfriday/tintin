@@ -2,6 +2,42 @@
 
 The [design](../../docs/testing/behavioral-parity.md) defines the acceptance criteria. See the [execution report](../../docs/testing/behavioral-parity-results.md) for measured results, failing cases and gaps. A green PR gate covers a subset.
 
+## Compare script interpretation
+
+The [script report](../../docs/testing/script-parity-results.md) records the fixes and reruns for two alias diagnostics and a timeout at a trailing backslash. All three regression cases run in the PR gate. To run only the headless script comparisons, use Python 3.10+, Zig 0.16.x and the native build dependencies below. This selection needs no PTY decoder, network namespace or live MUD.
+
+From the repository root run
+
+```bash
+set -e
+pin=f640973a11e6012dfcb5d27d25cc876618ea7c00
+git cat-file -e "$pin^{commit}" || git fetch --no-tags --depth=1 https://github.com/scandum/tintin.git "$pin"
+mkdir -p zig-out
+out=$(mktemp -d "$PWD/zig-out/script-parity.XXXXXXXX")
+echo "$out"
+test -f src/config.h || (cd src && ./configure)
+zig build -j4 -Doptimize=Debug --prefix "$out/Debug"
+python3 tests/parity/build_reference.py -j4 --output "$out/c"
+ref="$out/c/tt++"
+zig="$out/Debug/bin/tt++"
+status=0
+compare_scripts() {
+    local name=$1 left=$2 right=$3
+    shift 3
+    python3 tests/parity/run.py --suite scripts --strict --repeat 2 \
+        --reference "$left" --candidate "$right" --artifacts "$out/$name" "$@" || status=1
+}
+compare_scripts c-self "$ref" "$ref" --require-pin
+compare_scripts Debug-self "$zig" "$zig" --zig-optimization Debug
+compare_scripts Debug-diff "$ref" "$zig" --require-pin --zig-optimization Debug --minimize
+echo "Combined failure status $status"
+test "$status" -eq 0
+```
+
+The 39 cases include 35 fixed programs and four seeded programs of ten loops each. Add `--nightly` to the runner invocation for 24 seeds of 24 loops each (59 cases). The generator varies direction, bounds, break/continue, and direct, alias or function updates. A Python model calculates both the cumulative weighted sum and visit count after each loop. Saved operations support replay and shrinking. Use `--case script-flow-seed-23` or another ID from `summary.json` to focus a run in a fresh directory.
+
+Each program declares its exact stdout, including diagnostics, control bytes, line order, repetitions and completion, plus empty stderr, exit 0 and the names and contents of all regular files. The runner also compares the full file tree and modes across attempts and clients. No script output is normalized. Identical wrong output fails even on a self-comparison.
+
 ## Reproduce locally
 
 Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The two chat cases additionally require Linux, iproute2 and working unprivileged user and network namespaces.
@@ -48,7 +84,7 @@ The runner fails on mismatches, crashes, timeouts, instability and missing capab
 ## Selection and evidence
 
 - The default runs the fixed corpus including audit cases. The Linux PR gate includes PTY editing and resize, chat transfer and chat cancellation. `--gate` excludes the seven upstream failures listed in the run manifest and summary. PR CI runs their Zig regression properties separately. Scheduled and manual workflows run the full strict corpus, which currently fails release qualification.
-- Select `--suite core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
+- Select `--suite scripts`, `core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
 - `run.json` identifies binaries, dependencies, host, checkout inputs and harness hashes. C provenance is checked against its binary hash and `--require-pin` requires the pinned source identity. The Zig optimization label is supplied by the caller. The checkout hashes describe local sources at run time and cannot authenticate an arbitrary external executable.
 - Each case contains the materialized `fixture.json`, a shell-quoted `replay.txt`, `result.json` with assertions, raw and normalized first differences and self-differences, and separate per-side attempts. Inspect `execution.json` for the actual environment, steps, paths, port and elapsed time. Each attempt keeps raw and normalized streams, file contents and modes, process status, protocol and screen observations. PTYs merge stdout and stderr. Chat records each client's separate logs and statuses plus the received file. Its combined output is in receiver then sender order, independent of scheduling.
 - Replay a trusted local artifact with `bash "$out/differential/CASE/replay.txt"` once. Output goes to a new nested directory. For another destination or a downloaded artifact, pass `--replay /path/to/fixture.json` with local binary paths and a fresh `--artifacts`. Replays use the saved script, model and schedule. The original binary hashes are in the parent manifest. Use the same revisions. Inputs are executable TinTin programs. Never run untrusted fixtures or replay commands.

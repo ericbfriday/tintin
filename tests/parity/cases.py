@@ -291,6 +291,204 @@ def pty_fixtures():
                   ])
 
 
+def script_fixture(id_, body, lines, **kwargs):
+    # -H -G -T at 24x80. Include all control bytes and the final newline.
+    # No output from the clients is used to build the expected state.
+    reset = "\x1b[?1049l\x1b[?7787l\x1b[r\r\x1b[24;1H"
+    startup = "\r\x1b[24;1H\x1b[?1000l\x1b[?1002l\x1b[?1006l\x1b[?1016l" + reset
+    output = "".join(f"\x1b[0m{line}\x1b[0m\n" for line in [*lines, "PARITY_DONE"])
+    transcript = startup + output + reset + "\nGoodbye from TinTin++\n\n"
+    return fixture(id_, body + "\n" + DONE, suite="scripts", stdout=transcript, stderr="",
+                   exact_files=True, **kwargs)
+
+
+def script_fixtures():
+    yield script_fixture("script-separators", r"""#showme {literal {inner;{deep}} end};#showme {esc \{a\} \\}
+#showme tail\;more;#nop {unused;#showme BAD};#showme {  spaces  }""",
+                         ["literal {inner;{deep}} end", "esc {a} \\", "tail;more", "  spaces  "])
+    yield script_fixture("script-escape-substitution", r"""#var name {value}
+#function wrap {#return {(%1)}}
+#showme {lit[\$name][$$name][\@wrap{x}][@@wrap{x}][@wrap{$name}]}""",
+                         ["lit[$name][$name][@wrap{x}][@wrap{x}][(value)]"])
+    yield script_fixture("script-alias-args", """#alias {arg} {#showme {[%0][%1][%2][%3]}}
+arg {} {two words} fine
+arg hi {two words}
+arg {}
+arg""", ["[{} {two words} fine][][two words][fine]", "[hi {two words}][hi][two words][]",
+         "[{}][][][]", "[][][][]"])
+    yield script_fixture("script-alias-forward", "#alias a {#showme}\na x", ["x"])
+    # The semicolon warning wraps at column 80 without a reset before the newline.
+    yield script_fixture("script-alias-trailing", "#alias a {#nop;}\na #showme x", [
+        "#WARNING: #ALIAS {a} CONTAINS NO %0-%99, ENDS WITH ';', AND IS CALLED WITH\n"
+        "\x1b[0mARGUMENT {#showme x}.", "x",
+    ])
+    yield script_fixture("script-alias-chain", r"""#alias {emit} {#showme {%1}}
+#alias {relay} {emit {%2:%1}}
+relay A {B C}
+#alias {emit} {#showme {got[%1]}}
+emit hi\;you;emit {a;b}
+relay {a b} {c d}""", ["B C:A", "got[hi;you]", "got[a;b]", "got[c d:a b]"])
+    yield script_fixture("script-alias-captures", """#alias {^take %1 from %2$} {#showme {[%0][%1][%2]}}
+take red ball from bag""", ["[take red ball from bag][red ball][bag]"])
+    yield script_fixture("script-alias-recursion", """#alias count {
+    #showme {down:%1};
+    #if {%1 > 0} {#math next {%1-1};count $next};
+    #showme {up:%1}
+}
+count 3""", ["down:3", "down:2", "down:1", "down:0", "up:0", "up:1", "up:2", "up:3"])
+    yield script_fixture("script-abbreviations", "#va name short\n#sh {name:$name}\n#sho {name:$name}",
+                         ["name:short", "name:short"])
+    yield script_fixture("script-substitution", """#var x old
+#var saved {$x}
+#var deferred {$$x}
+#alias {later} {#showme {at:$x [%1]}}
+#var x new
+later $x
+#showme {value:$saved:$deferred:$x}
+#line substitute {variables} {#showme {double:$deferred}}""",
+                         ["at:new [new]", "value:old:$x:new", "double:new"])
+    yield script_fixture("script-unset-empty", """#var empty {}
+#showme {present=[$empty][&empty]}
+#unvar empty
+#showme {absent=[$empty][&empty]}""", ["present=[][1]", "absent=[$empty][&empty]"])
+    yield script_fixture("script-event-order", """#var x 1
+#event {VARIABLE UPDATED x} {#showme {changed[%0][%1][%2][$x]}}
+#math x {$x+1}
+#var x 3
+#unevent {VARIABLE UPDATED x}
+#var x 4
+#showme {final:$x}""", ["changed[x][2][x][2]", "changed[x][3][x][3]", "final:4"])
+    yield script_fixture("script-nested-keys", """#var tree {{a}{1}{b}{{x}{2}{y}{3}}}
+#var branch b
+#var key y
+#math tree[$branch][$key] {$tree[$branch][$key] + 4}
+#showme {tree:$tree[b][y]:&tree[b][]:*tree[b][]:$tree[b][]}
+#unvar tree[b][x]
+#showme {post:$tree[b][y]:&tree[b][]:*tree[b][]:$tree[b][]}""",
+                         ["tree:7:2:{x}{y}:{2}{7}", "post:7:1:{y}:{7}"])
+    yield script_fixture("script-list-order", """#list items create {{red}{green}{blue}}
+#var i 2
+#var saved {$items[$i]}
+#list items insert 2 {gold}
+#list items delete 1
+#showme {state:$saved:$items[$i]:$items[-1]:$items[1..3]:&items[]}
+#list items set 2 {violet}
+#showme {state:$saved:$items[$i]:$items[-1]:$items[3..1]:&items[]}""",
+                         ["state:green:green:blue:{gold}{green}{blue}:3",
+                          "state:green:violet:blue:{blue}{violet}{gold}:3"])
+    yield script_fixture("script-function-args", """#function args {#return {[%0][%1][%2][%3]}}
+#showme {@args{one;two;three}}
+#showme {@args{one}}
+#showme {@args{one;;three}}
+#showme {@args{{a;b};c}}
+#showme {@args{}}""", ["[one;two;three][one][two][three]", "[one][one][][]",
+                       "[one;;three][one][][three]", "[{a;b};c][a;b][c][]", "[][][][]"])
+    yield script_fixture("script-function-scope", """#function inner {#local x {local-%1};#return {$x}}
+#function outer {#local x {outer-%1};#local y {@inner{%2}};#return {$x|$y|%1|%2}}
+#var x global
+#showme {result:@outer{a;b}:$x}""", ["result:outer-a|local-b|a|b:global"])
+    yield script_fixture("script-function-order", """#var n 1
+#function step {#math n {$n+1};#return {$n}}
+#showme {order=[$n][@step{}][$n][@step{}][$n]}
+#showme {final=$n}""", ["order=[1][2][2][3][3]", "final=3"])
+    yield script_fixture("script-return", """#function first {
+    #foreach {%1} {el} {#if {"$el" == "b"} {#return {hit-$el}}};
+    #return miss
+}
+#showme {ret:@first{{a;b;c}}:@first{{x;y}}}""", ["ret:hit-b:miss"])
+    yield script_fixture("script-regexp", """#regexp {red:42} {^%1:%2$} {#showme {match[&0][&1][&2]}} {#showme miss}
+#regexp {blue} {^%1:%2$} {#showme bad} {#showme miss}""", ["match[red:42][red][42]", "miss"])
+    yield script_fixture("script-action", """#action {^TAG %1:%2$} {#showme {got[%0][%1][%2]};#var last {%2}}
+#showme {TAG a:one}
+#showme {TAG b:two}
+#showme {last=$last}""", ["got[TAG a:one][a][one]", "TAG a:one", "got[TAG b:two][b][two]",
+                          "TAG b:two", "last=two"])
+    yield script_fixture("script-branches", """#loop 1 3 i {
+    #if {$i==1} {#showme one};#elseif {$i==2} {#showme two};#else {#showme other};
+    #switch {$i} {#case 1 {#showme A};#case 2 {#showme B};#default {#showme C}}
+}""", ["one", "A", "two", "B", "other", "C"])
+    yield script_fixture("script-nested-loop", """#var summary {}
+#loop 1 3 i {
+    #loop 1 4 j {
+        #if {$j == 2} {#continue};
+        #if {$i == 2 && $j == 3} {#break};
+        #cat summary {$i$j,}
+    }
+}
+#showme {summary=[$summary]}""", ["summary=[11,13,14,21,31,33,34,]"])
+    yield script_fixture("script-while", """#var i 0
+#var sum 0
+#while {$i < 7} {
+    #math i {$i+1};
+    #if {$i == 2} {#continue};
+    #if {$i == 5} {#break};
+    #math sum {$sum+$i}
+}
+#showme {i=$i sum=$sum}""", ["i=5 sum=8"])
+    yield script_fixture("script-iteration", """#foreach {{one two};three;{four;five}} word {#showme {word=[$word]}}
+#parse {a b} ch {#showme {ch=[$ch]}}""",
+                         ["word=[one two]", "word=[three]", "word=[four;five]", "ch=[a]", "ch=[ ]", "ch=[b]"])
+    yield script_fixture("script-math-format", """#math a {2+3*4}
+#math b {(2+3)*4}
+#math c {8-3-2}
+#math d {10/4}
+#math e {10.00/4}
+#math f {2**3}
+#math g {11%4}
+#showme {math=$a,$b,$c,$d,$e,$f,$g}
+#format line {%04d|%-6s|%.2f|%%} {$a} {x y} {$e}
+#showme {line=[$line]}""", ["math=14,20,3,2,2.50,8,3", "line=[0014|x y   |2.50|%]"])
+    yield script_fixture("script-log-order", """#alias logit {#line log {state.txt} {%1=$i};#showme {%1=$i}}
+#loop 3 1 i {logit step}""", ["step=3", "step=2", "step=1"],
+                         file_bytes={"work/state.txt": "step=3\nstep=2\nstep=1\n"})
+    yield script_fixture("script-read-multiline", """#var n 0
+#read {outer.tin}
+advance 2
+#showme {final:$n}""", ["low:1", "high:3", "final:3"], files={
+        "outer.tin": "#read {defs.tin}\n/* ignored\n#var n 100\n*/\nadvance 1\n",
+        "defs.tin": """#alias {advance}
+{
+    #math n {$n + %1};
+    #if {$n > 2}
+    {
+        #showme {high:$n}
+    };
+    #else
+    {
+        #showme {low:$n}
+    }
+}
+""",
+    })
+    for suffix, newline in (("lf", "\n"), ("crlf", "\r\n"), ("eof", "")):
+        yield script_fixture(f"script-read-{suffix}", "#var n start\n#read {part.tin}\n#showme {after:$n}",
+                             ["one", "after:tail"], files={
+                                 "part.tin": "#showme {one}" + (newline or "\n") + "#var n tail" + newline,
+                             })
+    yield script_fixture("script-read-escape-eof", "#read {part.tin}", ["x"],
+                         files={"part.tin": "#showme x\\"})
+    for suffix, tail, diagnostic in (
+        ("brace", "#showme {unbalanced\n", "MISSING 1 '}' BETWEEN LINE 1 AND 4."),
+        ("comment", "/* unterminated\n", "MISSING 1 '*/'"),
+    ):
+        yield script_fixture(f"script-read-bad-{suffix}", "#var n start\n#read {part.tin}\n#showme {after:$n}",
+                             [f"#ERROR: #READ {{part.tin}}: {diagnostic}", "after:start"],
+                             files={"part.tin": "#showme {BEFORE}\n#var n bad\n" + tail})
+    yield script_fixture("script-unknown", """#nosuchcmd
+#connect foo bar
+#read {not-here.tin}
+#showme {recovered}""", ["#ERROR: UNKNOWN TINTIN COMMAND 'nosuchcmd'.",
+                         "#ERROR: UNKNOWN TINTIN COMMAND 'connect'. SUGGESTION: 'session' OR 'run'.",
+                         "#READ {not-here.tin}: FILE NOT FOUND.", "recovered"])
+    yield script_fixture("script-invalid", """#math
+#list items create {{a}{b}}
+#list items bogus
+#list items delete 5
+#showme {after:$items[]}""", ["#SYNTAX: #MATH <VARIABLE> <EXPRESSION>",
+                              "#ERROR: #LIST {items} {bogus}: INVALID LIST OPTION.",
+                              "#LIST {items} DELETE: INVALID INDEX {5}.", "after:{a}{b}"])
+
+
 def math_tree(rng, depth):
     if not depth:
         return rng.randrange(10)
@@ -352,8 +550,35 @@ def lifetime_commands(operations):
         yield command, ("[$subject][$member][$hits]", expected)
 
 
+def flow_commands(operations):
+    """Render loop bodies three ways and model the visited indices independently."""
+    yield "#var total 0;#var visits 0", None
+    yield "#alias bump {#math total {$total + %1 * %2}}", None
+    yield "#function plus {#local v 0;#math v {%1 + %2 * %3};#return {$v}}", None
+    total = visits = 0
+    for start, stop, control, pivot, form, weight in operations:
+        update = {
+            "direct": f"#math total {{$total + $idx * {weight}}}",
+            "alias": f"bump $idx {weight}",
+            "function": f"#var total {{@plus{{$total;$idx;{weight}}}}}",
+        }[form]
+        command = (f"#loop {start} {stop} idx {{#if {{$idx == {pivot}}} {{#{control}}};"
+                   + update + ";#math visits {$visits+1}}")
+        step = 1 if start <= stop else -1
+        indices = list(range(start, stop + step, step))
+        if control == "break":
+            indices = indices[:indices.index(pivot)]
+        else:
+            indices.remove(pivot)
+        visits += len(indices)
+        total += weight * sum(indices)
+        yield command, ("[$total][$visits]", f"[{total}][{visits}]")
+
+
 def commands(operations, kind):
-    if kind == "lifetime":
+    if kind == "flow":
+        yield from flow_commands(operations)
+    elif kind == "lifetime":
         yield from lifetime_commands(operations)
     elif kind == "math":
         for tree in operations:
@@ -384,9 +609,11 @@ def generated_case(id_, seed, operations, kind):
             prefix = f"MODEL[{len(expectations)}]="
             script.append(f"#showme {{{prefix}{query}}}")
             expectations.append(prefix + expected)
+    generation = {"version": MODEL_VERSION, "seed": seed, "kind": kind, "operations": operations}
+    if kind == "flow":
+        return script_fixture(id_, "\n".join(script), expectations, generation=generation)
     return fixture(id_, "\n".join([*script, DONE]), suite="generated", model=expectations,
-                   generation={"version": MODEL_VERSION, "seed": seed, "kind": kind,
-                               "operations": operations})
+                   generation=generation)
 
 
 def generated_fixtures(nightly):
@@ -416,10 +643,20 @@ def generated_fixtures(nightly):
                 defined = action == "set"
         operations = [[action, f"v{i}"] for i, action in enumerate(actions)]
         yield generated_case(f"lifetime-seed-{seed}", seed, operations, "lifetime")
+        # Independent random stream so changes to other generators cannot perturb these programs.
+        flow = random.Random(seed)
+        operations = []
+        for _ in range(24 if nightly else 10):
+            limit = flow.randint(2, 6)
+            start, stop = flow.choice(((1, limit), (limit, 1)))
+            operations.append([start, stop, flow.choice(("break", "continue")), flow.randint(1, limit),
+                               flow.choice(("direct", "alias", "function")), flow.randint(1, 5)])
+        yield generated_case(f"script-flow-seed-{seed}", seed, operations, "flow")
 
 
 def all_cases(nightly=False):
     yield from legacy_fixtures()
+    yield from script_fixtures()
     yield fixture("banner-suppressed", DONE, counts={"T I N T I N": 0, "To connect to": 0})
     yield fixture("parser-separators", "#showme {A;B};#showme {nested {x} end}\n" + DONE,
                   expect=["A;B", "nested {x} end"])

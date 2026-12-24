@@ -1,10 +1,27 @@
 # Behavioral parity execution report
 
-**2026-12-23 · Linux x86_64 · Release qualification failed on seven upstream cases.** The PTY resize and both chat fixtures now agree with the pinned C reference. Across all three Zig optimization levels, passes rose from 121 to 124 of 131, mismatches fell from eight to five, and the same two upstream C log crashes reproduced. No divergence was approved.
+**2026-12-23 · Linux x86_64 · The 94-case PR gate passes.** The [script fixes](script-parity-results.md) resolve both alias diagnostics and the trailing-backslash timeout. Full release qualification still fails on the same seven upstream cases.
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
 
+## Script repair rerun
+
+The nightly corpus now includes 190 cases, with 59 script cases added to the earlier 131. The rerun used `--strict --nightly --repeat 2`, with two executions per side. Evidence is under `zig-out/parity/script-fix.yTW7oTvu/`. The `full-*` directories contain manifests, summaries and raw and normalized observations, and `verify.sh` records the commands. The runs used Zig 0.16.0 and the verified pinned C and C ASan/UBSan binaries from `qualification/`.
+
+| Nightly comparison | Pass | Mismatch | Crash |
+| --- | ---: | ---: | ---: |
+| C self | 183 | 5 | 2 |
+| Zig self, each of Debug, ReleaseSafe and ReleaseFast | 190 | 0 | 0 |
+| C vs Zig, each of Debug, ReleaseSafe and ReleaseFast | 183 | 5 | 2 |
+| C ASan/UBSan vs Zig Debug | 183 | 5 | 2 |
+
+All five mismatches and two upstream crashes reproduced in C self and every differential lane. The seven cases are documented under [Triage](#triage), and each passed its independent Zig Debug assertions. There were zero timeouts, skips, unstable results or approved differences. All three Linux gate runs (C self, Zig Debug self and C vs Zig Debug) passed 94/94.
+
+The 28 Python harness tests and `tests/validate_migration.sh -j4` passed, including 14 Zig unit and ABI checks, the shell suite, loopback and all 14 packet cases. ReleaseSafe and ReleaseFast also passed 14/14 unit and ABI checks each. The regenerated inventory records 111 entries with partial coverage and 909 gaps. These runs cover the local Linux test environment. Hosted CI and macOS runtime remain unverified for this change.
+
 ## Terminal and chat repair
+
+Previously, the PTY resize and both chat fixtures were brought into agreement with the pinned C reference. Across all three Zig optimization levels, passes rose from 121 to 124 of 131, mismatches fell from eight to five, and the same two upstream C log crashes reproduced. No divergence was approved.
 
 The rerun evidence is in `zig-out/parity/platform-fix.OUa3nVuU/`. It reuses the pinned executable and verified provenance under `qualification/c/` and the sanitizer build under `qualification/asan/`. The `before` run reproduced all three mismatches with the original Zig Debug executable. The `validated/focused` run passed all three cases with two executions per side and no comparison differences.
 
