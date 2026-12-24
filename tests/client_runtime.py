@@ -119,6 +119,11 @@ def recv_until(client, sock, needle):
 def test_terminal(client, home):
     client.line("#showme {TERM_$HOME_OK}")
     client.expect(rb"TERM_\$HOME_OK")
+    client.line("#info command on")
+    client.expect(rb"INFO STATUS FOR COMMANDS HAS BEEN SET TO: ON")
+    client.type(b"\x1b]9;tt-probe\x07")
+    client.expect(rb"#INFO COMMAND: OSC .*tt-probe")
+    client.line("#info command off")
     # Line editing: backspace, and cursor-left followed by insertion.
     client.line("#variable {v} {abX\x7fc}")
     client.line("#variable {w} {ac\x1b[Db}")
@@ -183,22 +188,34 @@ def test_port(client, home):
             client.expect(rb"Connection made to ")
             client.line("#port send all PORT_TO_OUTBOUND")
             recv_until(client, peer, b"PORT_TO_OUTBOUND")
+    # If a server accepts but sends nothing, #port call must return after CALL_TIMEOUT.
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(TIMEOUT)
+        client.line(f"#port call 127.0.0.1 {server.getsockname()[1]}")
+        with server.accept()[0] as peer:
+            peer.settimeout(TIMEOUT)
+            if peer.recv(1):
+                raise AssertionError("expected the idle peer to be closed")
     client.line("#port uninitialize")
     client.line("#showme {PORT:DONE}")
     client.expect(rb"PORT:DONE")
     with socket.socket() as probe:
-        assert probe.connect_ex(("127.0.0.1", port)), "port still listening"
+        probe.settimeout(TIMEOUT)
+        if not probe.connect_ex(("127.0.0.1", port)):
+            raise AssertionError("port still listening")
 
 
 def test_daemon(client, home):
     client.line("#variable {kept} {DAEMON_STATE}")
     client.line("#daemon detach probe")
-    assert client.wait() == 0, client.status
+    if client.wait() != 0:
+        raise AssertionError(f"detach exit status {client.status}")
     sockets = []
     deadline = time.monotonic() + TIMEOUT
     while not sockets:
         sockets = list(home.rglob("probe_*.s"))
-        assert time.monotonic() < deadline, f"no daemon socket: {client.log[-2000:]!r}"
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"no daemon socket: {client.log[-2000:]!r}")
         time.sleep(0.05)
     pid = int(sockets[0].stem.rsplit("_", 1)[1])
     daemon = os.pidfd_open(pid)
@@ -218,7 +235,8 @@ def test_daemon(client, home):
         takeover.line("#showme {TAKEOVER:$kept}")
         takeover.expect(rb"TAKEOVER:DAEMON_STATE")
         takeover.line("#end")
-        assert select.select([daemon], [], [], TIMEOUT)[0], "daemon survived #end"
+        if not select.select([daemon], [], [], TIMEOUT)[0]:
+            raise AssertionError("daemon survived #end")
     finally:
         for attached in (viewer, takeover):
             if attached:
@@ -243,7 +261,8 @@ def main(names):
                 globals()[f"test_{name}"](client, home)
                 if client.status is None:
                     client.line("#end")
-                    assert client.wait() == 0, f"exit status {client.status}"
+                    if client.wait() != 0:
+                        raise AssertionError(f"exit status {client.status}")
                 print(f"PASS {name}")
             except (AssertionError, OSError) as error:
                 failed += 1

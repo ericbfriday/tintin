@@ -483,3 +483,15 @@ pub fn msdp_update_varf(arg0: anytype, arg1: anytype, arg2: anytype, format: [*c
     }
     h.msdp_update_var(toOpaque(ses), toOpaque(buddy), arg_var, &buf[0]);
 }
+
+test "promoteTuple preserves typed arguments and promotes numeric literals" {
+    const empty = promoteTuple(.{});
+    try std.testing.expectEqual(@as(usize, 0), empty.len);
+    var value: u32 = 7;
+    const args = promoteTuple(.{ -3, 0.25, @as(u64, 9), &value });
+    try std.testing.expect(@TypeOf(args) == @Tuple(&.{ c_int, f64, u64, *u32 }));
+    try std.testing.expectEqual(@as(c_int, -3), args[0]);
+    try std.testing.expectEqual(@as(f64, 0.25), args[1]);
+    try std.testing.expectEqual(@as(u64, 9), args[2]);
+    try std.testing.expect(args[3] == &value);
+}

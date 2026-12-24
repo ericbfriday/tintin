@@ -444,7 +444,7 @@ pub export fn ntos(arg_number: c_longlong) [*c]u8 {
 // ---------------------------------------------------------------------------
 // indent_one — pad string with spaces
 // ---------------------------------------------------------------------------
-var indent_one_spaces: [1000:0]u8 = [_:0]u8{' '} ** 1000;
+var indent_one_spaces: [1000:0]u8 = @splat(' ');
 
 pub export fn indent_one(arg_len: c_int) [*c]u8 {
     const len: usize = @intCast(std.math.clamp(arg_len, 0, 1000));

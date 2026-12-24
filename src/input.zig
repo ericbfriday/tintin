@@ -8015,7 +8015,8 @@ pub export fn check_key(arg_input: [*c]u8, arg_len: c_int) c_int {
                                 print_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[1;31merror: unknown osc input (%s)\n"))))))), str_convert_meta(@ptrCast(@alignCast(&gtd.*.macro_buf)), TRUE));
                             } else {
                                 @as([*c]u8, @ptrCast(&gtd.*.macro_buf))[@intCast(len + 1)] = 0;
-                                if ((gtd.*.ses.*.list[0][LIST_COMMAND].*.flags & LIST_FLAG_INFO) != 0) {
+                                const session_lists: [*c][*c]struct_listroot = @ptrCast(&gtd.*.ses.*.list);
+                                if ((session_lists[LIST_COMMAND].*.flags & LIST_FLAG_INFO) != 0) {
                                     show_info(gtd.*.ses, LIST_COMMAND, "#INFO COMMAND: OSC (%s)", .{str_convert_meta(@ptrCast(&gtd.*.macro_buf), TRUE)});
                                 }
                                 telnet_printf(gtd.*.ses, -1, @constCast("%s"), @as([*c]u8, @ptrCast(&gtd.*.macro_buf)));

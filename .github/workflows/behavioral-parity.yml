@@ -10,6 +10,26 @@ permissions:
   contents: read
 
 jobs:
+  zig-compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpcre2-dev zlib1g-dev libzstd-dev libgnutls28-dev iproute2
+      - name: Validate migration with Zig 0.17
+        run: tests/validate_migration.sh -j4
+
   compare:
     strategy:
       fail-fast: false
