@@ -1,0 +1,12 @@
+#config {charset} {UTF-8}
+#showme {ESCAPES:\u{e9}|\u{800}|\u0FFF|\u20ac|\u{1f600}|\U01F642}
+#showme {INVALID:\uD800|\U110000|\uZZZZ}
+#list letters tokenize {Aé界😀}
+#showme {TOKENS:&letters[]:$letters[2]:$letters[3]:$letters[4]}
+#format {vals} {%a:%a:%a:%A:%A} {233} {2048} {128512} {é} {😀}
+#showme {VALUES:$vals}
+#format {invalid} {%a:%a:%x:%x} {-1} {4294967296} {100000041} {FFFFFFFFFFFFFFFF}
+#showme {RANGE:$invalid}
+#format {back} {%r} {Aé界😀é}
+#showme {REVERSE:$back}
+#end

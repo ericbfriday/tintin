@@ -73,6 +73,17 @@ else
     exit 1
 fi
 
+echo "Running encoding regression test..."
+run_headless_script 15 "tests/encoding_test.tin"
+for expected in 'ESCAPES:é|ࠀ|࿿|€|😀|🙂' 'INVALID:�|�|�' 'TOKENS:4:é:界:😀' \
+                'VALUES:é:ࠀ:😀:233:128512' 'RANGE:�:�:�:�' 'REVERSE:é😀界éA'; do
+    if [[ $OUTPUT != *"$expected"* ]]; then
+        printf 'Missing %s in encoding test output\n%s\n' "$expected" "$OUTPUT" >&2
+        exit 1
+    fi
+done
+echo "Encoding regression test passed!"
+
 echo "Running variadic bridge test..."
 run_headless_script 15 "tests/variadic_test.tin"
 

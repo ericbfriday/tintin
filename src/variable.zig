@@ -8321,19 +8321,16 @@ pub export fn upperstring(arg_str: [*c]u8) void {
         }
     }
 }
-pub export fn numbertocharacter(arg_ses: [*c]struct_session, arg_str: [*c]u8) void {
-    var ses = arg_ses;
-    _ = &ses;
-    var str = arg_str;
-    _ = &str;
-    if (get_number(ses, str) < @as(c_longdouble, @floatFromInt(@as(c_int, 256)))) {
-        _ = sprintf(str, "%c", @as(c_int, @intFromFloat(get_number(ses, str))));
-    } else if ((ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) {
-        _ = sprintf(str, "%c%c", @as(c_uint, @intFromFloat(get_number(ses, str))) % @as(c_uint, 256), @as(c_uint, @intFromFloat(get_number(ses, str))) / @as(c_uint, 256));
-    } else if ((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) {
-        _ = unicode_to_utf8(@intFromFloat(get_number(ses, str)), str);
+pub export fn numbertocharacter(ses: [*c]struct_session, str: [*c]u8) void {
+    const value = get_number(ses, str);
+    if (ses.*.charset & CHARSET_FLAG_UTF8 != 0) {
+        _ = unicode_to_utf8(if (value >= 0 and value < 0x110000) @intFromFloat(value) else 0xfffd, str);
+    } else if (ses.*.charset & CHARSET_FLAG_EUC != 0 and value >= 256 and value < 0x100000000) {
+        const code: c_uint = @intFromFloat(value);
+        _ = sprintf(str, "%c%c", code % 256, code / 256);
     } else {
-        _ = sprintf(str, "%c", @as(c_int, @intFromFloat(get_number(ses, str))));
+        const byte: c_int = if (value >= -0x80000000 and value < 0x80000000) @intFromFloat(value) else '?';
+        _ = sprintf(str, "%c", byte);
     }
 }
 pub export fn charactertonumber(arg_ses: [*c]struct_session, arg_str: [*c]u8) void {
@@ -8684,7 +8681,7 @@ pub export fn format_string(arg_ses: [*c]struct_session, arg_format: [*c]u8, arg
                             break;
                         },
                         @as(c_int, 'r') => {
-                            reversestring(arglist[@bitCast(@as(isize, @intCast(i)))]);
+                            reverseText(ses, arglist[@intCast(i)]);
                             break;
                         },
                         @as(c_int, 's') => {
@@ -9262,57 +9259,46 @@ pub export fn headerstring(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_col
     pop_call();
     return;
 }
-pub export fn hexstring(arg_str: [*c]u8) void {
-    var str = arg_str;
-    _ = &str;
-    var result: c_ulonglong = hex_number_64bit(str);
-    _ = &result;
-    _ = unicode_to_utf8(@bitCast(@as(c_uint, @truncate(result))), str);
+pub export fn hexstring(str: [*c]u8) void {
+    const value = hex_number_64bit(str);
+    _ = unicode_to_utf8(if (value <= 0x10ffff) @intCast(value) else 0xfffd, str);
 }
-pub export fn reversestring(arg_str: [*c]u8) void {
-    var str = arg_str;
-    _ = &str;
-    var pts: [*c]u8 = undefined;
-    _ = &pts;
-    var ptz: [*c]u8 = undefined;
-    _ = &ptz;
-    var dup_1: [*c]u8 = str_mim(str);
-    _ = &dup_1;
-    var skip: c_int = undefined;
-    _ = &skip;
-    pts = str;
-    ptz = dup_1 + strlen(str);
-    (blk: {
-        const ref = &ptz;
-        const tmp = ref.*;
-        ref.* -= 1;
-        break :blk tmp;
-    }).* = 0;
-    while (@as(c_int, pts.*) != 0) {
-        skip = is_tintin_code(pts);
-        if ((skip == @as(c_int, 0)) and (@as(c_int, pts.*) == @as(c_int, '\\'))) {
-            skip = if (pts[@as(c_int, 1)] != 0) @as(c_int, 2) else @as(c_int, 0);
-        }
-        if (skip != 0) {
-            ptz -= @as(usize, @bitCast(@as(isize, @intCast(skip))));
-            _ = memcpy(@ptrCast(@alignCast(ptz + @as(usize, @bitCast(@as(isize, @intCast(@as(c_int, 1))))))), @ptrCast(@alignCast(pts)), @bitCast(@as(c_long, skip)));
-            pts += @as(usize, @bitCast(@as(isize, @intCast(skip))));
+
+pub export fn reversestring(str: [*c]u8) void {
+    reverseText(gtd.*.ses, str);
+}
+
+fn reverseText(ses: [*c]struct_session, str: [*c]u8) void {
+    const reversed = str_mim(str);
+    defer str_free(reversed);
+    const len = strlen(str);
+    reversed[len] = 0;
+    var i: usize = 0;
+    while (i < len) {
+        const start = i;
+        const code = is_tintin_code(str + i);
+        if (code > 0 and code <= len - i) {
+            i += @intCast(code);
         } else {
-            (blk: {
-                const ref = &ptz;
-                const tmp = ref.*;
-                ref.* -= 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pts;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
+            if (str[i] == '\\' and i + 1 < len) i += 1;
+            if (ses.*.charset & CHARSET_FLAG_UTF8 != 0) {
+                i += @intCast(get_utf8_size(str + i));
+                // Keep zero-width marks with the preceding character.
+                while (i < len and is_utf8_head(str + i) != 0) {
+                    var width: c_int = undefined;
+                    const size = get_utf8_width(str + i, &width, null);
+                    if (width != 0) break;
+                    i += @intCast(size);
+                }
+            } else if (ses.*.charset & CHARSET_FLAG_EUC != 0) {
+                i += @intCast(get_euc_size(ses, str + i));
+            } else {
+                i += 1;
+            }
         }
+        @memcpy(reversed[len - i .. len - start], str[start..i]);
     }
-    _ = strcpy(str, dup_1);
-    str_free(dup_1);
+    @memcpy(str[0..len], reversed[0..len]);
 }
 pub export fn mathstring(arg_ses: [*c]struct_session, arg_str: [*c]u8) void {
     var ses = arg_ses;

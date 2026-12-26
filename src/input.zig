@@ -7463,6 +7463,15 @@ pub export fn process_input() void {
     pop_call();
     return;
 }
+
+fn pendingCharacter() bool {
+    const encoding = @import("encoding.zig");
+    const bytes = gtd.*.macro_buf[0..].ptr;
+    const charset = gtd.*.ses.*.charset;
+    if (charset & CHARSET_FLAG_UTF8 != 0) return encoding.decodeZ(bytes).incomplete;
+    return charset & CHARSET_FLAG_EUC != 0 and encoding.legacyIncomplete(bytes, charset & CHARSET_FLAG_GBK1 != 0);
+}
+
 pub export fn read_line(arg_input: [*c]u8, arg_len: c_int) void {
     var input = arg_input;
     _ = &input;
@@ -7486,17 +7495,8 @@ pub export fn read_line(arg_input: [*c]u8, arg_len: c_int) void {
     } else {
         _ = strcat(@ptrCast(@alignCast(&gtd.*.macro_buf)), input);
     }
+    if (pendingCharacter()) return;
     _ = get_utf8_index(input, &index_1);
-    if (((gtd.*.ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) and (is_utf8_head(@ptrCast(@alignCast(&gtd.*.macro_buf))) != 0)) {
-        if (get_utf8_size(@ptrCast(@alignCast(&gtd.*.macro_buf))) == @as(c_int, 1)) {
-            return;
-        }
-    }
-    if (((gtd.*.ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(gtd.*.ses, @ptrCast(@alignCast(&gtd.*.macro_buf))) != 0)) {
-        if (@as(c_int, @as([*c]u8, @ptrCast(&gtd.*.macro_buf))[1]) == @as(c_int, 0)) {
-            return;
-        }
-    }
     if ((gtd.*.ses.*.event_flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) {
         _ = check_all_events(gtd.*.ses, (@as(c_int, 1) << @intCast(@as(c_int, 2))) | (@as(c_int, 1) << @intCast(@as(c_int, 6))), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RECEIVED KEYPRESS"))))))), .{input, ntos(index_1)});
     }
@@ -7536,6 +7536,8 @@ pub export fn read_line(arg_input: [*c]u8, arg_len: c_int) void {
                     break;
                 },
                 else => {
+                    // An invalid prefix may be followed by a new, incomplete one.
+                    if (pendingCharacter()) return;
                     if ((((gtd.*.ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) and (is_utf8_head(@ptrCast(@alignCast(&gtd.*.macro_buf))) != 0)) and (@as(c_int, @as([*c]u8, @ptrCast(&gtd.*.macro_buf))[1]) != 0)) {
                         size = get_utf8_width(@ptrCast(@alignCast(&gtd.*.macro_buf)), &width, &index_1);
                     } else if ((((gtd.*.ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) and (is_euc_head(gtd.*.ses, @ptrCast(@alignCast(&gtd.*.macro_buf))) != 0)) and (@as(c_int, @as([*c]u8, @ptrCast(&gtd.*.macro_buf))[1]) != 0)) {

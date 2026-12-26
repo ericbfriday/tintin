@@ -51,17 +51,10 @@ pub export fn hex_digit(arg_str: [*c]u8) c_int {
 // hex_number_64bit — parse up to 16 hex digits
 // ---------------------------------------------------------------------------
 pub export fn hex_number_64bit(arg_str: [*c]u8) c_ulonglong {
-    var len: c_ulonglong = 0;
     var val: c_ulonglong = 0;
-
-    while (len < 16) : (len += 1) {
-        if (is_hex((arg_str + @as(usize, @intCast(len))).*) == 0) break;
-    }
-
-    var mul: c_ulonglong = 1;
-    while (len > 0) : (mul *= 16) {
-        len -= 1;
-        val += mul * @as(c_ulonglong, @intCast(hex_digit(arg_str + @as(usize, @intCast(len)))));
+    for (0..16) |i| {
+        const digit = std.fmt.charToDigit(arg_str[i], 16) catch break;
+        val = val * 16 + digit;
     }
     return val;
 }
@@ -124,103 +117,35 @@ pub export fn oct_number(arg_str: [*c]u8) c_int {
 // ---------------------------------------------------------------------------
 // UTF-8 encoding helpers
 // ---------------------------------------------------------------------------
-fn write_utf8(val: c_int, pto: [*c]u8) c_int {
-    var p = pto;
-    if (val < 128) {
-        p[0] = @intCast(@as(c_uint, @bitCast(val)));
-        p[1] = 0;
-        return 1;
-    } else if (val < 4096) {
-        p[0] = @intCast(@as(c_uint, @bitCast(192 + @divTrunc(val, 64))));
-        p[1] = @intCast(@as(c_uint, @bitCast(128 + @mod(val, 64))));
-        p[2] = 0;
-        return 2;
-    } else if (val < 65536) {
-        p[0] = @intCast(@as(c_uint, @bitCast(224 + @divTrunc(val, 4096))));
-        p[1] = @intCast(@as(c_uint, @bitCast(128 + @mod(@divTrunc(val, 64), 64))));
-        p[2] = @intCast(@as(c_uint, @bitCast(128 + @mod(val, 64))));
-        p[3] = 0;
-        return 3;
-    } else if (val < 1114112) {
-        p[0] = @intCast(@as(c_uint, @bitCast(240 + @divTrunc(val, 262144))));
-        p[1] = @intCast(@as(c_uint, @bitCast(128 + @mod(@divTrunc(val, 4096), 64))));
-        p[2] = @intCast(@as(c_uint, @bitCast(128 + @mod(@divTrunc(val, 64), 64))));
-        p[3] = @intCast(@as(c_uint, @bitCast(128 + @mod(val, 64))));
-        p[4] = 0;
-        return 4;
-    } else {
-        // Invalid Unicode → U+FFFD replacement character
-        p[0] = 239;
-        p[1] = 191;
-        p[2] = 189;
-        p[3] = 0;
-        return 3;
+fn unicodeEscape(str: [*c]u8, out: [*c]u8, digits: usize) c_int {
+    const encoding = @import("encoding.zig");
+    var value: c_int = 0;
+    for (0..digits) |i| {
+        const digit = std.fmt.charToDigit(str[i], 16) catch
+            return encoding.encodeZ(std.unicode.replacement_character, out);
+        value = value * 16 + digit;
     }
+    return encoding.encodeZ(value, out);
 }
 
-pub export fn unicode_8_bit(arg_str: [*c]u8, arg_out: [*c]u8) c_int {
-    var str = arg_str;
-    var val: c_int = 0;
-    val += 16 * hex_digit(str);
-    str += 1;
-    val += hex_digit(str);
-    return write_utf8(val, arg_out);
+pub export fn unicode_8_bit(str: [*c]u8, out: [*c]u8) c_int {
+    return unicodeEscape(str, out, 2);
 }
 
-pub export fn unicode_12_bit(arg_str: [*c]u8, arg_out: [*c]u8) c_int {
-    var str = arg_str;
-    var val: c_int = 0;
-    val += 256 * hex_digit(str);
-    str += 1;
-    val += 16 * hex_digit(str);
-    str += 1;
-    val += hex_digit(str);
-    return write_utf8(val, arg_out);
+pub export fn unicode_12_bit(str: [*c]u8, out: [*c]u8) c_int {
+    return unicodeEscape(str, out, 3);
 }
 
-pub export fn unicode_16_bit(arg_str: [*c]u8, arg_out: [*c]u8) c_int {
-    var str = arg_str;
-    var val: c_int = 0;
-    val += 4096 * hex_digit(str);
-    str += 1;
-    val += 256 * hex_digit(str);
-    str += 1;
-    val += 16 * hex_digit(str);
-    str += 1;
-    val += hex_digit(str);
-    return write_utf8(val, arg_out);
+pub export fn unicode_16_bit(str: [*c]u8, out: [*c]u8) c_int {
+    return unicodeEscape(str, out, 4);
 }
 
-pub export fn unicode_20_bit(arg_str: [*c]u8, arg_out: [*c]u8) c_int {
-    var str = arg_str;
-    var val: c_int = 0;
-    val += 65536 * hex_digit(str);
-    str += 1;
-    val += 4096 * hex_digit(str);
-    str += 1;
-    val += 256 * hex_digit(str);
-    str += 1;
-    val += 16 * hex_digit(str);
-    str += 1;
-    val += hex_digit(str);
-    return write_utf8(val, arg_out);
+pub export fn unicode_20_bit(str: [*c]u8, out: [*c]u8) c_int {
+    return unicodeEscape(str, out, 5);
 }
 
-pub export fn unicode_21_bit(arg_str: [*c]u8, arg_out: [*c]u8) c_int {
-    var str = arg_str;
-    var val: c_int = 0;
-    val += 1048576 * hex_digit(str);
-    str += 1;
-    val += 65536 * hex_digit(str);
-    str += 1;
-    val += 4096 * hex_digit(str);
-    str += 1;
-    val += 256 * hex_digit(str);
-    str += 1;
-    val += 16 * hex_digit(str);
-    str += 1;
-    val += hex_digit(str);
-    return write_utf8(val, arg_out);
+pub export fn unicode_21_bit(str: [*c]u8, out: [*c]u8) c_int {
+    return unicodeEscape(str, out, 6);
 }
 
 // ---------------------------------------------------------------------------

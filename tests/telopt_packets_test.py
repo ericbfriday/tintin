@@ -76,6 +76,32 @@ def test_packet_boundary():
     assert b"LE_LONG" not in output.replace(b"STALE_LONG_LINE_0123456789", b""), output
 
 
+def test_split_encoded_text():
+    """Packet patch must join multibyte text before decoding a MUD line."""
+    for charset, raw, text in (
+        ("UTF-8", "界😀".encode(), "界😀"),
+        ("BIG5TOUTF8", b"\xa4\xa4", "中"),
+        ("GBK1TOUTF8", b"\x81\x40", "丂"),
+        ("CP949TOUTF8", b"\xb0\xa1", "가"),
+    ):
+        output, received = exchange(
+            [b"encoded:" + raw[:1], raw[1:] + b":end\n"],
+            setup=(f"#config {{charset}} {{{charset}}}\n#config {{packet patch}} {{9}}\n"
+                   f"#send {{sent:{text}:end}}"),
+            replies=[b":end\r\n"],
+        )
+        once(output, f"encoded:{text}:end".encode())
+        once(received, b"sent:" + raw + b":end\r\n")
+
+
+def test_invalid_encoded_text():
+    output, _ = exchange(
+        [b"bad:\x81;\x81\nnext:\xa4\xa4\n"],
+        setup="#config {charset} {BIG5TOUTF8}",
+    )
+    once(output, "bad:�;�".encode(), "next:中".encode())
+
+
 def test_split_telnet_command():
     output, _ = exchange(
         [b"one\n" + IAC, WILL, UNKNOWN + b"two\n"], replies=[IAC + DONT + UNKNOWN])

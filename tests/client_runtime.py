@@ -129,6 +129,15 @@ def test_terminal(client, home):
     client.line("#variable {w} {ac\x1b[Db}")
     client.line("#showme {EDIT:$v:$w}")
     client.expect(rb"EDIT:abc:abc")
+    # A partial character can span keystrokes. An invalid continuation or
+    # a line ending must release pending bytes and allow the next command.
+    client.line("#config {charset} {UTF-8}")
+    client.type(b"#variable {glyph} {\xf0\x9f")
+    client.pump()
+    client.type(b"\x98\x80}\r")
+    client.type(b"#variable {broken} {\xe2!}\r")
+    client.line("#showme {RECOVERED:$glyph:$broken:END}")
+    client.expect(b"RECOVERED:\xf0\x9f\x98\x80:\xe2!:END")
     client.line("#split 2 1")
     client.expect(rb"\x1b\[3;28r")
     client.line("#showme {SPLIT:ON}")

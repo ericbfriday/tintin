@@ -8037,1185 +8037,87 @@ pub export fn get_ascii_width(arg_str: [*c]u8, arg_width: [*c]c_int) c_int {
     width.* = if (utf8_width_table[@as(u8, str.*)] != 0) @as(c_int, 1) else @as(c_int, 0);
     return 1;
 }
-pub export fn is_utf8_head(arg_str: [*c]u8) c_int {
-    var str = arg_str;
-    _ = &str;
-    const static_local_is_utf8 = struct {
-        var is_utf8: [256]c_int = [256]c_int{
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-        };
-    };
-    _ = &static_local_is_utf8;
-    return static_local_is_utf8.is_utf8[@as(u8, str.*)];
+
+const encoding = @import("encoding.zig");
+
+pub export fn is_utf8_head(str: [*c]u8) c_int {
+    return encoding.headLength(str[0]);
 }
-pub export fn is_utf8_tail(arg_str: [*c]u8) c_int {
-    var str = arg_str;
-    _ = &str;
-    const static_local_utf8_tail = struct {
-        var utf8_tail: [256]u8 = [256]u8{
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-        };
-    };
-    _ = &static_local_utf8_tail;
-    return static_local_utf8_tail.utf8_tail[@as(u8, str.*)];
+
+pub export fn is_utf8_tail(str: [*c]u8) c_int {
+    return @intFromBool(str[0] & 0xc0 == 0x80);
 }
-pub export fn get_utf8_size(arg_str: [*c]u8) c_int {
-    var str = arg_str;
-    _ = &str;
-    const static_local_utf8_size = struct {
-        var utf8_size: [256]u8 = [256]u8{
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            3,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            5,
-            5,
-            5,
-            5,
-            6,
-            6,
-            1,
-            1,
-        };
-    };
-    _ = &static_local_utf8_size;
-    var ptu: [*c]u8 = @ptrCast(@alignCast(str));
-    _ = &ptu;
-    if (@as(c_int, ptu.*) < @as(c_int, 128)) {
-        return 1;
-    }
-    while (true) {
-        switch (@as(c_int, static_local_utf8_size.utf8_size[ptu.*])) {
-            @as(c_int, 2) => {
-                if (@as(c_int, static_local_utf8_size.utf8_size[ptu[@as(c_int, 1)]]) != 0) {
-                    return 1;
-                }
-                return 2;
-            },
-            @as(c_int, 3) => {
-                if ((@as(c_int, static_local_utf8_size.utf8_size[ptu[@as(c_int, 1)]]) != 0) or (@as(c_int, static_local_utf8_size.utf8_size[ptu[@as(c_int, 2)]]) != 0)) {
-                    return 1;
-                }
-                return 3;
-            },
-            @as(c_int, 4) => {
-                if (((@as(c_int, static_local_utf8_size.utf8_size[ptu[@as(c_int, 1)]]) != 0) or (@as(c_int, static_local_utf8_size.utf8_size[ptu[@as(c_int, 2)]]) != 0)) or (@as(c_int, static_local_utf8_size.utf8_size[ptu[@as(c_int, 3)]]) != 0)) {
-                    return 1;
-                }
-                return 4;
-            },
-            else => {
-                return 1;
-            },
-        }
-        break;
-    }
-    return undefined;
+
+pub export fn get_utf8_size(str: [*c]u8) c_int {
+    return encoding.decodeZ(str).size;
 }
-pub export fn get_utf8_width(arg_str: [*c]u8, arg_width: [*c]c_int, arg_index_1: [*c]c_int) c_int {
-    var str = arg_str;
-    _ = &str;
-    var width = arg_width;
-    _ = &width;
-    var index_1 = arg_index_1;
-    _ = &index_1;
-    var size: c_int = undefined;
-    _ = &size;
-    var temp: c_int = undefined;
-    _ = &temp;
-    var ptu: [*c]u8 = undefined;
-    _ = &ptu;
-    if (@as(?*anyopaque, @ptrCast(@alignCast(index_1))) == @as(?*anyopaque, null)) {
-        index_1 = &temp;
-    }
-    index_1.* = @as(u8, str.*);
-    width.* = blk: {
-        const tmp = @as(c_int, utf8_width_table[@bitCast(@as(isize, @intCast(index_1.*)))]);
-        size = tmp;
-        break :blk tmp;
-    };
-    if (size <= @as(c_int, 1)) {
-        return 1;
-    }
-    ptu = @ptrCast(@alignCast(str));
-    while (true) {
-        switch (width.*) {
-            @as(c_int, 2) => {
-                if (get_utf8_size(str) != @as(c_int, 2)) {
-                    return 1;
-                }
-                index_1.* = (@as(c_int, ptu[@as(c_int, 1)]) - @as(c_int, 128)) + (@as(c_int, 64) * (@as(c_int, ptu[@as(c_int, 0)]) - @as(c_int, 192)));
-                break;
-            },
-            @as(c_int, 3) => {
-                if (get_utf8_size(str) != @as(c_int, 3)) {
-                    return 1;
-                }
-                index_1.* = ((@as(c_int, ptu[@as(c_int, 2)]) - @as(c_int, 128)) + (@as(c_int, 64) * (@as(c_int, ptu[@as(c_int, 1)]) - @as(c_int, 128)))) + (@as(c_int, 4096) * (@as(c_int, ptu[@as(c_int, 0)]) - @as(c_int, 224)));
-                break;
-            },
-            @as(c_int, 4) => {
-                if (get_utf8_size(str) != @as(c_int, 4)) {
-                    return 1;
-                }
-                index_1.* = (((@as(c_int, ptu[@as(c_int, 3)]) - @as(c_int, 128)) + (@as(c_int, 64) * (@as(c_int, ptu[@as(c_int, 2)]) - @as(c_int, 128)))) + (@as(c_int, 4096) * (@as(c_int, ptu[@as(c_int, 1)]) - @as(c_int, 128)))) + (@as(c_int, 262144) * (@as(c_int, ptu[@as(c_int, 0)]) - @as(c_int, 240)));
-                break;
-            },
-            else => {
-                return 1;
-            },
-        }
-        break;
-    }
-    width.* = unicode_width(index_1.*);
-    return size;
+
+pub export fn get_utf8_width(str: [*c]u8, width: [*c]c_int, index_out: [*c]c_int) c_int {
+    const ch = encoding.decodeZ(str);
+    if (index_out != null) index_out.* = ch.value;
+    width.* = if (ch.size > 1) unicode_width(ch.value) else if (str[0] < 128) utf8_width_table[str[0]] else 1;
+    return ch.size;
 }
-pub export fn get_utf8_index(arg_str: [*c]u8, arg_index_1: [*c]c_int) c_int {
-    var str = arg_str;
-    _ = &str;
-    var index_1 = arg_index_1;
-    _ = &index_1;
-    var size: c_int = undefined;
-    _ = &size;
-    var width: c_int = undefined;
-    _ = &width;
-    var ptu: [*c]u8 = @ptrCast(@alignCast(str));
-    _ = &ptu;
-    index_1.* = ptu.*;
-    width = blk: {
-        const tmp = @as(c_int, utf8_width_table[@bitCast(@as(isize, @intCast(index_1.*)))]);
-        size = tmp;
-        break :blk tmp;
-    };
-    while (true) {
-        switch (width) {
-            else => {
-                return 1;
-            },
-            @as(c_int, 2) => {
-                if (get_utf8_size(str) != @as(c_int, 2)) {
-                    return 1;
-                }
-                index_1.* = (@as(c_int, ptu[@as(c_int, 1)]) - @as(c_int, 128)) + (@as(c_int, 64) * (@as(c_int, ptu[@as(c_int, 0)]) - @as(c_int, 192)));
-                break;
-            },
-            @as(c_int, 3) => {
-                if (get_utf8_size(str) != @as(c_int, 3)) {
-                    return 1;
-                }
-                index_1.* = ((@as(c_int, ptu[@as(c_int, 2)]) - @as(c_int, 128)) + (@as(c_int, 64) * (@as(c_int, ptu[@as(c_int, 1)]) - @as(c_int, 128)))) + (@as(c_int, 4096) * (@as(c_int, ptu[@as(c_int, 0)]) - @as(c_int, 224)));
-                break;
-            },
-            @as(c_int, 4) => {
-                if (get_utf8_size(str) != @as(c_int, 4)) {
-                    return 1;
-                }
-                index_1.* = (((@as(c_int, ptu[@as(c_int, 3)]) - @as(c_int, 128)) + (@as(c_int, 64) * (@as(c_int, ptu[@as(c_int, 2)]) - @as(c_int, 128)))) + (@as(c_int, 4096) * (@as(c_int, ptu[@as(c_int, 1)]) - @as(c_int, 128)))) + (@as(c_int, 262144) * (@as(c_int, ptu[@as(c_int, 0)]) - @as(c_int, 240)));
-                break;
-            },
-        }
-        break;
-    }
-    return size;
+
+pub export fn get_utf8_index(str: [*c]u8, index_out: [*c]c_int) c_int {
+    const ch = encoding.decodeZ(str);
+    index_out.* = ch.value;
+    return ch.size;
 }
-pub export fn unicode_to_utf8(arg_index_1: c_int, arg_out: [*c]u8) c_int {
-    var index_1 = arg_index_1;
-    _ = &index_1;
-    var out = arg_out;
-    _ = &out;
-    var pto: [*c]u8 = @ptrCast(@alignCast(out));
-    _ = &pto;
-    if (index_1 < @as(c_int, 128)) {
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(index_1)));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = 0;
-        return 1;
-    } else if (index_1 < @as(c_int, 4096)) {
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(@as(c_int, 192) + @divTrunc(index_1, @as(c_int, 64)))));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = 0;
-        return 2;
-    } else if (index_1 < @as(c_int, 65536)) {
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(@as(c_int, 224) + @divTrunc(index_1, @as(c_int, 4096)))));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(index_1, @as(c_int, 64)), @as(c_int, 64)))));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = 0;
-        return 3;
-    } else if (index_1 < @as(c_int, 1114112)) {
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(@as(c_int, 240) + @divTrunc(index_1, @as(c_int, 262144)))));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(index_1, @as(c_int, 4096)), @as(c_int, 64)))));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(index_1, @as(c_int, 64)), @as(c_int, 64)))));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = 0;
-        return 4;
-    } else {
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = 239;
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = 191;
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = 189;
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = 0;
-        return 3;
-    }
+
+pub export fn unicode_to_utf8(value: c_int, out: [*c]u8) c_int {
+    return encoding.encodeZ(value, out);
 }
-pub export fn utf8_strlen(arg_str: [*c]u8, arg_str_len_1: [*c]c_int) c_int {
-    var str = arg_str;
-    _ = &str;
-    var str_len_1 = arg_str_len_1;
-    _ = &str_len_1;
-    var raw_len: c_int = undefined;
-    _ = &raw_len;
-    var size: c_int = undefined;
-    _ = &size;
-    var width: c_int = undefined;
-    _ = &width;
-    raw_len = blk: {
-        const tmp = @as(c_int, 0);
-        str_len_1.* = tmp;
-        break :blk tmp;
-    };
-    while (@as(c_int, str.*) != 0) {
-        size = get_utf8_width(str, &width, null);
-        str_len_1.* += width;
-        raw_len += size;
+
+pub export fn utf8_strlen(str: [*c]u8, columns: [*c]c_int) c_int {
+    var offset: usize = 0;
+    columns.* = 0;
+    while (str[offset] != 0) {
+        var width: c_int = undefined;
+        offset += @intCast(get_utf8_width(str + offset, &width, null));
+        columns.* += width;
     }
-    return raw_len;
+    return @intCast(offset);
 }
-pub export fn utf8_to_all(arg_ses: [*c]struct_session, arg_in: [*c]u8, arg_out: [*c]u8, arg_size: c_int) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var in = arg_in;
-    _ = &in;
-    var out = arg_out;
-    _ = &out;
-    var size = arg_size;
-    _ = &size;
-    while (true) {
-        switch (ses.*.charset & ((((((((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 10)))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | (@as(c_int, 1) << @intCast(@as(c_int, 7)))) | (@as(c_int, 1) << @intCast(@as(c_int, 8)))) | (@as(c_int, 1) << @intCast(@as(c_int, 9)))) | (@as(c_int, 1) << @intCast(@as(c_int, 11))))) {
-            @as(c_int, 1) << @intCast(@as(c_int, 4)) => {
-                return utf8_to_big5(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 10)) => {
-                return utf8_to_cp1251(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 11)) => {
-                return utf8_to_cp949(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 6)) => {
-                return utf8_to_gbk1(in, out, size);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 5)) => {
-                return sprintf(out, "%s", in);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 7)) => {
-                return utf8_to_iso1(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 8)) => {
-                return utf8_to_iso2(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 9)) => {
-                return utf8_to_koi8(in, out);
-            },
-            else => {},
-        }
-        break;
+
+pub const struct_interval_type = extern struct {
+    head: c_int = 0,
+    tail: c_int = 0,
+    pub const boundless_binary_interval_search = __root.boundless_binary_interval_search;
+    pub const boundless_binary_interval_index_search = __root.boundless_binary_interval_index_search;
+    pub const linear_search = __root.linear_search;
+    pub const search = __root.boundless_binary_interval_search;
+};
+
+// The smallest line and prompt buffers passed by the client are BUFFER_SIZE.
+// Reserve the terminator and never stop in the middle of an encoded scalar.
+const max_text = BUFFER_SIZE - 1;
+
+fn appendScalar(out: [*]u8, offset: *usize, value: c_int) bool {
+    var buf: [5]u8 = undefined;
+    const size = encoding.encodeZ(value, &buf);
+    if (offset.* + size > max_text) return false;
+    @memcpy(out[offset.*..][0..size], buf[0..size]);
+    offset.* += size;
+    return true;
+}
+
+fn singleToUtf8(input: [*]const u8, output: [*]u8, table: ?*const [256]c_int) c_int {
+    var i: usize = 0;
+    var written: usize = 0;
+    while (input[i] != 0) : (i += 1) {
+        const value = if (table) |map| map[input[i]] else input[i];
+        if (!appendScalar(output, &written, value)) break;
     }
-    out.* = 0;
-    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("debug: utf8_to_all: unknown error"))))))), .{});
-    return 0;
+    output[written] = 0;
+    return @intCast(written);
 }
-pub export fn all_to_utf8(arg_ses: [*c]struct_session, arg_in: [*c]u8, arg_out: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var in = arg_in;
-    _ = &in;
-    var out = arg_out;
-    _ = &out;
-    while (true) {
-        switch (ses.*.charset & ((((((((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 10)))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 6)))) | (@as(c_int, 1) << @intCast(@as(c_int, 7)))) | (@as(c_int, 1) << @intCast(@as(c_int, 8)))) | (@as(c_int, 1) << @intCast(@as(c_int, 9)))) | (@as(c_int, 1) << @intCast(@as(c_int, 11))))) {
-            @as(c_int, 1) << @intCast(@as(c_int, 4)) => {
-                return big5_to_utf8(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 10)) => {
-                return cp1251_to_utf8(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 11)) => {
-                return cp949_to_utf8(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 5)) => {
-                return fansi_to_utf8(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 6)) => {
-                return gbk1_to_utf8(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 7)) => {
-                return iso1_to_utf8(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 8)) => {
-                return iso2_to_utf8(in, out);
-            },
-            @as(c_int, 1) << @intCast(@as(c_int, 9)) => {
-                return koi8_to_utf8(in, out);
-            },
-            else => {},
-        }
-        break;
-    }
-    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("debug: utf8_to_all: unknown error"))))))), .{});
-    return 0;
+
+pub export fn iso1_to_utf8(input: [*c]u8, output: [*c]u8) c_int {
+    return singleToUtf8(input, output, null);
 }
-pub export fn cp1251_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var index_1: c_int = undefined;
-    _ = &index_1;
+
+pub export fn cp1251_to_utf8(input: [*c]u8, output: [*c]u8) c_int {
     const static_local_cp1251 = struct {
         var cp1251: [256]c_int = [256]c_int{
             0,
@@ -9476,223 +8378,10 @@ pub export fn cp1251_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
             1103,
         };
     };
-    _ = &static_local_cp1251;
-    pti = @ptrCast(@alignCast(input));
-    pto = @ptrCast(@alignCast(output));
-    while (@as(c_int, pti.*) != 0) {
-        index_1 = static_local_cp1251.cp1251[pti.*];
-        if (index_1 < @as(c_int, 128)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(index_1)));
-        } else if (index_1 < @as(c_int, 4096)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 192) + @divTrunc(index_1, @as(c_int, 64)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 224) + @divTrunc(index_1, @as(c_int, 4096)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(index_1, @as(c_int, 64)), @as(c_int, 64)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        }
-        pti += 1;
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(output)))))), @sizeOf(u8)));
+    return singleToUtf8(input, output, &static_local_cp1251.cp1251);
 }
-pub const struct_interval_type = extern struct {
-    head: c_int = 0,
-    tail: c_int = 0,
-    pub const boundless_binary_interval_search = __root.boundless_binary_interval_search;
-    pub const boundless_binary_interval_index_search = __root.boundless_binary_interval_index_search;
-    pub const linear_search = __root.linear_search;
-    pub const search = __root.boundless_binary_interval_search;
-};
-pub export fn utf8_to_cp1251(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var size: c_int = undefined;
-    _ = &size;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var result: c_int = undefined;
-    _ = &result;
-    pti = input;
-    pto = output;
-    while (@as(c_int, pti.*) != 0) {
-        size = get_utf8_index(pti, &index_1);
-        if (size > @as(c_int, 1)) {
-            result = boundless_binary_interval_index_search(@ptrCast(@alignCast(&unicode_to_cp1251_table)), @bitCast(@as(c_uint, @truncate(@sizeOf(@TypeOf(unicode_to_cp1251_table)) / @sizeOf(struct_interval_type)))), index_1);
-            if (result != 0) {
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(result)));
-            } else {
-                tintin_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("<118>utf8_to_cp1251: did not find unicode index '0x%04x'"))))))), .{index_1});
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-            }
-            pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-        }
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(output))), @sizeOf(u8)));
-}
-pub export fn iso1_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    pti = @ptrCast(@alignCast(input));
-    pto = @ptrCast(@alignCast(output));
-    while (@as(c_int, pti.*) != 0) {
-        index_1 = pti.*;
-        if (index_1 < @as(c_int, 128)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(index_1)));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 192) + @divTrunc(index_1, @as(c_int, 64)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        }
-        pti += 1;
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(output)))))), @sizeOf(u8)));
-}
-pub export fn utf8_to_iso1(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var size: c_int = undefined;
-    _ = &size;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    pti = input;
-    pto = output;
-    while (@as(c_int, pti.*) != 0) {
-        size = get_utf8_index(pti, &index_1);
-        if (size > @as(c_int, 1)) {
-            if ((index_1 > @as(c_int, 127)) and (index_1 < @as(c_int, 255))) {
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(index_1)));
-            } else {
-                tintin_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("<118>utf8_to_iso1: did not find unicode index '0x%04x'"))))))), .{index_1});
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-            }
-            pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-        }
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(output))), @sizeOf(u8)));
-}
-pub export fn iso2_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var index_1: c_int = undefined;
-    _ = &index_1;
+
+pub export fn iso2_to_utf8(input: [*c]u8, output: [*c]u8) c_int {
     const static_local_iso2 = struct {
         var iso2: [256]c_int = [256]c_int{
             0,
@@ -9953,122 +8642,10 @@ pub export fn iso2_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
             729,
         };
     };
-    _ = &static_local_iso2;
-    pti = @ptrCast(@alignCast(input));
-    pto = @ptrCast(@alignCast(output));
-    while (@as(c_int, pti.*) != 0) {
-        index_1 = static_local_iso2.iso2[pti.*];
-        if (index_1 < @as(c_int, 128)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(index_1)));
-        } else if (index_1 < @as(c_int, 4096)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 192) + @divTrunc(index_1, @as(c_int, 64)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 224) + @divTrunc(index_1, @as(c_int, 4096)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(index_1, @as(c_int, 64)), @as(c_int, 64)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        }
-        pti += 1;
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(output)))))), @sizeOf(u8)));
+    return singleToUtf8(input, output, &static_local_iso2.iso2);
 }
-pub export fn utf8_to_iso2(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var size: c_int = undefined;
-    _ = &size;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var result: c_int = undefined;
-    _ = &result;
-    pti = input;
-    pto = output;
-    while (@as(c_int, pti.*) != 0) {
-        size = get_utf8_index(pti, &index_1);
-        if (size > @as(c_int, 1)) {
-            result = boundless_binary_interval_index_search(@ptrCast(@alignCast(&unicode_to_iso2_table)), @bitCast(@as(c_uint, @truncate(@sizeOf(@TypeOf(unicode_to_iso2_table)) / @sizeOf(struct_interval_type)))), index_1);
-            if (result != 0) {
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(result)));
-            } else {
-                tintin_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("<118>utf8_to_iso2: did not find unicode index '0x%04x'"))))))), .{index_1});
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-            }
-            pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-        }
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(output))), @sizeOf(u8)));
-}
-pub export fn koi8_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var index_1: c_int = undefined;
-    _ = &index_1;
+
+pub export fn koi8_to_utf8(input: [*c]u8, output: [*c]u8) c_int {
     const static_local_koi8 = struct {
         var koi8: [256]c_int = [256]c_int{
             0,
@@ -10329,122 +8906,10 @@ pub export fn koi8_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
             1066,
         };
     };
-    _ = &static_local_koi8;
-    pti = @ptrCast(@alignCast(input));
-    pto = @ptrCast(@alignCast(output));
-    while (@as(c_int, pti.*) != 0) {
-        index_1 = static_local_koi8.koi8[pti.*];
-        if (index_1 < @as(c_int, 128)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(index_1)));
-        } else if (index_1 < @as(c_int, 4096)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 192) + @divTrunc(index_1, @as(c_int, 64)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 224) + @divTrunc(index_1, @as(c_int, 4096)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(index_1, @as(c_int, 64)), @as(c_int, 64)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        }
-        pti += 1;
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(output)))))), @sizeOf(u8)));
+    return singleToUtf8(input, output, &static_local_koi8.koi8);
 }
-pub export fn utf8_to_koi8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var size: c_int = undefined;
-    _ = &size;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var result: c_int = undefined;
-    _ = &result;
-    pti = input;
-    pto = output;
-    while (@as(c_int, pti.*) != 0) {
-        size = get_utf8_index(pti, &index_1);
-        if (size > @as(c_int, 1)) {
-            result = boundless_binary_interval_index_search(@ptrCast(@alignCast(&unicode_to_koi8_table)), @bitCast(@as(c_uint, @truncate(@sizeOf(@TypeOf(unicode_to_koi8_table)) / @sizeOf(struct_interval_type)))), index_1);
-            if (result != 0) {
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(result)));
-            } else {
-                tintin_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("<118>utf8_to_koi8: did not find unicode index '0x%04x'"))))))), .{index_1});
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-            }
-            pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-        }
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(output))), @sizeOf(u8)));
-}
-pub export fn fansi_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var index_1: c_int = undefined;
-    _ = &index_1;
+
+pub export fn fansi_to_utf8(input: [*c]u8, output: [*c]u8) c_int {
     const static_local_fansi = struct {
         var fansi: [256]c_int = [256]c_int{
             0,
@@ -10705,659 +9170,187 @@ pub export fn fansi_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
             255,
         };
     };
-    _ = &static_local_fansi;
-    pti = @ptrCast(@alignCast(input));
-    pto = @ptrCast(@alignCast(output));
-    while (@as(c_int, pti.*) != 0) {
-        index_1 = static_local_fansi.fansi[pti.*];
-        if (index_1 < @as(c_int, 128)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(index_1)));
-        } else if (index_1 < @as(c_int, 4096)) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 192) + @divTrunc(index_1, @as(c_int, 64)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 224) + @divTrunc(index_1, @as(c_int, 4096)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(index_1, @as(c_int, 64)), @as(c_int, 64)))));
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(index_1, @as(c_int, 64)))));
-        }
-        pti += 1;
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(output)))))), @sizeOf(u8)));
+    return singleToUtf8(input, output, &static_local_fansi.fansi);
 }
-pub export fn is_euc_head(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var str = arg_str;
-    _ = &str;
-    var ptu: [*c]u8 = @ptrCast(@alignCast(str));
-    _ = &ptu;
-    if ((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) {
-        return 1;
-    }
-    return 0;
+
+pub export fn is_big5(str: [*c]u8) c_int {
+    return @intFromBool(encoding.legacyLead(str[0]) and
+        ((str[1] >= 0x40 and str[1] <= 0x7e) or (str[1] >= 0xa1 and str[1] <= 0xfe)));
 }
-pub export fn get_euc_size(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var str = arg_str;
-    _ = &str;
-    var ptu: [*c]u8 = @ptrCast(@alignCast(str));
-    _ = &ptu;
-    if ((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0) {
-        if (((((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) and (@as(c_int, ptu[@as(c_int, 1)]) >= @as(c_int, 64))) and ((@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 127)) or (@as(c_int, ptu[@as(c_int, 1)]) >= @as(c_int, 160)))) and (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 255))) {
-            return 2;
-        }
-        return 1;
+
+pub export fn is_gbk1(str: [*c]u8) c_int {
+    return @intFromBool(encoding.legacyLead(str[0]) and
+        str[1] >= 0x40 and str[1] <= 0xfe and str[1] != 0x7f);
+}
+
+pub export fn is_cp949(str: [*c]u8) c_int {
+    return @intFromBool(encoding.legacyLead(str[0]) and
+        ((str[1] >= 'A' and str[1] <= 'Z') or (str[1] >= 'a' and str[1] <= 'z') or encoding.legacyLead(str[1])));
+}
+
+// Parsers copy at least two bytes on a true result. A lone lead byte
+// must never cause them to consume the terminator or the next delimiter.
+pub export fn is_euc_head(ses: [*c]struct_session, str: [*c]u8) c_int {
+    return @intFromBool(get_euc_size(ses, str) > 1);
+}
+
+pub export fn get_euc_size(ses: [*c]struct_session, str: [*c]u8) c_int {
+    if (ses.*.charset & CHARSET_FLAG_BIG5 != 0) return 1 + is_big5(str);
+    if (ses.*.charset & CHARSET_FLAG_CP949 != 0) return 1 + is_cp949(str);
+    if (ses.*.charset & CHARSET_FLAG_GBK1 != 0) {
+        if (encoding.legacyLead(str[0]) and str[1] >= '0' and str[1] <= '9' and
+            encoding.legacyLead(str[2]) and str[3] >= '0' and str[3] <= '9') return 4;
+        return 1 + is_gbk1(str);
     }
-    if ((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 3)))) != 0) {
-        if ((((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) and (@as(c_int, ptu[@as(c_int, 1)]) > @as(c_int, 64))) and (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 255))) {
-            return 2;
-        }
-        return 1;
-    }
-    if ((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) {
-        if ((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) {
-            if ((@as(c_int, ptu[@as(c_int, 1)]) >= @as(c_int, 64)) and (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 255))) {
-                return 2;
-            }
-            if (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 48)) {
-                return 1;
-            }
-            if ((((@as(c_int, ptu[@as(c_int, 2)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 2)]) < @as(c_int, 255))) and (@as(c_int, ptu[@as(c_int, 3)]) >= @as(c_int, 48))) and (@as(c_int, ptu[@as(c_int, 3)]) < @as(c_int, 64))) {
-                return 4;
-            }
-            return 2;
-        }
-        return 1;
-    }
-    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("debug: unknown charset"))))))), .{});
     return 1;
 }
-pub export fn get_euc_width(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_width: [*c]c_int) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var str = arg_str;
-    _ = &str;
-    var width = arg_width;
-    _ = &width;
-    var ptu: [*c]u8 = @ptrCast(@alignCast(str));
-    _ = &ptu;
-    if ((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0) {
-        if (((((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) and (@as(c_int, ptu[@as(c_int, 1)]) >= @as(c_int, 64))) and ((@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 127)) or (@as(c_int, ptu[@as(c_int, 1)]) >= @as(c_int, 160)))) and (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 255))) {
-            width.* = 2;
-            return 2;
-        }
-        width.* = 1;
-        return 1;
-    }
-    if ((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 3)))) != 0) {
-        if ((((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) and (@as(c_int, ptu[@as(c_int, 1)]) > @as(c_int, 64))) and (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 255))) {
-            width.* = 2;
-            return 2;
-        }
-        width.* = 1;
-        return 1;
-    }
-    if ((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) {
-        if ((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) {
-            width.* = 2;
-            if ((@as(c_int, ptu[@as(c_int, 1)]) >= @as(c_int, 64)) and (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 255))) {
-                return 2;
-            }
-            if (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 48)) {
-                return 1;
-            }
-            if ((((@as(c_int, ptu[@as(c_int, 2)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 2)]) < @as(c_int, 255))) and (@as(c_int, ptu[@as(c_int, 3)]) >= @as(c_int, 48))) and (@as(c_int, ptu[@as(c_int, 3)]) < @as(c_int, 64))) {
-                return 4;
-            }
-            return 2;
-        }
-        width.* = 1;
-        return 1;
-    }
-    tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("debug: unknown charset"))))))), .{});
-    width.* = 1;
-    return 1;
+
+pub export fn get_euc_width(ses: [*c]struct_session, str: [*c]u8, width: [*c]c_int) c_int {
+    const size = get_euc_size(ses, str);
+    width.* = @min(size, 2);
+    return size;
 }
-pub export fn is_big5(arg_str: [*c]u8) c_int {
-    var str = arg_str;
-    _ = &str;
-    var ptu: [*c]u8 = @ptrCast(@alignCast(str));
-    _ = &ptu;
-    return @intFromBool((((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) and (@as(c_int, ptu[@as(c_int, 1)]) >= @as(c_int, 64))) and (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 255)));
+
+fn lookup16(keys: []u16, values: []const u16, key: u21) ?u16 {
+    // A supplementary character must not alias a BMP entry with the same low bits.
+    if (key > 0xffff) return null;
+    const pos = boundless_binary_index_search16(keys.ptr, @intCast(keys.len), @intCast(key));
+    return if (pos < 0) null else values[@intCast(pos)];
 }
-pub export fn big5_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var val: c_int = undefined;
-    _ = &val;
-    pti = @ptrCast(@alignCast(input));
-    pto = @ptrCast(@alignCast(output));
-    while (@as(c_int, pti.*) != 0) {
-        if (is_big5(@ptrCast(@alignCast(pti))) != 0) {
-            index_1 = boundless_binary_index_search16(@ptrCast(@alignCast(&big5_to_unicode_keys)), @truncate(@sizeOf(@TypeOf(big5_to_unicode_keys)) / @sizeOf(c_ushort)), @bitCast(@as(c_short, @truncate((@as(c_int, @as(c_ushort, pti[@as(c_int, 0)])) * @as(c_int, 256)) + @as(c_int, pti[@as(c_int, 1)])))));
-            if (index_1 >= @as(c_int, 0)) {
-                val = big5_to_unicode_vals[@bitCast(@as(isize, @intCast(index_1)))];
-                if (index_1 < @as(c_int, 128)) {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(val)));
-                } else if (val < @as(c_int, 4096)) {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 192) + @divTrunc(val, @as(c_int, 64)))));
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(val, @as(c_int, 64)))));
-                } else {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 224) + @divTrunc(val, @as(c_int, 4096)))));
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(val, @as(c_int, 64)), @as(c_int, 64)))));
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(val, @as(c_int, 64)))));
-                }
-                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-            } else {
-                tintin_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("<118>big5_to_utf8: did not find big5 index '0x%02x%02x'"))))))), .{pti[@as(c_int, 0)], pti[@as(c_int, 1)]});
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-            }
+
+fn doubleToUtf8(input: [*c]u8, output: [*c]u8, comptime is_pair: anytype, keys: []u16, values: []const u16) c_int {
+    var i: usize = 0;
+    var written: usize = 0;
+    while (input[i] != 0) {
+        const pair = is_pair(input + i) != 0;
+        const value: c_int = if (pair)
+            lookup16(keys, values, @as(u16, input[i]) << 8 | input[i + 1]) orelse 0xfffd
+        else if (input[i] < 128)
+            input[i]
+        else if (is_pair == is_gbk1 and input[i] == 0x80)
+            0x20ac
+        else
+            0xfffd;
+        if (!appendScalar(output, &written, value)) break;
+        i += if (pair) @as(usize, 2) else 1;
+    }
+    output[written] = 0;
+    return @intCast(written);
+}
+
+pub export fn big5_to_utf8(input: [*c]u8, output: [*c]u8) c_int {
+    return doubleToUtf8(input, output, is_big5, &big5_to_unicode_keys, &big5_to_unicode_vals);
+}
+
+pub export fn gbk1_to_utf8(input: [*c]u8, output: [*c]u8) c_int {
+    return doubleToUtf8(input, output, is_gbk1, &gbk1_to_unicode_keys, &gbk1_to_unicode_vals);
+}
+
+pub export fn cp949_to_utf8(input: [*c]u8, output: [*c]u8) c_int {
+    return doubleToUtf8(input, output, is_cp949, &cp949_to_unicode_keys, &cp949_to_unicode_vals);
+}
+
+pub export fn all_to_utf8(ses: [*c]struct_session, input: [*c]u8, output: [*c]u8) c_int {
+    return switch (ses.*.charset & CHARSET_FLAG_ALL_TOUTF8) {
+        CHARSET_FLAG_CP1251TOUTF8 => cp1251_to_utf8(input, output),
+        CHARSET_FLAG_ISO1TOUTF8 => iso1_to_utf8(input, output),
+        CHARSET_FLAG_ISO2TOUTF8 => iso2_to_utf8(input, output),
+        CHARSET_FLAG_KOI8TOUTF8 => koi8_to_utf8(input, output),
+        CHARSET_FLAG_FANSITOUTF8 => fansi_to_utf8(input, output),
+        CHARSET_FLAG_BIG5TOUTF8 => big5_to_utf8(input, output),
+        CHARSET_FLAG_GBK1TOUTF8 => gbk1_to_utf8(input, output),
+        CHARSET_FLAG_CP949TOUTF8 => cp949_to_utf8(input, output),
+        else => {
+            output[0] = 0;
+            return 0;
+        },
+    };
+}
+
+fn lookupByte(table: []struct_interval_type, value: u21) ?u16 {
+    const byte = boundless_binary_interval_index_search(table.ptr, @intCast(table.len), value);
+    return if (byte == 0) null else @intCast(byte);
+}
+
+fn legacyCode(charset: c_int, value: u21) ?u16 {
+    return switch (charset) {
+        CHARSET_FLAG_ISO1TOUTF8 => if (value <= 255) @intCast(value) else null,
+        CHARSET_FLAG_CP1251TOUTF8 => lookupByte(&unicode_to_cp1251_table, value),
+        CHARSET_FLAG_ISO2TOUTF8 => lookupByte(&unicode_to_iso2_table, value),
+        CHARSET_FLAG_KOI8TOUTF8 => lookupByte(&unicode_to_koi8_table, value),
+        CHARSET_FLAG_BIG5TOUTF8 => lookup16(&unicode_to_big5_keys, &unicode_to_big5_vals, value),
+        CHARSET_FLAG_GBK1TOUTF8 => lookup16(&unicode_to_gbk1_keys, &unicode_to_gbk1_vals, value),
+        CHARSET_FLAG_CP949TOUTF8 => lookup16(&unicode_to_cp949_keys, &unicode_to_cp949_vals, value),
+        else => null,
+    };
+}
+
+// The network API supplies an input byte count. Never read a continuation
+// past it, even if the backing buffer contains another complete character.
+fn toLegacy(charset: c_int, input: [*c]u8, output: [*c]u8, limit: usize) c_int {
+    const double_byte = charset & (CHARSET_FLAG_BIG5TOUTF8 | CHARSET_FLAG_GBK1TOUTF8 | CHARSET_FLAG_CP949TOUTF8) != 0;
+    var i: usize = 0;
+    var written: usize = 0;
+    while (i < limit and input[i] != 0) {
+        // FANSI only converts incoming text.
+        if (charset == CHARSET_FLAG_FANSITOUTF8) {
+            output[written] = input[i];
+            written += 1;
+            i += 1;
+            continue;
+        }
+        const ch = encoding.decode(input + i, limit - i);
+        if (ch.size == 1) {
+            output[written] = input[i];
+            written += 1;
         } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-        }
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(output)))))), @sizeOf(u8)));
-}
-pub export fn utf8_to_big5(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var size: c_int = undefined;
-    _ = &size;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var result: c_int = undefined;
-    _ = &result;
-    pti = input;
-    pto = output;
-    while (@as(c_int, pti.*) != 0) {
-        size = get_utf8_index(pti, &index_1);
-        if (size > @as(c_int, 1)) {
-            result = boundless_binary_index_search16(@ptrCast(@alignCast(&unicode_to_big5_keys)), @truncate(@sizeOf(@TypeOf(unicode_to_big5_keys)) / @sizeOf(c_ushort)), @bitCast(@as(c_short, @truncate(index_1))));
-            if (result >= @as(c_int, 0)) {
-                index_1 = unicode_to_big5_vals[@bitCast(@as(isize, @intCast(result)))];
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(@divTrunc(index_1, @as(c_int, 256)))));
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(__helpers.signedRemainder(index_1, @as(c_int, 256)))));
-            } else {
-                tintin_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("<118>utf8_to_big5: did not find unicode index '0x%04x'"))))))), .{index_1});
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
+            const code = legacyCode(charset, ch.value) orelse if (double_byte) @as(u16, 0x3f3f) else '?';
+            if (code > 0xff) {
+                output[written] = @intCast(code >> 8);
+                written += 1;
             }
-            pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
+            output[written] = @truncate(code);
+            written += 1;
         }
+        i += ch.size;
     }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(output))), @sizeOf(u8)));
+    output[written] = 0;
+    return @intCast(written);
 }
-pub export fn is_gbk1(arg_str: [*c]u8) c_int {
-    var str = arg_str;
-    _ = &str;
-    var ptu: [*c]u8 = @ptrCast(@alignCast(str));
-    _ = &ptu;
-    return @intFromBool((((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) and (@as(c_int, ptu[@as(c_int, 1)]) > @as(c_int, 64))) and (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 255)));
+
+pub export fn utf8_to_all(ses: [*c]struct_session, input: [*c]u8, output: [*c]u8, size: c_int) c_int {
+    const charset = ses.*.charset & CHARSET_FLAG_ALL_TOUTF8;
+    return toLegacy(charset, input, output, @intCast(@min(max_text, @max(0, size))));
 }
-pub export fn gbk1_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var val: c_int = undefined;
-    _ = &val;
-    pti = @ptrCast(@alignCast(input));
-    pto = @ptrCast(@alignCast(output));
-    while (@as(c_int, pti.*) != 0) {
-        if (is_gbk1(@ptrCast(@alignCast(pti))) != 0) {
-            index_1 = boundless_binary_index_search16(@ptrCast(@alignCast(&gbk1_to_unicode_keys)), @truncate(@sizeOf(@TypeOf(gbk1_to_unicode_keys)) / @sizeOf(c_ushort)), @bitCast(@as(c_short, @truncate((@as(c_int, @as(c_ushort, pti[@as(c_int, 0)])) * @as(c_int, 256)) + @as(c_int, pti[@as(c_int, 1)])))));
-            if (index_1 >= @as(c_int, 0)) {
-                val = gbk1_to_unicode_vals[@bitCast(@as(isize, @intCast(index_1)))];
-                if (val < @as(c_int, 128)) {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(val)));
-                } else if (val < @as(c_int, 4096)) {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 192) + @divTrunc(val, @as(c_int, 64)))));
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(val, @as(c_int, 64)))));
-                } else {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 224) + @divTrunc(val, @as(c_int, 4096)))));
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(val, @as(c_int, 64)), @as(c_int, 64)))));
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(val, @as(c_int, 64)))));
-                }
-                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-            } else {
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-            }
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-        }
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(output)))))), @sizeOf(u8)));
+
+pub export fn utf8_to_cp1251(input: [*c]u8, output: [*c]u8) c_int {
+    return toLegacy(CHARSET_FLAG_CP1251TOUTF8, input, output, max_text);
 }
-pub export fn utf8_to_gbk1(arg_input: [*c]u8, arg_output: [*c]u8, arg_length: c_int) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var length = arg_length;
-    _ = &length;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var size: c_int = undefined;
-    _ = &size;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var result: c_int = undefined;
-    _ = &result;
-    pti = input;
-    pto = output;
-    while (length != 0) {
-        size = get_utf8_index(pti, &index_1);
-        if (size > @as(c_int, 1)) {
-            result = boundless_binary_index_search16(@ptrCast(@alignCast(&unicode_to_gbk1_keys)), @truncate(@sizeOf(@TypeOf(unicode_to_gbk1_keys)) / @sizeOf(c_ushort)), @bitCast(@as(c_short, @truncate(index_1))));
-            if (result >= @as(c_int, 0)) {
-                index_1 = unicode_to_gbk1_vals[@bitCast(@as(isize, @intCast(result)))];
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(@divTrunc(index_1, @as(c_int, 256)))));
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(__helpers.signedRemainder(index_1, @as(c_int, 256)))));
-            } else {
-                tintin_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("<118>utf8_to_gbk1: did not find unicode index '0x%04x'"))))))), .{index_1});
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-            }
-            pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-        }
-        length -= size;
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(output))), @sizeOf(u8)));
+
+pub export fn utf8_to_iso1(input: [*c]u8, output: [*c]u8) c_int {
+    return toLegacy(CHARSET_FLAG_ISO1TOUTF8, input, output, max_text);
 }
-pub export fn is_cp949(arg_str: [*c]u8) c_int {
-    var str = arg_str;
-    _ = &str;
-    var ptu: [*c]u8 = @ptrCast(@alignCast(str));
-    _ = &ptu;
-    return @intFromBool((((@as(c_int, ptu[@as(c_int, 0)]) > @as(c_int, 128)) and (@as(c_int, ptu[@as(c_int, 0)]) < @as(c_int, 255))) and (@as(c_int, ptu[@as(c_int, 1)]) > @as(c_int, 64))) and (@as(c_int, ptu[@as(c_int, 1)]) < @as(c_int, 255)));
+
+pub export fn utf8_to_iso2(input: [*c]u8, output: [*c]u8) c_int {
+    return toLegacy(CHARSET_FLAG_ISO2TOUTF8, input, output, max_text);
 }
-pub export fn cp949_to_utf8(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var val: c_int = undefined;
-    _ = &val;
-    pti = @ptrCast(@alignCast(input));
-    pto = @ptrCast(@alignCast(output));
-    while (@as(c_int, pti.*) != 0) {
-        if (is_cp949(@ptrCast(@alignCast(pti))) != 0) {
-            index_1 = boundless_binary_index_search16(@ptrCast(@alignCast(&cp949_to_unicode_keys)), @truncate(@sizeOf(@TypeOf(cp949_to_unicode_keys)) / @sizeOf(c_ushort)), @bitCast(@as(c_short, @truncate((@as(c_int, @as(c_ushort, pti[@as(c_int, 0)])) * @as(c_int, 256)) + @as(c_int, pti[@as(c_int, 1)])))));
-            if (index_1 >= @as(c_int, 0)) {
-                val = cp949_to_unicode_vals[@bitCast(@as(isize, @intCast(index_1)))];
-                if (val < @as(c_int, 128)) {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(val)));
-                } else if (val < @as(c_int, 4096)) {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 192) + @divTrunc(val, @as(c_int, 64)))));
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(val, @as(c_int, 64)))));
-                } else {
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 224) + @divTrunc(val, @as(c_int, 4096)))));
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(@divTrunc(val, @as(c_int, 64)), @as(c_int, 64)))));
-                    (blk: {
-                        const ref = &pto;
-                        const tmp = ref.*;
-                        ref.* += 1;
-                        break :blk tmp;
-                    }).* = @bitCast(@as(i8, @truncate(@as(c_int, 128) + __helpers.signedRemainder(val, @as(c_int, 64)))));
-                }
-                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-            } else {
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-                pti += @as(usize, @bitCast(@as(isize, @intCast(2))));
-            }
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-        }
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(@as([*c]u8, @ptrCast(@alignCast(output)))))), @sizeOf(u8)));
+
+pub export fn utf8_to_koi8(input: [*c]u8, output: [*c]u8) c_int {
+    return toLegacy(CHARSET_FLAG_KOI8TOUTF8, input, output, max_text);
 }
-pub export fn utf8_to_cp949(arg_input: [*c]u8, arg_output: [*c]u8) c_int {
-    var input = arg_input;
-    _ = &input;
-    var output = arg_output;
-    _ = &output;
-    var pti: [*c]u8 = undefined;
-    _ = &pti;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var size: c_int = undefined;
-    _ = &size;
-    var index_1: c_int = undefined;
-    _ = &index_1;
-    var result: c_int = undefined;
-    _ = &result;
-    pti = input;
-    pto = output;
-    while (@as(c_int, pti.*) != 0) {
-        size = get_utf8_index(pti, &index_1);
-        if (size > @as(c_int, 1)) {
-            result = boundless_binary_index_search16(@ptrCast(@alignCast(&unicode_to_cp949_keys)), @truncate(@sizeOf(@TypeOf(unicode_to_cp949_keys)) / @sizeOf(c_ushort)), @bitCast(@as(c_short, @truncate(index_1))));
-            if (result >= @as(c_int, 0)) {
-                index_1 = unicode_to_cp949_vals[@bitCast(@as(isize, @intCast(result)))];
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(@divTrunc(index_1, @as(c_int, 256)))));
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = @bitCast(@as(i8, @truncate(__helpers.signedRemainder(index_1, @as(c_int, 256)))));
-            } else {
-                tintin_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("<118>utf8_to_cp949: did not find unicode index '0x%04x'"))))))), .{index_1});
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-                (blk: {
-                    const ref = &pto;
-                    const tmp = ref.*;
-                    ref.* += 1;
-                    break :blk tmp;
-                }).* = '?';
-            }
-            pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
-        } else {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = (blk: {
-                const ref = &pti;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).*;
-        }
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(output))), @sizeOf(u8)));
+
+pub export fn utf8_to_big5(input: [*c]u8, output: [*c]u8) c_int {
+    return toLegacy(CHARSET_FLAG_BIG5TOUTF8, input, output, max_text);
 }
+
+pub export fn utf8_to_gbk1(input: [*c]u8, output: [*c]u8, length: c_int) c_int {
+    return toLegacy(CHARSET_FLAG_GBK1TOUTF8, input, output, @intCast(@min(max_text, @max(0, length))));
+}
+
+pub export fn utf8_to_cp949(input: [*c]u8, output: [*c]u8) c_int {
+    return toLegacy(CHARSET_FLAG_CP949TOUTF8, input, output, max_text);
+}
+
 pub extern fn do_replace(ses: [*c]struct_session, arg: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8, arg4: [*c]u8) [*c]struct_session;
 pub extern fn get_variable_def(ses: [*c]struct_session, @"var": [*c]u8, def: [*c]u8) [*c]u8;
 pub extern fn valid_variable(ses: [*c]struct_session, arg: [*c]u8) c_int;

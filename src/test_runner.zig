@@ -50,3 +50,7 @@ test "shared struct layouts agree with tintin.h" {
 test "client version matches tintin.h" {
     try std.testing.expectEqualStrings(std.mem.sliceTo(header.CLIENT_VERSION, 0), @import("main.zig").CLIENT_VERSION);
 }
+
+test {
+    _ = @import("encoding_test.zig");
+}
