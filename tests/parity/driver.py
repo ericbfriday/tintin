@@ -43,6 +43,15 @@ def json_bytes(value):
     return (json.dumps(value, sort_keys=True, indent=2) + "\n").encode()
 
 
+def fixture_bytes(value):
+    """Text defaults to UTF-8. Hex preserves arbitrary bytes across JSON replay."""
+    if isinstance(value, str):
+        return value.encode()
+    if isinstance(value, dict) and value.keys() == {"hex"}:
+        return bytes.fromhex(value["hex"])
+    raise ValueError("expected text or a single hex field")
+
+
 def snapshot(root):
     """Record names, kinds, permission bits, and file data without following links."""
     manifest, files = {}, {}
@@ -167,14 +176,18 @@ class Driver:
         self.selector.register(peer, selectors.EVENT_READ, stream)
         return peer
 
-    def until(self, stream, token, process):
-        while token not in self.out.streams[stream]:
+    def until(self, stream, token, process, start):
+        # A repeated acknowledgement must come from a new part of the stream.
+        data = self.out.streams[stream]
+        while (index := data.find(token, start)) < 0:
             if process.poll() is not None:
                 self.pump(0)
-                if token not in self.out.streams[stream]:
+                index = data.find(token, start)
+                if index < 0:
                     raise DriverError(f"process exited before {stream} checkpoint {token!r}")
                 break
             self.pump(0.05)
+        return index + len(token)
 
     def write(self, fd, stream, data):
         while data:
@@ -288,12 +301,13 @@ def terminal_view(data, dimensions):
 
 def run_steps(case, driver, process, tty, peer):
     dimensions = []
+    consumed = {}
     for step in case.get("steps", []):
         action, operand = step
         driver.out.trace.append(step)
         if action == "ready":
             stream, token = operand
-            driver.until(stream, bytes.fromhex(token), process)
+            consumed[stream] = driver.until(stream, bytes.fromhex(token), process, consumed.get(stream, 0))
         elif action == "send":
             driver.write(peer.fileno(), "server-to-client", bytes.fromhex(operand))
         elif action == "eof":
@@ -309,7 +323,9 @@ def run_steps(case, driver, process, tty, peer):
             name, token = operand
             data = driver.out.streams["terminal"]
             boundary = bytes.fromhex(token)
-            end = data.index(boundary) + len(boundary)
+            end = consumed.get("terminal", 0)
+            if not data[:end].endswith(boundary):
+                raise DriverError(f"screen {name} does not match the last terminal checkpoint")
             driver.out.checkpoints[name] = terminal_view(data[:end], dimensions)
             driver.out.checkpoints[name]["kernel_size"] = list(struct.unpack(
                 "HHHH", fcntl.ioctl(tty, termios.TIOCGWINSZ, bytes(8)))[:2])
@@ -334,7 +350,7 @@ def execute(case, binary, *, sanitized=False):
         for name, value in case.get("files", {}).items():
             path = work / safe_path(name)
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(value, encoding="utf-8")
+            path.write_bytes(fixture_bytes(value))
         selector = stack.enter_context(selectors.DefaultSelector())
         driver = Driver(selector, out, min(15, case.get("timeout", 6)))
         listener = peer = tty = None

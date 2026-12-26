@@ -9,10 +9,11 @@ import re
 import subprocess
 
 from build_reference import REFERENCE, ROOT
-from cases import all_cases
+from cases import RAW_SAMPLES, WIRE_SAMPLES, all_cases
 
 TABLES = {
     "command": ("command.c", "command_table", "Command variants, invalid inputs, and interactions need cases."),
+    "charset": ("tables.c", "charset_table", "Character repertoire, malformed input and mode changes need broader cases."),
     "config": ("config.c", "config_table", "Option values, defaults, and transitions need cases."),
     "event": ("tables.c", "event_table", "Triggers, arguments, ordering, and lifecycle need cases."),
     "telopt": ("tables.c", "telopt_table", "Option support, direction, and negotiation state need cases."),
@@ -77,7 +78,9 @@ LINKS = {
     "command:cat": ["nest-queries"], "command:class": ["class-destroy-event"],
     "command:config": ["pty-edit-history-resize"], "command:delay": ["variadic-test", "script-delay-name"],
     "command:end": ["smoke-test"], "command:event": ["event-chunk10-test", "class-destroy-event"],
-    "command:format": ["math-format-test", "string-regression", "script-math-format"], "command:gag": ["trigger-mask-test"],
+    "command:format": ["math-format-test", "string-regression", "script-math-format", "encoding-columns",
+                       "encoding-escapes", "encoding-seed-23"],
+    "command:gag": ["trigger-mask-test"],
     "command:highlight": ["trigger-mask-test", "script-highlight-case"],
     "command:if": ["math-format-test", "script-branches"],
     "command:line": ["ignore-flush-test", "log-failed-open-recovery"],
@@ -97,7 +100,13 @@ LINKS = {
     "command:unvariable": ["variable-save-reload", "script-unset-empty", "script-key-order"],
     "command:variable": ["nest-queries", "list-variable-test", "script-nested-keys", "script-key-order"],
     "command:write": ["variable-save-reload"],
-    "config:CHARSET": ["pty-edit-history-resize"],
+    "config:CHARSET": ["pty-edit-history-resize", "encoding-columns", "encoding-read-big5",
+                       "encoding-wire-gbk1toutf8"],
+    **{f"charset:{name}": [f"encoding-read-{name.lower()}"] for name in RAW_SAMPLES},
+    **{f"charset:{name}": [f"encoding-wire-{name.lower()}"] for name in WIRE_SAMPLES},
+    "cursor:BACKWARD": ["encoding-pty-wide"],
+    "cursor:BACKSPACE": ["pty-edit-history-resize"],
+    "cursor:HISTORY PREV": ["pty-edit-history-resize"],
     "event:CLASS DESTROYED": ["class-destroy-event"], "event:PROGRAM START": ["variadic-test"],
     "event:SESSION DISCONNECTED": ["tcp-immediate-eof"], "event:SCREEN RESIZE": ["pty-edit-history-resize"],
     "command:undelay": ["timer-cancel"], "command:test": ["validator-local"],
@@ -113,7 +122,7 @@ LINKS = {
     "telcmd:DO": ["mccp2-stream"],
     "class:OPEN": ["class-destroy-event"], "class:KILL": ["class-destroy-event"],
     "list:ADD": ["list-variable-test", "list-seed-23"], "list:DELETE": ["list-seed-23", "script-list-mutate"],
-    "list:TABULATE": ["list-variable-test"], "list:TOKENIZE": ["list-test"],
+    "list:TABULATE": ["list-variable-test"], "list:TOKENIZE": ["list-test", "encoding-seed-23", "encoding-read-gb18030"],
     "list:INSERT": ["script-list-order", "script-list-mutate", "script-invalid-index"],
     "list:CREATE": ["script-list-order"],
     "list:SET": ["script-list-order", "script-list-mutate", "script-invalid-index", "script-calls-seed-23"],
@@ -136,11 +145,13 @@ MANIFEST = {
         "Capture budget and broader matching state combinations need boundary cases."),
     3: (["trigger-mask-test", "script-alias-priority", "script-alias-bounds"],
         "Priority ties, recursive matches, and edits during callbacks need cases."),
-    4: (["mccp2-stream", "mccp2-inline-tail", "mccp4-exact-fill"], "Server, additional encodings and exact parser chunks need cases."),
+    4: (["mccp2-stream", "mccp2-inline-tail", "mccp4-exact-fill", "encoding-wire-big5toutf8"],
+        "Server, additional character combinations and exact parser chunks need cases."),
     5: (["ignore-flush-test", "log-failed-open-recovery"], "Log mode and timing combinations need cases."),
     6: (["parse-test", "parser-malformed", "script-unknown", "script-read-multiline", "script-alias-recursion"],
         "Deeper recursion, substitution limits and prompt timing need cases."),
-    7: (["vt102-test", "pty-edit-history-resize"], "Screen modes, Unicode rendering, mouse, and OSC need cases."),
+    7: (["vt102-test", "pty-edit-history-resize", "encoding-pty-wide"],
+        "Screen modes, additional Unicode rendering, mouse, and OSC need cases."),
     8: (["mapper-save-reload"], "Lifecycle repetition, sanitizers, and malformed inputs need broader cases."),
     9: (["banner-suppressed"], "Help examples, banner variants, and validator parity need more evidence."),
     10: (["chat-transfer", "chat-cancel", "nest-queries", "class-destroy-event", "event-chunk10-test", "list-variable-test"],

@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from cases import all_cases, fixture, generated_case, script_fixture
-from driver import DriverError, Observation, execute, safe_path, snapshot
+from cases import all_cases, fixture, generated_case, script_fixture, steps_for_ready
+from driver import DriverError, Observation, execute, fixture_bytes, safe_path, snapshot
 from run import Binary, classify, normalized, read_binary, shrink, violations
 
 
@@ -24,6 +24,62 @@ class RunnerTests(unittest.TestCase):
         path.write_text("#!" + sys.executable + "\n" + code)
         path.chmod(0o700)
         return path
+
+    def test_binary_file_replay_and_exact_snapshot(self):
+        client = self.client("""from pathlib import Path
+Path("out").write_bytes(Path("raw").read_bytes())
+print("PARITY_DONE")
+""")
+        data = {"hex": "00ff81c0800d0a"}
+        case = fixture("binary", "original", files={"raw": data}, file_bytes={"work/out": data},
+                       exact_files=True)
+        result = execute(json.loads(json.dumps(case)), client)
+        self.assertEqual(result.files["work/out"], b"\0\xff\x81\xc0\x80\r\n")
+        self.assertEqual(violations(case, result), [])
+        result.files["work/raw"] = b"changed"
+        result.files["work/out"] = b""
+        self.assertCountEqual(violations(case, result),
+                              ["incorrect file bytes: work/raw", "incorrect file bytes: work/out"])
+        for invalid in ({"hex": "f"}, {"hex": "gg"}, {"hex": "ff", "extra": "data"}, 42):
+            with self.assertRaises(ValueError):
+                fixture_bytes(invalid)
+
+    def test_repeated_acknowledgements_consume_new_bytes(self):
+        client = self.client("""import socket
+from pathlib import Path
+with socket.create_connection(('127.0.0.1', int(Path('case.tin').read_text()))) as peer:
+    peer.sendall(b'ACK')
+print('PARITY_DONE')
+""")
+        ready = steps_for_ready("client-to-server", b"ACK")
+        case = fixture("two-acks", "@PORT@", driver="tcp", steps=[ready, ready])
+        outcome = execute(case, client)
+        self.assertEqual(outcome.streams["client-to-server"], b"ACK")
+        self.assertIn("process exited before client-to-server checkpoint", outcome.error)
+        self.assertFalse(outcome.timed_out)
+
+    def test_encoding_selection_and_model(self):
+        for nightly, count in ((False, 25), (True, 56)):
+            cases = [case for case in all_cases(nightly) if case["suite"] == "encoding"]
+            self.assertEqual(len({case["id"] for case in cases}), count)
+            self.assertFalse(any("audit_only" in case for case in cases))
+            for case in cases:
+                if case["driver"] == "tcp":
+                    self.assertTrue(case["client-to-server"]["hex"])
+                    self.assertIn("work/echo.log", case["file_bytes"])
+                elif case["driver"] == "headless":
+                    self.assertTrue(case["exact_files"])
+                    self.assertEqual(case["stdout"].count("PARITY_DONE"), 1)
+                    self.assertEqual(case["stderr"], "")
+                else:
+                    self.assertTrue(case["screen_cells"])
+        operations = ["é", "中", "\u0301", "😀"]
+        case = generated_case("model", 1, operations, "encoding")
+        self.assertIn("MODEL[2]=[é中\u0301][3][3:769:301]", case["stdout"])
+        self.assertIn("MODEL[3]=[é中\u0301😀][4][5:128512:1F600]", case["stdout"])
+        reduced = generated_case("model", 1, operations[1:], "encoding")
+        self.assertIn("MODEL[2]=[中\u0301😀][3][4:128512:1F600]", reduced["stdout"])
+        self.assertEqual(reduced["suite"], "encoding")
 
     def test_capture_and_isolation(self):
         client = self.client("""import os, sys

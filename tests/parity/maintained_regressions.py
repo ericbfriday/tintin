@@ -10,7 +10,7 @@ from pathlib import Path
 from compression import zstd
 import zlib
 
-from cases import all_cases, fixture, DONE, steps_for_ready
+from cases import DONE, TESTS, all_cases, fixture, script_fixture, steps_for_ready, wire_fixture
 from run import read_binary, run_case
 
 SEVEN = {
@@ -19,7 +19,39 @@ SEVEN = {
 }
 
 
+def encoding_regressions():
+    # The pinned client cannot provide the oracle for these corrected paths.
+    script = (TESTS / "encoding_test.tin").read_text(encoding="utf-8").rstrip()
+    if not script.endswith("\n#end"):
+        raise ValueError("expected final #end in encoding_test.tin")
+    yield script_fixture("encoding-corrected-format", script.removesuffix("\n#end"), [
+        "ESCAPES:é|\u0800|\u0fff|€|😀|🙂", "INVALID:�|�|�", "TOKENS:4:é:界:😀",
+        "VALUES:é:\u0800:😀:233:128512", "RANGE:�:�:�:�", "REVERSE:e\u0301😀界éA",
+    ], suite="encoding")
+    for charset in ("BIG5TOUTF8", "CP949TOUTF8", "GBK1TOUTF8"):
+        case = wire_fixture(charset, b"\x81!\x81", "�!�", b"??!??")
+        case["id"] += "-malformed"
+        yield case
+    for charset, raw, text in (("BIG5TOUTF8", b"\x81@", "\ueeb8"),
+                               ("GBK1TOUTF8", b"\x81@\x80", "丂€")):
+        case = wire_fixture(charset, raw, text, raw)
+        case["id"] += "-boundary"
+        yield case
+
+    # Each malformed byte occupies one token. The following valid character
+    # and the final delimiter must survive the read and the log write.
+    for name, raw in (("overlong", b"\xc0\xaf"), ("surrogate", b"\xed\xa0\x80"),
+                      ("out-of-range", b"\xf4\x90\x80\x80"), ("truncated", b"\xf0\x9f")):
+        source = b"#list ch tokenize {" + raw + "界!}\n#line log {tokens.log} {&ch[]:$ch[]}\n".encode()
+        tokens = b"".join(b"{" + bytes([byte]) + b"}" for byte in raw)
+        expected = str(len(raw) + 2).encode() + b":" + tokens + "{界}{!}\n".encode()
+        yield script_fixture("encoding-read-" + name, "#config {charset} {UTF-8}\n#read {raw.tin}", [],
+                             suite="encoding", files={"raw.tin": {"hex": source.hex()}},
+                             file_bytes={"work/tokens.log": {"hex": expected.hex()}})
+
+
 def regressions():
+    yield from encoding_regressions()
     originals = {case["id"]: case for case in all_cases() if case["id"] in SEVEN}
     yield from originals.values()
     for command in ("log", "logverbatim"):

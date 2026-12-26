@@ -1,8 +1,38 @@
 # Behavioral parity execution report
 
-**2026-12-23 · Linux x86_64 · All 131 PR gate cases passed.** The [script suite](script-parity-results.md) passed 116/116 in every nightly script comparison. Full release qualification still fails on the same seven upstream cases.
+**2026-12-26 · Linux x86_64 · All 156 PR gate cases passed locally.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Encoding coverage
+
+The [encoding suite](../../tests/parity/README.md#compare-text-encodings) adds
+25 gate cases and 56 nightly cases. All 138 previous default fixtures and
+247 previous nightly fixtures retained their inputs and expectations. The
+inventory now includes all 18 charset names and aliases from the pinned C
+table. Across all categories, 141 entries have partial coverage and 897 are
+gaps. The fixtures sample each charset and do not establish full repertoire
+coverage.
+
+The local run used Zig 0.17.1 Debug at `a1cecca`, Python 3.14.10, pyte 0.8.2
+and pinned C `f640973`. Each strict comparison used two attempts per side.
+All 56 encoding cases also passed against the ASan/UBSan reference. There
+were no new exclusions, approved divergences, skips or unstable cases.
+
+| Comparison | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C vs Zig | 156 | 0 | 0 |
+| Nightly, Zig self | 303 | 0 | 0 |
+| Nightly, C self | 296 | 5 | 2 |
+| Nightly, C vs Zig | 296 | 5 | 2 |
+
+All 37 harness tests and 46 maintained-client cases passed. The latter
+include ten encoding regressions that use independent expectations for
+corrected behavior. Saved fixtures replayed successfully for a partitioned
+TCP exchange, raw GB18030 file, wide-character terminal edit, generated
+Unicode sequence and malformed UTF-8 input. The local artifacts are under
+`zig-out/encoding-parity.Lciz2NtH/`. Hosted CI and macOS were not verified
+for this run.
 
 ## Zig compatibility and runtime checks
 

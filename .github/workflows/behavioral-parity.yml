@@ -43,6 +43,8 @@ jobs:
           zig build -j4
           zig build test -j4
           python3 -m unittest discover -s tests/parity -v
+          python3 tests/parity/run.py --suite encoding --strict --repeat 2 --zig-optimization Debug \
+            --reference zig-out/bin/tt++ --candidate zig-out/bin/tt++ --artifacts evidence/encoding
           timeout -k 5 240 python3 tests/parity/maintained_regressions.py --binary zig-out/bin/tt++ --artifacts evidence/maintained-regressions
       - name: Retain results
         if: always()

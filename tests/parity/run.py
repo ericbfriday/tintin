@@ -15,9 +15,9 @@ import sys
 
 from build_reference import REFERENCE, ROOT, host, linkage, sha256, version
 from cases import all_cases, generated_case, simpler
-from driver import MARKER, execute, json_bytes, safe_path
+from driver import MARKER, execute, fixture_bytes, json_bytes, safe_path
 
-SUITES = ("all", "core", "scripts", "files", "network", "chat", "terminal", "generated")
+SUITES = ("all", "core", "scripts", "files", "network", "chat", "terminal", "generated", "encoding")
 PASS = ("pass", "approved divergence")
 RESULT_VERSION = 1
 
@@ -94,9 +94,9 @@ def violations(case, outcome):
     # by the script and is never typed into a parity PTY.
     if output.count(MARKER) != 1:
         errors.append(f"expected exactly one completion marker in {stream}")
-    for name in ("stdout", "stderr"):
+    for name in ("stdout", "stderr", "client-to-server"):
         if name in case:
-            expected = case[name].encode()
+            expected = fixture_bytes(case[name])
             for delta in differences({name: expected}, {name: bytes(outcome.streams[name])}):
                 errors.append(f"{name} differs at byte {delta['offset']}: "
                               f"expected {delta['reference_context_hex']}, got {delta['candidate_context_hex']}")
@@ -118,9 +118,14 @@ def violations(case, outcome):
             errors.append(f"missing screen or unexpected kernel size at {checkpoint}")
         if screen.get("tty_echo") is not False or screen.get("tty_canonical") is not False:
             errors.append(f"expected noncanonical input with kernel echo disabled at {checkpoint}")
+    for checkpoint, expected in case.get("screen_cells", {}).items():
+        cells = outcome.checkpoints.get(checkpoint, {}).get("cells", [])
+        for row, col, value in expected:
+            if row >= len(cells) or col >= len(cells[row]) or cells[row][col].get("data") != value:
+                errors.append(f"expected {value!r} at {checkpoint} cell ({row}, {col})")
     for name, exits in case.get("map_exits", {}).items():
         observed = re.findall(rb"^E \{([0-9]+)\}", outcome.files.get(name, b""), re.M)
-        if list(map(int, observed)) != exits:
+        if name not in outcome.files or list(map(int, observed)) != exits:
             errors.append(f"expected exits {exits} in {name}")
     for name, rooms in case.get("map_rooms", {}).items():
         observed = re.findall(rb"^R \{([0-9]+)\}", outcome.files.get(name, b""), re.M)
@@ -134,10 +139,10 @@ def violations(case, outcome):
             errors.append(f"expected exactly one output token: {check}")
     if "model" in case:
         observed = re.findall(rb"MODEL\[[0-9]+\]=[^\x1b\r\n]*", output)
-        if observed != [check.encode() for check in case["model"]]:
-            for delta in differences({"model": json_bytes(case["model"])},
-                                     {"model": json_bytes([x.decode(errors="replace") for x in observed])}):
-                errors.append(f"state model differs at byte {delta['offset']}")
+        # Do not decode with replacement. A malformed byte is distinct from U+FFFD.
+        expected = b"\n".join(check.encode() for check in case["model"])
+        for delta in differences({"model": expected}, {"model": b"\n".join(observed)}):
+            errors.append(f"state model differs at byte {delta['offset']}")
     if "reply" in case:
         reply = bytes.fromhex(case["reply"])
         if outcome.streams["client-to-server"].count(reply) != 1:
@@ -152,6 +157,9 @@ def violations(case, outcome):
         for name in ("client-to-server", "second-to-server"):
             if name in outcome.streams and not outcome.streams[name]:
                 errors.append(f"empty {name} transcript")
+        sent = b"".join(bytes.fromhex(data) for action, data in case["steps"] if action == "send")
+        if outcome.streams["server-to-client"] != sent:
+            errors.append("server bytes differ from TCP schedule")
         if outcome.trace != case["steps"]:
             errors.append("incomplete TCP schedule")
     if case["driver"] == "pty" and not outcome.checkpoints.get("termios_restored"):
@@ -166,7 +174,7 @@ def violations(case, outcome):
         for name in sorted(outcome.files.keys() - expected_files.keys()):
             errors.append(f"unexpected file: {name}")
     for name, contents in expected_files.items():
-        if outcome.files.get(name) != contents.encode():
+        if outcome.files.get(name) != fixture_bytes(contents):
             errors.append(f"incorrect file bytes: {name}")
     for first, second in case.get("file_equal", []):
         if first not in outcome.files or outcome.files[first] != outcome.files.get(second):

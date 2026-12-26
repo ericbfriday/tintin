@@ -33,6 +33,50 @@ class ComparatorTests(unittest.TestCase):
         if offset is not None:
             self.assertEqual(result["differences"][0]["offset"], offset)
 
+    def test_bad_bytes_are_not_replacement_characters(self):
+        case = dict(self.case, model=["MODEL[0]=�"])
+        self.good.streams["stdout"] = bytearray("MODEL[0]=�\nPARITY_DONE\n".encode())
+        self.assertEqual(self.compare(self.good, case=case)["status"], "pass")
+        self.good.streams["stdout"] = bytearray(b"MODEL[0]=\xff\nPARITY_DONE\n")
+        result = self.compare(self.good, case=case, both=True)
+        self.assertEqual(result["status"], "mismatch")
+        self.assertEqual(result["assertions"]["candidate"][0], ["state model differs at byte 9"])
+
+    def test_shared_tcp_errors_fail_independent_byte_checks(self):
+        case = {"driver": "tcp", "steps": [["send", "c3"], ["send", "a9"]],
+                "client-to-server": {"hex": "e90d0a"}}
+        self.good.trace = case["steps"]
+        self.good.streams["client-to-server"] = bytearray(b"\xe9\r\n")
+        self.good.streams["server-to-client"].extend("é".encode())
+        self.assertEqual(violations(case, self.good), [])
+        for stream, wrong in (("client-to-server", b"\xc3\xa9\r\n"),
+                              ("client-to-server", b"\xe9\r\n\xe9\r\n"),
+                              ("server-to-client", b"\xc3")):
+            with self.subTest(stream=stream, wrong=wrong):
+                altered = copy.deepcopy(self.good)
+                altered.streams[stream] = bytearray(wrong)
+                result = self.compare(altered, case=case, both=True)
+                self.assertEqual(result["status"], "mismatch")
+                self.assertEqual(result["differences"], [])
+                self.assertTrue(result["assertions"]["reference"][0])
+
+    def test_shared_wrong_screen_cells_fail(self):
+        case = {"driver": "pty", "screen_cells": {"edited": [[0, 0, "中"], [0, 1, ""], [0, 2, "X"]]}}
+        self.good.streams["terminal"].extend(b"PARITY_DONE")
+        self.good.checkpoints["termios_restored"] = True
+        self.good.checkpoints["edited"] = {"cells": [[{"data": ch} for ch in ["中", "", "X"]]]}
+        self.assertEqual(violations(case, self.good), [])
+        for row in (["中", "X", ""], ["中", " ", "X"], ["中", ""], []):
+            with self.subTest(row=row):
+                self.good.checkpoints["edited"]["cells"] = [[{"data": ch} for ch in row]]
+                self.assertEqual(self.compare(self.good, case=case, both=True)["status"], "mismatch")
+
+    def test_missing_map_is_not_a_map_without_exits(self):
+        case = dict(self.case, map_exits={"work/empty.map": []})
+        self.assertTrue(violations(case, self.good))
+        self.good.files["work/empty.map"] = b"R {1}{}\n"
+        self.assertEqual(violations(case, self.good), [])
+
     def test_map_room_membership(self):
         case = {"driver": "headless", "map_rooms": {"work/map": [1, 4]}}
         self.good.files["work/map"] = b"R {1}{}\nR {4}{}\n"

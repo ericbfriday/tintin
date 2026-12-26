@@ -291,14 +291,14 @@ def pty_fixtures():
                   ])
 
 
-def script_fixture(id_, body, lines, **kwargs):
+def script_fixture(id_, body, lines, *, suite="scripts", **kwargs):
     # -H -G -T at 24x80. Include all control bytes and the final newline.
     # No output from the clients is used to build the expected state.
     reset = "\x1b[?1049l\x1b[?7787l\x1b[r\r\x1b[24;1H"
     startup = "\r\x1b[24;1H\x1b[?1000l\x1b[?1002l\x1b[?1006l\x1b[?1016l" + reset
     output = "".join(f"\x1b[0m{line}\x1b[0m\n" for line in [*lines, "PARITY_DONE"])
     transcript = startup + output + reset + "\nGoodbye from TinTin++\n\n"
-    return fixture(id_, body + "\n" + DONE, suite="scripts", stdout=transcript, stderr="",
+    return fixture(id_, body + "\n" + DONE, suite=suite, stdout=transcript, stderr="",
                    exact_files=True, **kwargs)
 
 
@@ -701,6 +701,124 @@ a q""", ["#WARNING: #ALIAS {a} {..} {0} SHOULD HAVE A PRIORITY BETWEEN 1.000 and
                        "\x1b[22;38;5;124mfoo\x1b[0m\x1b[0m \x1b[22;38;5;21mbar\x1b[0m\x1b[0m"])
 
 
+# Independent encoders for the wire samples. Both CP437 spellings convert
+# incoming data only. The client sends UTF-8 in those two modes.
+WIRE_SAMPLES = {
+    "UTF-8": ("utf-8", "é中😀"),
+    "BIG5TOUTF8": ("big5", "中文"),
+    "CP437TOUTF8": ("cp437", "│é"),
+    "FANSITOUTF8": ("cp437", "Ç─"),
+    "CP1251TOUTF8": ("cp1251", "Я€"),
+    "CP949TOUTF8": ("cp949", "한글"),
+    "EUCKRTOUTF8": ("euc_kr", "한국"),
+    "GBK1TOUTF8": ("gbk", "简体"),
+    "ISO1TOUTF8": ("latin1", "café"),
+    "ISO2TOUTF8": ("iso8859-2", "Ąą"),
+    "KOI8TOUTF8": ("koi8-r", "Ая"),
+}
+
+# Feed #read the original file bytes, including aliases and a four-byte
+# GB18030 character. ASCII mode treats UTF-8 as individual bytes.
+RAW_SAMPLES = {
+    "ASCII": ("utf-8", "é"),
+    "BIG5": ("big5", "中"),
+    "BIG-5": ("big5", "文"),
+    "CP949": ("cp949", "한"),
+    "EUC-KR": ("euc_kr", "국"),
+    "GBK-1": ("gbk", "简"),
+    "GB18030": ("gb18030", "😀"),
+}
+
+
+def wire_fixture(charset, raw, text, reply, *, partition=False):
+    script = (
+        "#event {SESSION DISCONNECTED} {#gts #delay {0.05} {" + DONE + "}}\n"
+        "#session {probe} {@HOST@} {@PORT@}\n"
+        f"#config {{charset}} {{{charset}}}\n"
+        "#config {packet patch} {5}\n"
+        "#action {^FROM %1$} {#line log {echo.log} {%1};#send {BACK %1}}\n"
+        "#send {CLIENT_READY}\n"
+    )
+    ready = b"CLIENT_READY\r\n"
+    steps = [steps_for_ready("client-to-server", ready)]
+    # Send an ASCII line after the encoded one. Both acknowledgements must
+    # be observed before EOF, even when their prefixes are identical.
+    for value in (raw, b"AFTER"):
+        line = b"FROM " + value + b"\r\n"
+        chunks = [line[i:i + 1] for i in range(len(line))] if partition else [line]
+        steps.extend(["send", chunk.hex()] for chunk in chunks)
+        steps.append(steps_for_ready("client-to-server", b"BACK "))
+    steps.append(["eof", None])
+    id_ = "encoding-wire-" + charset.lower() + ("-partition" if partition else "")
+    return fixture(id_, script, suite="encoding", driver="tcp", steps=steps,
+                   expect=["FROM " + text, "FROM AFTER"], once=["FROM " + text, "FROM AFTER"],
+                   stderr="", file_bytes={"work/echo.log": text + "\nAFTER\n"},
+                   **{"client-to-server": {"hex": (ready + b"BACK " + reply + b"\r\nBACK AFTER\r\n").hex()}})
+
+
+def encoding_fixtures(nightly):
+    for charset, (codec, text) in WIRE_SAMPLES.items():
+        raw = text.encode(codec)
+        reply = text.encode() if codec == "cp437" else raw
+        yield wire_fixture(charset, raw, text, reply)
+        if nightly:
+            yield wire_fixture(charset, raw, text, reply, partition=True)
+
+    for charset, (codec, text) in RAW_SAMPLES.items():
+        raw = text.encode(codec)
+        tokens = [raw[:1], raw[1:]] if charset == "ASCII" else [raw]
+        source = b"#list ch tokenize {A" + raw + b"B}\n#line log {chars.log} {&ch[]:$ch[]}\n"
+        cells = [b"A", *tokens, b"B"]
+        expected = str(len(cells)).encode() + b":" + b"".join(b"{" + c + b"}" for c in cells) + b"\n"
+        yield script_fixture("encoding-read-" + charset.lower(),
+                             f"#config {{charset}} {{{charset}}}\n#read {{raw.tin}}", [], suite="encoding",
+                             files={"raw.tin": {"hex": source.hex()}},
+                             file_bytes={"work/chars.log": {"hex": expected.hex()}})
+
+    yield script_fixture("encoding-columns", """#config {charset} {UTF-8}
+#format out {%6s|%-6s|%.3s} {A中} {é中} {é中😀}
+#showme {[$out]}
+#format widths {%L:%L:%L:%L} {é} {é} {界} {A😀界}
+#showme {[$widths]}""", ["[   A中|é中   |é中]", "[1:1:2:5]"], suite="encoding")
+    yield script_fixture("encoding-escapes", r"""#config {charset} {UTF-8}
+#showme {ESC[\u{e9}\u{7ff}\u1000\u20ac\u{1f600}\U010348]}
+#format out {%x:%x:%x:%x} {7fF} {1000} {ffff} {10ffff}
+#showme {[$out]}""", ["ESC[é\u07ff\u1000€😀𐍈]", "[\u07ff:\u1000:\uffff:\U0010ffff]"], suite="encoding")
+
+    ready = b"\x1b[0mREADY\x1b[0m\r\n"
+    edited = "EDIT[é中X😀]\x1b[0m\r\n".encode()
+    yield fixture("encoding-pty-wide", """#config {charset} {UTF-8}
+#alias {editprobe} {#showme {EDIT[%0]}}
+#alias {parityquit} {""" + DONE + """}
+#showme {READY}
+""", suite="encoding", driver="pty", raw_pty=["edited"],
+                  required_bytes=[b"\x1b[2D".hex()], once=["EDIT[é中X😀]"],
+                  screen_cells={"edited": [[22, 5, "é"], [22, 6, "中"], [22, 7, ""],
+                                           [22, 8, "X"], [22, 9, "😀"], [22, 10, ""], [22, 11, "]"]]},
+                  steps=[steps_for_ready("terminal", ready),
+                         ["type", ("editprobe é中😀".encode() + b"\x1b[DX\r").hex()],
+                         steps_for_ready("terminal", edited), ["screen", ["edited", edited.hex()]],
+                         ["type", b"parityquit\r".hex()]])
+
+
+# Explicit column widths for a stable subset of the pinned terminal tables.
+# No platform wcwidth or client output is involved in the model.
+GLYPH_WIDTHS = {"a": 1, "é": 1, "Ω": 1, "Я": 1, "\u07ff": 1, "\u0800": 1, "\u0fff": 1,
+                "\u1000": 1, "€": 1, "中": 2, "한": 2, "😀": 2, "𐍈": 1, "\u0301": 0,
+                "\ufffd": 1, "\U0010ffff": 1}
+
+
+def encoding_commands(operations):
+    yield "#config {charset} {UTF-8};#var word {}", None
+    word = ""
+    for glyph in operations:
+        word += glyph
+        command = ("#var word {${word}" + glyph + "};#list ch tokenize {$word};"
+                   "#format info {%L:%A:%X} {$word} {$ch[-1]} {$ch[-1]}")
+        width = sum(GLYPH_WIDTHS[ch] for ch in word)
+        yield command, ("[$word][&ch[]][$info]", f"[{word}][{len(word)}][{width}:{ord(glyph)}:{ord(glyph):X}]")
+
+
 def math_tree(rng, depth):
     if not depth:
         return rng.randrange(10)
@@ -812,7 +930,9 @@ def call_commands(operations):
 
 
 def commands(operations, kind):
-    if kind == "flow":
+    if kind == "encoding":
+        yield from encoding_commands(operations)
+    elif kind == "flow":
         yield from flow_commands(operations)
     elif kind == "calls":
         yield from call_commands(operations)
@@ -848,6 +968,8 @@ def generated_case(id_, seed, operations, kind):
             script.append(f"#showme {{{prefix}{query}}}")
             expectations.append(prefix + expected)
     generation = {"version": MODEL_VERSION, "seed": seed, "kind": kind, "operations": operations}
+    if kind == "encoding":
+        return script_fixture(id_, "\n".join(script), expectations, generation=generation, suite="encoding")
     if kind in ("flow", "calls"):
         return script_fixture(id_, "\n".join(script), expectations, generation=generation)
     return fixture(id_, "\n".join([*script, DONE]), suite="generated", model=expectations,
@@ -857,6 +979,8 @@ def generated_case(id_, seed, operations, kind):
 def generated_fixtures(nightly):
     seeds = (*SEEDS, *range(20)) if nightly else SEEDS
     for seed in seeds:
+        glyphs = random.Random(seed).sample(list(GLYPH_WIDTHS), len(GLYPH_WIDTHS) if nightly else 10)
+        yield generated_case(f"encoding-seed-{seed}", seed, glyphs, "encoding")
         rng = random.Random(seed)
         expressions = [math_tree(rng, rng.randint(1, 3)) for _ in range(14 if nightly else 7)]
         yield generated_case(f"math-seed-{seed}", seed, expressions, "math")
@@ -898,6 +1022,7 @@ def generated_fixtures(nightly):
 
 
 def all_cases(nightly=False):
+    yield from encoding_fixtures(nightly)
     yield from legacy_fixtures()
     yield from script_fixtures()
     yield from script_edges()
