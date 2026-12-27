@@ -102,6 +102,27 @@ echo "Combined failure status $status"
 
 The runner fails on mismatches, crashes, timeouts, instability and missing capabilities. `--allow-skips` is for local diagnostics and still fails an entirely skipped selection. No divergence is approved. An eventual review rule must identify the exact fixture, pin, rationale, owner, affected observations, per-side normalized digests and independent assertion results. Crashes, unstable results, timeouts and candidate assertion failures cannot be approved. `--strict` disables the review mechanism. Self-comparisons always enforce independent assertions, even on byte-identical runs.
 
+## Compare command state and file handling
+
+Run all 80 command cases against the pinned client after the local setup.
+
+```bash
+python3 tests/parity/run.py --suite commands --strict --repeat 2 --require-pin \
+  --reference "$ref" --candidate "$zig" --artifacts "$out/commands"
+```
+
+- 31 configuration cases check canonical values, CONFIG events, rejection of invalid writes and subsequent reads. The range case checks numeric boundaries.
+- 13 scan cases exercise all eight scan modes. The CSV and text cases preserve malformed input and expected output as hex. They check byte-order marks, embedded NULs, lone carriage returns, incomplete UTF-8, surrogate encodings, unmatched quotes, short rows and a valid row after malformed data. The forwarding case checks exact CRLF bytes over loopback and session event ordering.
+- 10 cursor and editor cases check input after individual edits, including movement across wide characters, word deletion, cut and paste, history, multiline navigation and saved files. The editor load case expects the table keys in stored order, as in the pinned client.
+- 15 class, history, log, line and event cases check state transitions, saved data, command captures, raw MSDP bytes and callback order. The BENCHMARK check covers the missing argument diagnostic. It makes no timing assertion.
+- 11 removal cases create a named entry, remove it and check the diagnostic on a second removal.
+
+Each case declares the pinned inventory entries that it exercises in `covers`.
+The inventory rejects unknown keys. A link indicates partial coverage of the
+named behavior. To isolate a failure, add `--case scan-csv-invalid`,
+`--case line-msdp` or another case ID. All command cases run in the gate
+and nightly selections.
+
 ## Compare help and Telnet
 
 After the local setup, run either suite by name or select a case such as
@@ -142,14 +163,14 @@ in stream order. Screen snapshots end at the last matched terminal checkpoint.
 
 The [maintained-client suite](#maintained-client-recovery-regressions) separately
 checks corrected encoding behavior where the C client is an unreliable oracle.
-Push CI runs the default encoding, scripts, help and telnet suites against the
+Push CI runs the default encoding, scripts, commands, help and telnet suites against the
 maintained binary on each supported Zig version. PR and nightly jobs compare
 those cases against C.
 
 ## Selection and evidence
 
 - The default runs the fixed corpus including audit cases. The Linux PR gate includes PTY editing and resize, chat transfer and chat cancellation. `--gate` excludes the seven upstream failures listed in the run manifest and summary. PR CI runs their Zig regression properties separately. Scheduled and manual workflows run the full strict corpus, which currently fails release qualification.
-- Select `--suite encoding`, `scripts`, `help`, `telnet`, `core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
+- Select `--suite encoding`, `scripts`, `commands`, `help`, `telnet`, `core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
 - `run.json` identifies binaries, dependencies, host, checkout inputs and harness hashes. C provenance is checked against its binary hash and `--require-pin` requires the pinned source identity. The Zig optimization label is supplied by the caller. The checkout hashes describe local sources at run time and cannot authenticate an arbitrary external executable.
 - Each case contains the materialized `fixture.json`, a shell-quoted `replay.txt`, `result.json` with assertions, raw and normalized first differences and self-differences, and separate per-side attempts. Inspect `execution.json` for the actual environment, steps, paths, port and elapsed time. Each attempt keeps raw and normalized streams, file contents and modes, process status, protocol and screen observations. PTYs merge stdout and stderr. Chat records each client's separate logs and statuses plus the received file. Its combined output is in receiver then sender order, independent of scheduling.
 - Replay a trusted local artifact with `bash "$out/differential/CASE/replay.txt"` once. Output goes to a new nested directory. For another destination or a downloaded artifact, pass `--replay /path/to/fixture.json` with local binary paths and a fresh `--artifacts`. Replays use the saved script, model and schedule. The original binary hashes are in the parent manifest. Use the same revisions. Inputs are executable TinTin programs. Never run untrusted fixtures or replay commands.

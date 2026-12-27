@@ -447,12 +447,12 @@ pub export fn edit_load(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
         return edit_create(ses, node.*.arg1, arg1, arg2);
     }
     clear_editor(edit);
-    {
-        index_1 = 0;
-        while (index_1 < node.*.root.*.used) : (index_1 += 1) {
-            _ = substitute(ses, @as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(index_1)))].*.arg1, arg2, @as(c_int, 1) << @intCast(@as(c_int, 7)));
-            insert_line(edit, index_1, arg2);
-        }
+    // EDIT LOAD uses each table key as a line, in the table's stored order.
+    const entries = node.*.root.*.list;
+    index_1 = 0;
+    while (index_1 < node.*.root.*.used) : (index_1 += 1) {
+        _ = substitute(ses, entries[@intCast(index_1)].*.arg1, arg2, tintin_c.SUB_ESC);
+        insert_line(edit, index_1, arg2);
     }
     show_message(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#EDIT LOAD: LOADED %d LINES FROM {%s}."))))))), .{edit.*.used, arg1});
     enable_editor(edit);

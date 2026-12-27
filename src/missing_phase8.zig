@@ -7964,180 +7964,71 @@ pub extern fn write_msdp_to_descriptor(ses: [*c]struct_session, buddy: [*c]struc
 pub extern fn msdp2gmcp(src: [*c]u8, srclen: c_int, out: [*c]u8) c_int;
 pub extern fn gmcp2msdp(src: [*c]u8, srclen: c_int, out: [*c]u8) c_int;
 pub export fn tintin2msdp(arg_str: [*c]u8, arg_out: [*c]u8) c_int {
-    var str = arg_str;
-    _ = &str;
-    var out = arg_out;
-    _ = &out;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var ptv: [*c]u8 = undefined;
-    _ = &ptv;
-    var @"var": [BUFFER_SIZE]u8 = undefined;
-    _ = &@"var";
-    var val: [BUFFER_SIZE]u8 = undefined;
-    _ = &val;
-    var nest: c_int = undefined;
-    _ = &nest;
-    var last: c_int = undefined;
-    _ = &last;
-    var @"type": c_int = undefined;
-    _ = &@"type";
-    var level: c_int = undefined;
-    _ = &level;
-    var state: [100]c_int = undefined;
-    _ = &state;
-    nest = blk: {
-        const tmp = blk_1: {
-            const tmp_2 = @as(c_int, 0);
-            level = tmp_2;
-            break :blk_1 tmp_2;
-        };
-        last = tmp;
-        break :blk tmp;
-    };
-    pto = out;
-    ptv = @ptrCast(@alignCast(&@"var"));
-    while ((@as(c_int, str.*) != 0) and (@as(c_int, str.*) != @as(c_int, '{'))) {
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = (blk: {
-            const ref = &str;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).*;
+    // The caller supplies a command buffer. Each input byte contributes at
+    // most one byte, plus IAC SB MSDP, IAC SE and the string terminator.
+    const len = strlen(arg_str);
+    if (len > BUFFER_SIZE - 6) {
+        arg_out[0] = 0;
+        return 0;
     }
-    pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%c%c%c", IAC, SB, TELOPT_MSDP)))));
-    state[@as(c_int, 0)] = blk: {
-        const tmp = blk_1: {
-            const tmp_2 = @as(c_int, 0);
-            @"type" = tmp_2;
-            break :blk_1 tmp_2;
-        };
-        nest = tmp;
-        break :blk tmp;
-    };
-    while ((@as(c_int, str.*) != 0) and (nest < @as(c_int, 99))) {
-        while (true) {
-            switch (@as(c_int, str.*)) {
-                @as(c_int, '{') => {
-                    level += 1;
-                    if (state[@bitCast(@as(isize, @intCast(nest)))] == @as(c_int, 0)) {
-                        ptv = @ptrCast(@alignCast(&@"var"));
-                        state[@bitCast(@as(isize, @intCast(nest)))] = blk: {
-                            const tmp = @as(u8, MSDP_VAR);
-                            (blk_1: {
-                                const ref = &pto;
-                                const tmp_2 = ref.*;
-                                ref.* += 1;
-                                break :blk_1 tmp_2;
-                            }).* = tmp;
-                            break :blk tmp;
-                        };
-                    } else if (state[@bitCast(@as(isize, @intCast(nest)))] == MSDP_VAR) {
-                        ptv = @ptrCast(@alignCast(&val));
-                        state[@bitCast(@as(isize, @intCast(nest)))] = blk: {
-                            const tmp = @as(u8, MSDP_VAL);
-                            (blk_1: {
-                                const ref = &pto;
-                                const tmp_2 = ref.*;
-                                ref.* += 1;
-                                break :blk_1 tmp_2;
-                            }).* = tmp;
-                            break :blk tmp;
-                        };
-                    }
-                    str += 1;
-                    break;
-                },
-                @as(c_int, '}') => {
-                    level -= 1;
-                    if (level == @as(c_int, 0)) {
-                        if (state[@bitCast(@as(isize, @intCast(nest)))] == MSDP_VAR) {
-                            ptv.* = 0;
-                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@alignCast(&@"var"))))))));
-                        } else if (state[@bitCast(@as(isize, @intCast(nest)))] == MSDP_VAL) {
-                            ptv.* = 0;
-                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s", @as([*c]u8, @ptrCast(@alignCast(&val))))))));
-                            state[@bitCast(@as(isize, @intCast(nest)))] = 0;
-                        }
-                    }
-                    str += 1;
-                    if (nest < @as(c_int, 0)) {
-                        pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%c%c", IAC, SE)))));
-                        return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(out))), @sizeOf(u8)));
-                    }
-                    break;
-                },
-                @as(c_int, ';') => {
-                    if (level != 0) {
-                        if (state[@bitCast(@as(isize, @intCast(nest)))] == MSDP_VAL) {
-                            ptv.* = 0;
-                            pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%s%c", @as([*c]u8, @ptrCast(@alignCast(&val))), MSDP_VAL)))));
-                            ptv = @ptrCast(@alignCast(&val));
-                        }
-                    } else {
-                        break;
-                    }
-                    str += 1;
-                    continue;
-                },
-                else => {
-                    if (level != 0) {
-                        if (state[@bitCast(@as(isize, @intCast(nest)))] == MSDP_VAR) {
-                            (blk: {
-                                const ref = &ptv;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            }).* = (blk: {
-                                const ref = &str;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            }).*;
-                        } else if (state[@bitCast(@as(isize, @intCast(nest)))] == MSDP_VAL) {
-                            (blk: {
-                                const ref = &ptv;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            }).* = (blk: {
-                                const ref = &str;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            }).*;
-                        }
-                    } else {
-                        break;
-                    }
-                    continue;
-                },
-            }
-            break;
+    const input = arg_str[0..len];
+    const out = arg_out[0 .. len + 6];
+    var i: usize = 0;
+    while (i < len and input[i] != '{') : (i += 1) {}
+    @memcpy(out[0..i], input[0..i]);
+    @memcpy(out[i..][0..3], &[_]u8{ IAC, SB, TELOPT_MSDP });
+    var used = i + 3;
+
+    // Braced fields alternate between a variable and its value. Inside
+    // a value, semicolons separate multiple values for the same variable.
+    var field: [BUFFER_SIZE]u8 = undefined;
+    var size: usize = 0;
+    var state: u8 = 0;
+    var depth: usize = 0;
+    while (i < len) : (i += 1) {
+        switch (input[i]) {
+            '{' => {
+                depth += 1;
+                if (state != MSDP_VAL) {
+                    state = if (state == 0) MSDP_VAR else MSDP_VAL;
+                    out[used] = state;
+                    used += 1;
+                    size = 0;
+                }
+            },
+            '}' => {
+                if (depth == 0) break;
+                depth -= 1;
+                if (depth == 0) {
+                    @memcpy(out[used..][0..size], field[0..size]);
+                    used += size;
+                    if (state == MSDP_VAL) state = 0;
+                }
+            },
+            ';' => {
+                if (depth == 0) break;
+                if (state == MSDP_VAL) {
+                    @memcpy(out[used..][0..size], field[0..size]);
+                    used += size;
+                    out[used] = MSDP_VAL;
+                    used += 1;
+                    size = 0;
+                }
+            },
+            else => {
+                if (depth == 0) break;
+                field[size] = input[i];
+                size += 1;
+            },
         }
-        break;
     }
-    pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "%c%c", IAC, SE)))));
-    while (@as(c_int, str.*) != 0) {
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).* = (blk: {
-            const ref = &str;
-            const tmp = ref.*;
-            ref.* += 1;
-            break :blk tmp;
-        }).*;
-    }
-    pto.* = 0;
-    return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(out))), @sizeOf(u8)));
+    @memcpy(out[used..][0..2], &[_]u8{ IAC, SE });
+    used += 2;
+    // Preserve a following command outside the MSDP frame.
+    @memcpy(out[used..][0 .. len - i], input[i..]);
+    used += len - i;
+    out[used] = 0;
+    return @intCast(used);
 }
 pub const msdp_table: [*c]struct_msdp_type = @extern([*c]struct_msdp_type, .{
     .name = "msdp_table",

@@ -235,11 +235,13 @@ def inventory(repo):
     rows = []
     sources = {}
     supported_case_ids = set()
-    topics, options = defaultdict(list), defaultdict(list)
+    direct, options = defaultdict(list), defaultdict(list)
     for case in all_cases(nightly=True):
         supported_case_ids.add(case["id"])
         if "help_topic" in case:
-            topics[case["help_topic"]].append(case["id"])
+            direct["help:" + case["help_topic"]].append(case["id"])
+        for key in case.get("covers", []):
+            direct[key].append(case["id"])
         for option in case.get("telnet_options", []):
             options[option].append(case["id"])
     commands = set()
@@ -260,9 +262,7 @@ def inventory(repo):
             key = f"{category}:{name}"
             if category == "iac_client" and name in ("client_init_mccp2", "client_mark_prompt"):
                 key += ":" + re.search(r"{IAC,\s*(?:SB,\s*)?(\w+)", detail)[1]
-            links = LINKS.get(key, [])
-            if category == "help":
-                links = topics.pop(name, [])
+            links = LINKS.get(key, []) + direct.pop(key, [])
             if category == "telopt":
                 links = links + options.pop(index, [])
             row = {"key": key, "source": f"src/{filename}:{line}", "cases": links,
@@ -281,8 +281,8 @@ def inventory(repo):
             if detail:
                 row["dispatch"] = detail
             rows.append(row)
-    if topics or options:
-        raise ValueError(f"unknown help topics or Telnet options: {sorted(topics)} {sorted(options)}")
+    if direct or options:
+        raise ValueError(f"unknown coverage links or Telnet options: {sorted(direct)} {sorted(options)}")
     manifest = (ROOT / "docs/agents/port-2.02.62.md").read_text()
     headings = re.findall(r"^### Chunk (\d+)\s+—\s+(.+)$", manifest, re.M)
     if {int(number) for number, _ in headings} != MANIFEST.keys():

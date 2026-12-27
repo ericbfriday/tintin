@@ -1,0 +1,416 @@
+"""Command state, event ordering and persistence against the pinned client."""
+
+from case_helpers import DONE, fixture, script_fixture, steps_for_ready
+
+
+def command(name, body, lines, covers, **kwargs):
+    return script_fixture(name, body, lines, suite="commands", covers=covers, **kwargs)
+
+
+def config_fixtures():
+    # A rejected write must neither emit CONFIG nor alter the subsequent read.
+    boolean = (
+        "CHILD LOCK", "COLOR PATCH", "COMMAND ECHO", "COMPACT", "CONVERT META",
+        "DEBUG TELNET", "HIBERNATE", "INHERITANCE", "REPEAT ENTER", "SCREEN READER",
+        "SCROLL LOCK", "SPEEDWALK", "VERBATIM", "VERBOSE", "WORDWRAP",
+    )
+    settings = []
+    for name in boolean:
+        value = "off" if name in ("CONVERT META", "VERBOSE") else "on"
+        settings.append((name, value, value.upper(), "{ON|OFF}"))
+    settings.extend([
+        ("AUTO TAB", "999999", "999999", None),
+        ("BUFFER SIZE", "100", "100", "<NUMBER>"),
+        ("COLOR MODE", "ansi", "ANSI", "{ON|OFF|ANSI|256|TRUE}"),
+        ("CONNECT RETRY", "2.5", "2.0", "<NUMBER>"),
+        ("HISTORY SIZE", "10", "10", "<NUMBER>"),
+        ("LOG MODE", "plain", "PLAIN", "{HTML|PLAIN|RAW}"),
+        ("LOG LEVEL", "low", "LOW", "{LOW|HIGH}"),
+        ("MOUSE", "off", "OFF", "{ON|OFF|DEBUG|INFO|PIXELS}"),
+        ("PACKET PATCH", "0.25", "0.25", "<NUMBER>"),
+        ("REPEAT CHAR", "!", "!", None),
+        ("TAB WIDTH", "16", "16", "<NUMBER>"),
+        ("TELNET", "info", "DEBUG", "{ON|OFF|DEBUG|INFO}"),
+        ("TINTIN CHAR", "#", "#", None),
+        ("VERBATIM CHAR", "~", "~", None),
+    ])
+    for name, supplied, stored, syntax in settings:
+        body = f"""#event {{CONFIG}} {{#showme {{CFG[%0][%1]}}}}
+#config {{{name.lower()}}} {{{supplied}}}
+#config {{{name}}} {{bad}}
+#line verbose {{#config {{{name}}}}}"""
+        if syntax:
+            error = f"#SYNTAX: #CONFIG {{{name}}} {syntax}"
+        elif name == "AUTO TAB":
+            error = "#ERROR: #CONFIG {AUTO TAB} {bad}: PROVIDE A NUMBER BETWEEN 1 and 999999."
+        else:
+            error = f"#ERROR: #CONFIG {{{name}}}: INVALID CHARACTER {{b}}."
+        case = command("config-" + name.lower().replace(" ", "-"), body,
+                       [f"CFG[{name}][{stored}]", error, f"#CONFIG {{{name}}} IS SET TO {{{stored}}}."],
+                       ["config:" + name, "event:CONFIG", "line:VERBOSE"])
+        if name == "MOUSE":
+            # Disabling tracking writes terminal controls before dispatching CONFIG.
+            controls = "\x1b[?1000l\x1b[?1002l\x1b[?1006l\x1b[?1016l"
+            case["stdout"] = case["stdout"].replace("\x1b[0mCFG", controls + "\x1b[0mCFG")
+        yield case
+    yield command("config-command-color", r"""#event {CONFIG} {#showme {CFG[%0][%1]}}
+#config {command color} {<123>}
+#line verbose {#config {command color}}""",
+                  ["CFG[COMMAND COLOR][\x1b[1;32;43m]", r"#CONFIG {COMMAND COLOR} IS SET TO {\e[1;32;43m}."],
+                  ["config:COMMAND COLOR", "event:CONFIG"])
+    yield command("config-range", """#config {tab width} {1}
+#config {tab width} {0}
+#config {tab width} {17}
+#line verbose {#config {tab width}}
+#config {history size} {10000}
+#config {packet patch} {10.01}
+#config {auto tab} {1000000}""",
+                  ["#ERROR: #CONFIG {TAB WIDTH}: PROVIDE A NUMBER BETWEEN 1 and 16."] * 2 + [
+                      "#CONFIG {TAB WIDTH} IS SET TO {1}.",
+                      "#ERROR: #CONFIG {HISTORY SIZE}: PROVIDE A NUMBER BETWEEN 0 and 9999.",
+                      "#ERROR: #CONFIG {PACKET PATCH}: PROVIDE A NUMBER BETWEEN 0.00 and 10.",
+                      "#ERROR: #CONFIG {AUTO TAB} {1000000}: PROVIDE A NUMBER BETWEEN 1 and 999999."],
+                  ["config:TAB WIDTH", "config:HISTORY SIZE", "config:PACKET PATCH", "config:AUTO TAB"])
+
+
+def scan_fixtures():
+    # Scans suppress normal display, so accumulate fields in the event handlers.
+    for kind, sep, quoted, expected in (
+        ("CSV", ",", '"Zoë, A","a""b"', 'a"b'),
+        ("TSV", "\t", 'Zoë, A\t"a"', '"a"'),
+    ):
+        rows = (f"id{sep}name{sep}note\r\n1{sep}{quoted}\r\n2{sep}{sep}café\n"
+                f"3{sep}中\n\n4{sep}fin{sep}")
+        yield command("scan-" + kind.lower(), f"""#event {{SCAN {kind} HEADER}} {{#cat rows {{H[%1][%2][%3]}}}}
+#event {{SCAN {kind} LINE}} {{#cat rows {{L[%1][%2][%3]}}}}
+#scan {kind} rows.txt
+#showme {{$rows}}""",
+                      [f"H[id][name][note]L[1][Zoë, A][{expected}]L[2][][café]L[3][中][]L[][][]L[4][fin][]"],
+                      ["command:scan", "scan:" + kind, f"event:SCAN {kind} HEADER", f"event:SCAN {kind} LINE"],
+                      files={"rows.txt": rows})
+    yield command("scan-abort", """#event {SCAN CSV LINE} {#cat rows {stop[%1]};#scan abort}
+#scan csv one
+#event {SCAN CSV LINE} {#cat rows {next[%1]}}
+#scan csv two
+#showme {$rows}""", ["stop[a]next[d]next[e]"], ["scan:ABORT", "scan:CSV"],
+                  files={"one": "h\na\nb\nc", "two": "h\nd\ne\n"})
+    yield command("scan-file", """#scan file note {#showme {size[&2][&3][&4]}}
+#scan dir {input} {items}
+#showme {file[$items[café.txt][FILE]][$items[café.txt][SIZE]][&items[missing]]}""",
+                  ["size[14][14][3]", "file[1][6][0]"], ["scan:FILE", "scan:DIR"],
+                  files={"note": "café\n中\nlast", "input/café.txt": "猫abc"})
+    yield command("scan-text", """#event {RECEIVED LINE} {#cat rows {RX[%1]}}
+#event {PROCESSED LINE} {#cat rows {END[%1][%2]}}
+#scan txt note
+#showme {$rows}""", ["RX[café]END[café][0]RX[中]END[中][0]RX[last]END[last][0]"],
+                  ["scan:TXT", "event:RECEIVED LINE", "event:PROCESSED LINE"],
+                  files={"note": "café\r\n中\nlast"})
+    yield command("scan-json", """#scan json data.json doc
+#line json doc {#line log out {&0}}
+#showme {fields[$doc[name]][$doc[stats][hp]][$doc[tags][2]]}
+#var doc 世界
+#line json doc {#line log out {&0}}
+#line json missing {#showme {missing[&0]}}""",
+                  ["fields[café][42][猫]", "#LINE JSON {missing}: VARIABLE NOT FOUND.", "missing[]"],
+                  ["scan:JSON", "line:JSON"],
+                  files={"data.json": '{"name":"café","stats":{"hp":42},"tags":["one","猫"]}'},
+                  file_bytes={"work/out": (
+                      '{\n    "name" : "café",\n    "stats" : \n    {\n        "hp" : "42"\n    },\n'
+                      '    "tags" : \n    {\n        "1" : "one",\n        "2" : "猫"\n    }\n}\n\n'
+                      '"世界"\n\n')})
+    yield command("scan-missing", """#scan abort
+#scan csv gone
+#scan txt missing
+#scan file note {#showme {size[&2][&3][&4]}}""",
+                  ["#SCAN ABORT: NOT CURRENTLY SCANNING.", "#ERROR: #SCAN {CSV} FILE {gone} NOT FOUND.",
+                   "#ERROR: #SCAN {TXT} FILE {missing} NOT FOUND.", "size[0][0][0]"],
+                  ["scan:ABORT", "scan:CSV", "scan:TXT", "scan:FILE"], files={"note": ""})
+    # Capture bytes before any Python decoding. Each damaged row is followed
+    # by a valid one to check that parsing resumes at the next line.
+    for name, data, expected in (
+        ("invalid", b"id,val\r\n1,\xc3x\n2,\xf0\x9f\n3,ok",
+         b"header[id][val]\nrow[1][\xc3x]\nrow[2][\xf0\x9f]\nrow[3][ok]\n"),
+        ("controls", b"id,val\n1,abc\x00discard\n2,end\rleft\n3,done",
+         b"header[id][val]\nrow[1][abc]\nrow[2][end]\nrow[3][done]\n"),
+        ("quotes", b'id,val\n1,"unfinished\n2,"a""b"\n3,after',
+         b'header[id][val]\nrow[1][unfinished]\nrow[2][a"b]\nrow[3][after]\n'),
+        ("bom", b"\xef\xbb\xbfid,name\r\n01,Zo\xc3\xab\n02,ok\n",
+         b"header[\xef\xbb\xbfid][name]\nrow[01][Zo\xc3\xab]\nrow[02][ok]\n"),
+    ):
+        yield command("scan-csv-" + name, """#config {charset} {UTF-8}
+#event {SCAN CSV HEADER} {#line log out {header[%1][%2]}}
+#event {SCAN CSV LINE} {#line log out {row[%1][%2]}}
+#scan csv input""", [], ["scan:CSV", "event:SCAN CSV HEADER", "event:SCAN CSV LINE"],
+                      files={"input": {"hex": data.hex()}}, file_bytes={"work/out": {"hex": expected.hex()}})
+    yield command("scan-text-invalid", """#config {charset} {UTF-8}
+#event {RECEIVED LINE} {#line log out {[%1]}}
+#scan txt input""", [], ["scan:TXT", "event:RECEIVED LINE"],
+                  files={"input": {"hex": b"ab\xc3d\n\xed\xa0\x80\nz\n".hex()}},
+                  file_bytes={"work/out": {"hex": b"[ab\xc3d]\n[\xed\xa0\x80]\n[z]\n".hex()}})
+    yield from forward_fixtures()
+
+
+def forward_fixtures():
+    # Use a single session for the event log so independent file buffers
+    # cannot reorder writes during disconnect.
+    events = {
+        "SESSION CREATED": "create[%0]", "SESSION CONNECTED": "connect[%0]",
+        "SESSION DEACTIVATED": "off[%0][%1]", "SESSION ACTIVATED": "on[%0][%1]",
+        "SESSION DESTROYED": "destroy[%0]", "SEND OUTPUT": "send[%1]", "SENT OUTPUT": "sent[%1]",
+    }
+    script = "".join(f"#event {{{key}}} {{#gts #line log events {{{value}}}}}\n"
+                     for key, value in events.items())
+    script += ("#event {SESSION DISCONNECTED} {#gts #line log events {close[%0]};"
+               "#gts #delay {0.05} {" + DONE + "}}\n"
+               "#session {probe} {@HOST@} {@PORT@}\n#config {charset} {UTF-8}\n#scan forward data\n")
+    wire = "café\r\n中\r\nlast\r\n"
+    yield fixture("scan-forward", script, driver="tcp", suite="commands", stderr="",
+                  files={"data": "café\n中\nlast"}, steps=[
+                      steps_for_ready("client-to-server", b"last\r\n"), ["eof", None]],
+                  file_bytes={"work/events": (
+                      "create[probe]\nconnect[probe]\nsend[7]\nsent[7]\nsend[5]\nsent[5]\nsend[6]\nsent[6]\n"
+                      "close[probe]\ndestroy[probe]\noff[probe][gts]\non[gts][gts]\n")},
+                  covers=["scan:FORWARD", "event:SESSION DISCONNECTED", *("event:" + k for k in events)],
+                  **{"client-to-server": wire})
+
+
+def command_fixtures():
+    yield from config_fixtures()
+    yield from scan_fixtures()
+    yield from state_fixtures()
+    yield from editor_fixtures()
+    yield from removal_fixtures()
+
+
+def state_fixtures():
+    yield command("class-activation", """#event {CLASS CREATED} {#showme {create[%0]}}
+#event {CLASS ACTIVATED} {#showme {on[%0]}}
+#event {CLASS DEACTIVATED} {#showme {off[%0]}}
+#class first open
+#class second open
+#class second close
+#class first close""",
+                  ["create[first]", "on[first]", "create[second]", "off[first]", "on[second]",
+                   "off[second]", "on[first]", "off[first]"],
+                  ["event:CLASS CREATED", "event:CLASS ACTIVATED", "event:CLASS DEACTIVATED"])
+    yield command("class-snapshot", """#class test assign {#alias abc {#showme {alpha}};#action {xyz} {#nop}}
+#class test size n
+#class test save
+#class test clear
+#class test size m
+#class test load
+#class test size o
+#class test write save.tin
+#showme {counts[$n][$m][$o]}
+abc""", ["counts[2][0][2]", "alpha"],
+                  ["class:" + op for op in ("ASSIGN", "SIZE", "SAVE", "CLEAR", "LOAD", "WRITE")],
+                  file_bytes={"work/save.tin": (
+                      "#CLASS {test} OPEN\n\n#ACTION {xyz}\n{\n    #nop\n}\n\n"
+                      "#ALIAS {abc}\n{\n    #showme {alpha}\n}\n\n\n#CLASS {test} CLOSE\n")})
+    yield command("class-read", """#event {READ FILE} {#showme {read[%0]}}
+#class test read data.tin
+#line verbose {#class test debug ON}
+#line verbose {#class test debug OFF}
+#class test list
+abc""", ["read[data.tin]", "#CLASS {test} IS NOW BEING DEBUGGED.",
+          "#CLASS {test} IS NO LONGER BEING DEBUGGED.", " test ".center(80, "#"),
+          "\x1b[38;5;184m#\x1b[38;5;044mALIAS \x1b[38;5;164m{\x1b[38;5;188mabc"
+          "\x1b[38;5;164m} {\x1b[38;5;188m#showme {alpha}\x1b[38;5;164m}", "alpha"],
+                  ["class:READ", "class:LIST", "class:DEBUG", "event:READ FILE"],
+                  files={"data.tin": "#alias abc {#showme {alpha}}\n"})
+    yield command("history-bounds", """#event {HISTORY UPDATE} {#showme {H[%0]}}
+#history insert red
+#history insert café
+#history insert blue
+#history get first -99
+#history get last 99
+#history get slice 1 -1
+#showme {get[$first][$last][$slice]}
+#history delete
+#history write out
+#history list {r%*}""",
+                  ["H[red]", "H[café]", "H[blue]", "get[red][blue][{1}{café}{2}{blue}]",
+                   "\x1b[38;5;184m#\x1b[38;5;044mHISTORY \x1b[38;5;164m{\x1b[38;5;188mred\x1b[38;5;164m}"],
+                  ["command:history", "event:HISTORY UPDATE", "history:INSERT", "history:GET",
+                   "history:DELETE", "history:WRITE", "history:LIST"],
+                  file_bytes={"work/out": "red\ncafé\n", "home/.tintin/history.txt": "red\ncafé\n"})
+    yield command("history-read", """#history read data
+#history get all 0 -1
+#showme {read[$all]}
+#history write out""", ["read[{1}{a}{2}{café}{3}{last}{4}{}]"], ["history:READ", "history:WRITE"],
+                  files={"data": "a\r\ncafé\nlast"}, file_bytes={"work/out": "a\ncafé\nlast\n\n"})
+    yield command("log-lifecycle", """#log make logs
+#config {log mode} plain
+#log timestamp {STAMP}
+#log overwrite logs/out
+#showme {café}
+#log off
+#log append logs/out
+#showme {中}
+#log off
+#log info
+#line log logs/temp {data}
+#log remove logs/temp""",
+                  ["café", "中", "#LOG INFO: FILE  = ", "#LOG INFO: LEVEL = HIGH", "#LOG INFO: MODE  = PLAIN",
+                   "#LOG INFO: LINE  = ", "#LOG INFO: NEXT  = ", "#LOG INFO: STAMP = STAMP"],
+                  ["log:" + op for op in ("MAKE", "TIMESTAMP", "OVERWRITE", "OFF", "APPEND", "INFO", "REMOVE")],
+                  file_bytes={"work/logs/out": "STAMPcafé\nSTAMP中\n"})
+    yield command("line-logging", """#var x blue
+#line logmode plain {#line log out {<123>red<088>}}
+#line logverbatim raw {$x}
+#line log out {$x}""", [], ["line:LOGMODE", "line:LOGVERBATIM"],
+                  file_bytes={"work/out": "red\nblue\n", "work/raw": "$x\n"})
+    yield command("line-capture", """#line capture v {#showme {one};#showme {two}}
+#showme {got[$v]}
+#line quiet {#showme {hidden};#var quiet yes}
+#showme {quiet[$quiet]}
+#line strip {#showme {<123>café<088>}}""",
+                  ["one", "two", "got[{1}{\x1b[0mone\x1b[0m}{2}{\x1b[0mtwo\x1b[0m}]", "quiet[yes]", "café"],
+                  ["line:CAPTURE", "line:QUIET", "line:STRIP"])
+    yield command("line-shots", """#line oneshot {#action {^ONE$} {#showme {hit1}}}
+#line multishot 2 {#action {^TWO$} {#showme {hit2}}}
+#showme ONE;#showme ONE;#showme TWO;#showme TWO;#showme TWO""",
+                  ["hit1", "ONE", "ONE", "hit2", "TWO", "hit2", "TWO", "TWO"],
+                  ["line:ONESHOT", "line:MULTISHOT"])
+    yield command("line-scope", """#line local {#local tmp inner;#showme {local[$tmp]};#unlocal tmp;#showme {clear[$tmp]}}
+#line gag 2
+#showme hidden
+#showme hidden
+#line background {#var step valid}
+#echo {step=%s} {$step}""", ["local[inner]", "clear[$tmp]", "step=valid"],
+                  ["line:LOCAL", "command:unlocal", "line:GAG", "line:BACKGROUND", "command:echo"])
+    yield command("event-offline", """#event {SEND OUTPUT} {#showme {tx[%1]}}
+#event {CATCH SEND OUTPUT} {#showme {catch[%1]}}
+#send café
+#cr
+#line verbatim {a;b}
+#unevent {CATCH SEND OUTPUT}
+#event {NO SESSION ACTIVE} {#showme {offline[%1]}}
+#event {GAG NO SESSION ACTIVE} {#showme {gag}}
+#send hello""", ["tx[7]", "catch[7]", "tx[2]", "catch[2]", "tx[5]", "catch[5]", "tx[7]", "offline[7]", "gag"],
+                  ["event:SEND OUTPUT", "event:CATCH ", "event:NO SESSION ACTIVE", "event:GAG ",
+                   "command:cr", "line:VERBATIM"])
+    yield command("event-errors", """#event {READ ERROR} {#showme {file[%0]}}
+#read missing.tin
+#event {UNKNOWN COMMAND} {#showme {unknown[%0]}}
+#unknown_cmd {thing}
+#event {GAG UNKNOWN COMMAND} {#showme {gag[%0]}}
+#unknown_cmd {thing}""",
+                  ["file[missing.tin]", "#READ {missing.tin}: FILE NOT FOUND.",
+                   "#ERROR: UNKNOWN TINTIN COMMAND 'unknown_cmd'.", "unknown[unknown_cmd]", "gag[unknown_cmd]"],
+                  ["event:READ ERROR", "event:UNKNOWN COMMAND", "event:GAG "])
+    yield command("event-variable", """#event {PROGRAM TERMINATION} {#line log end {done}}
+#event {VARIABLE UPDATE x} {#showme {before[%0][%1][$x]}}
+#event {VARIABLE UPDATED x} {#showme {after[%0][%1][$x]}}
+#var x red
+#var x blue""", ["before[x][red][$x]", "after[x][red][red]", "before[x][blue][red]", "after[x][blue][blue]"],
+                  ["event:VARIABLE UPDATE ", "event:VARIABLE UPDATED ", "event:PROGRAM TERMINATION"],
+                  file_bytes={"work/end": "done\n"})
+    yield command("line-diagnostics", """#line benchmark
+#line debug {#nop}
+#line convert {#showme {<123>café<088>}}
+#showme {normal}""",
+                  ["#SYNTAX: #LINE {BENCHMARK} <COMMAND>",
+                   "    \x1b[38;5;184m#\x1b[38;5;044mnop \x1b[38;5;188m\x1b[0m\x1b[0m\n"
+                   r"\e[0m\e[1;32;43mcafé\e[0m\e[0m\n" "\n\x1b[0mnormal"],
+                  ["line:BENCHMARK", "line:DEBUG", "line:CONVERT"])
+    yield command("line-msdp", """#line msdp {#showme {HP}{42}{NAME}{café}}
+#line msdp {#showme {LIST}{a;b};#showme done}
+#line msdp {#showme {EMPTY}{}{FLAG}}
+#line msdp {#showme {A}{;中;;}}""",
+                  [b"\xff\xfaE\x01HP\x0242\x01NAME\x02caf\xc3\xa9\xff\xf0",
+                   b"\xff\xfaE\x01LIST\x02a\x02b\xff\xf0", "done",
+                   b"\xff\xfaE\x01EMPTY\x02\x01FLAG\xff\xf0",
+                   b"\xff\xfaE\x01A\x02\x02\xe4\xb8\xad\x02\x02\xff\xf0"], ["line:MSDP"])
+
+
+def removal_fixtures():
+    for kind, arguments in (
+        ("action", "{#nop}"), ("function", "{#return {ok}}"), ("gag", ""),
+        ("substitute", "{x}"), ("highlight", "{red}"), ("tab", ""), ("macro", "{#nop}"),
+        ("prompt", "{x} {1}"), ("pathdir", "{other} {1}"), ("button", "{#nop}"),
+        ("ticker", "{#nop} {3600}"),
+    ):
+        key = "1 1 1 1" if kind == "button" else "t"
+        remove = f"#line verbose {{#un{kind} {{{key}}}}}"
+        name = kind.upper()
+        label = "UNTICK" if kind == "ticker" else "UN" + name
+        ok = "#OK." if kind == "pathdir" else "#OK:"
+        yield command("remove-" + kind, f"#{kind} {{{key}}} {arguments}\n{remove}\n{remove}",
+                      [f"{ok} {{{key}}} IS NO LONGER A {name}.",
+                       f"#{label}: NO MATCHES FOUND FOR {name} {{{key}}}."],
+                      ["command:" + kind, "command:un" + kind])
+
+
+def editor(name, body, files_out, covers, **kwargs):
+    # Terminal redraws remain byte-for-byte differential observations. Check
+    # the buffer separately so an identical editing error also fails self runs.
+    return fixture(name, body + "\n" + DONE, suite="commands", stderr="", exact_files=True,
+                   counts={"#ERROR": 0, "#SYNTAX": 0}, file_bytes=files_out, covers=covers, **kwargs)
+
+
+def cursor_steps(name, steps, *, setup="", files=None):
+    lines = [setup] if setup else []
+    states = []
+    covers = ["command:cursor", "cursor:GET"]
+    for operation, expected in steps:
+        key, _, arg = operation.partition(":")
+        lines.append(f"#cursor {{{key}}}" + (" {" + arg + "}" if arg else ""))
+        lines.append("#cursor get buf;#line log states {[$buf]}")
+        states.append(f"[{expected}]\n")
+        covers.append("cursor:" + key.upper())
+    return editor("cursor-" + name, "\n".join(lines), {"work/states": "".join(states), **(files or {})},
+                  list(dict.fromkeys(covers)))
+
+
+def editor_fixtures():
+    yield cursor_steps("wide", [
+        ("set:a界éZ", "a界éZ"), ("home", "a界éZ"), ("forward", "a界éZ"),
+        ("delete", "aéZ"), ("end", "aéZ"), ("backspace", "aé"),
+    ])
+    yield cursor_steps("clipboard", [
+        ("set:ab界cd", "ab界cd"), ("position:3", "ab界cd"), ("clear right", "ab"),
+        ("home", "ab"), ("paste buffer", "界cdab"), ("end", "界cdab"), ("backward", "界cdab"),
+        ("clear left", "b"), ("clear line", ""), ("paste buffer", "b"),
+    ])
+    yield cursor_steps("words", [
+        ("set:one two three", "one two three"), ("home", "one two three"),
+        ("next word", "one two three"), ("delete word right", "one three"),
+        ("end", "one three"), ("prev word", "one three"), ("delete word left", "three"),
+    ])
+    yield cursor_steps("braces", [
+        ("brace:open", "{"), ("set:café", "{café"), ("brace:close", "{café}"),
+        ("redraw input", "{café}"), ("clear", ""), ("paste buffer", "{café}"),
+    ])
+    yield cursor_steps("history", [
+        ("history prev", "two"), ("history prev", "one"), ("history next", "two"), ("history next", ""),
+    ], setup="#history insert {one}\n#history insert {two}", files={"home/.tintin/history.txt": "one\ntwo\n"})
+    yield cursor_steps("vertical", [
+        ("set:X", "Xfirst"), ("down", "second"), ("set:Y", "sYecond"),
+        ("up", "Xfirst"), ("end", "Xfirst"), ("set:Z", "XfirstZ"),
+    ], setup="#edit create {draft} {first} {second}")
+    yield editor("cursor-modified", """#event {MODIFIED INPUT} {#cursor get buf;#line log out {[$buf]}}
+#cursor set {abc}
+#cursor home
+#cursor delete
+#cursor end
+#cursor backspace""", {"work/out": "[abc]\n[bc]\n[b]\n[b]\n"}, ["event:MODIFIED INPUT"])
+    yield editor("edit-read", """#event {EDIT STARTED} {#line log events {start[%0][%1]}}
+#event {EDIT SUSPENDED} {#line log events {suspend[%0]}}
+#event {EDIT RESUMED} {#line log events {resume[%0]}}
+#edit read in
+#edit suspend
+#edit resume
+#edit save rows
+#edit write out
+#showme {lines[$rows]}""",
+                 {"work/out": "café\n中\nlast\n", "work/events": "start[in][3]\nsuspend[in]\nresume[in]\n"},
+                 ["command:edit", "edit:READ", "edit:SUSPEND", "edit:RESUME", "edit:SAVE", "edit:WRITE",
+                  "event:EDIT STARTED", "event:EDIT SUSPENDED", "event:EDIT RESUMED"],
+                 files={"in": "café\n中\nlast"}, once=["lines[{0}{café}{1}{中}{2}{last}]"])
+    yield command("edit-missing", "#edit load absent", ["#EDIT LOAD: VARIABLE {absent} NOT FOUND."],
+                  ["edit:LOAD"])
+    yield editor("edit-table", """#edit create {draft} {discard}
+#var source {{café}{aaa}{猫}{bbb}{abc}{ccc}}
+#edit load source
+#edit write out""", {"work/out": "abc\ncafé\n猫\n"}, ["edit:CREATE", "edit:LOAD", "edit:WRITE"])

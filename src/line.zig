@@ -7817,17 +7817,13 @@ pub export fn line_json(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
         if (node.*.root != null) {
             view_nest_node_json(node, &str_sub, 0, TRUE);
         } else {
-            _ = sprintf(str_sub, "\"%s\"\n", node.*.arg2);
+            _ = str_cpy_printf(&str_sub, @constCast("\"%s\"\n"), node.*.arg2);
         }
     } else {
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#LINE JSON {%s}: VARIABLE NOT FOUND."))))))), .{arg1});
     }
-    {
-        if (@as([*c]u8, @ptrCast(@constCast(&@as([*c][*c]u8, @ptrCast(&gtd.*.cmds))[0]))) != null) {
-            free(@ptrCast(@alignCast(@as([*c]u8, @ptrCast(@constCast(&@as([*c][*c]u8, @ptrCast(&gtd.*.cmds))[0]))))));
-        }
-        @as([*c][*c]u8, @ptrCast(&gtd.*.cmds))[0] = strdup(str_sub);
-    }
+    const state: *struct_tintin_data = @ptrCast(gtd);
+    state.cmds[0] = restring(state.cmds[0], str_sub);
     _ = substitute(ses, arg2, str_sub, @as(c_int, 1) << @intCast(@as(c_int, 3)));
     ses = script_driver(ses, LIST_COMMAND, null, str_sub);
     return ses;
@@ -8043,7 +8039,10 @@ pub export fn line_msdp(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
         show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #LINE {MSDP} <COMMAND>"))))))), .{});
         return ses;
     }
-    _ = tintin2msdp(arg1, arg2);
+    if (tintin2msdp(arg1, arg2) == 0) {
+        show_error(ses, LIST_COMMAND, @constCast("#LINE MSDP: COMMAND TOO LONG."), .{});
+        return ses;
+    }
     ses = script_driver(ses, LIST_COMMAND, null, arg2);
     return ses;
 }

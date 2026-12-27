@@ -177,3 +177,30 @@ test "every mapped Big5, GBK and CP949 pair decodes to its full Unicode value" {
         }
     }
 }
+
+test "MSDP encoding preserves UTF-8, empty values and trailing commands" {
+    const msdp = @import("missing_phase8.zig");
+    var input = "#send {NAME}{Zoë;猫;}{HP}{42};#nop".*;
+    var out: [msdp.BUFFER_SIZE]u8 = undefined;
+    const size: usize = @intCast(msdp.tintin2msdp(&input, &out));
+    try testing.expectEqualStrings("#send \xff\xfaE\x01NAME\x02Zoë\x02猫\x02\x01HP\x0242\xff\xf0;#nop", out[0..size]);
+    try testing.expectEqual(0, out[size]);
+}
+
+test "MSDP reserves space for framing and rejects oversized input before writing a partial command" {
+    const msdp = @import("missing_phase8.zig");
+    const limit = msdp.BUFFER_SIZE - 6;
+    var input: [limit + 2]u8 = @splat('x');
+    var out: [msdp.BUFFER_SIZE + 1]u8 = @splat(0x55);
+    input[limit] = 0;
+    try testing.expectEqual(msdp.BUFFER_SIZE - 1, msdp.tintin2msdp(&input, &out));
+    try testing.expectEqualSlices(u8, "\xff\xfaE\xff\xf0\x00\x55", out[limit..]);
+
+    input[limit] = 'x';
+    input[limit + 1] = 0;
+    @memset(&out, 0x55);
+    try testing.expectEqual(0, msdp.tintin2msdp(&input, &out));
+    try testing.expectEqual(0, out[0]);
+    try testing.expectEqual(0x55, out[1]);
+    try testing.expectEqual(0x55, out[msdp.BUFFER_SIZE]);
+}

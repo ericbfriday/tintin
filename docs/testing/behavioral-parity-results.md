@@ -1,13 +1,57 @@
 # Behavioral parity execution report
 
-**2026-12-26 · Linux x86_64 · All 299 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-27 · Linux x86_64 · All 379 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Command state and file handling
+
+The [command suite](../../tests/parity/README.md#compare-command-state-and-file-handling)
+adds 80 gate and nightly cases. The 306 previous default fixtures and 446
+previous nightly fixtures retained their inputs and expectations. The
+inventory now links 721 of 1,038 entries to direct observations. That
+includes at least one case for every configuration, class, line, log,
+scan, edit and history entry. Coverage is partial. Of the 317 remaining
+gaps, 94 are events, 36 are mapper operations and 26 are chat operations.
+
+Three differences surfaced during the new comparisons.
+
+- [JSON conversion](../../src/line.zig#L7813) freed the address of a command
+  capture slot and aborted. It now replaces the allocated string and uses
+  a growable buffer for scalar output. A single test converts nested data,
+  a UTF-8 scalar and a missing variable in sequence.
+- [Editor loading](../../src/edit.zig#L449) treated the address of the list
+  pointer as its entries. It now reads the keys in stored order. The test
+  checks the bytes written after replacing an existing draft.
+- [MSDP encoding](../../src/missing_phase8.zig#L7966) terminated the frame
+  after the first opening brace. Tests check complete frames, empty and
+  repeated values, UTF-8 and a following command. The encoder reserves
+  six bytes for Telnet framing and the terminator. A Zig unit test checks
+  the largest accepted input and rejection of the next byte.
+
+Local Debug runs used C at `f640973`, Python 3.14.10 and pyte 0.8.2.
+Strict comparisons ran twice per side. The nightly comparison reproduced
+only the seven upstream failures documented below.
+
+| Comparison | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C vs Zig 0.16.0 | 379 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 | 379 | 0 | 0 |
+| Nightly, Zig 0.17.1 self | 526 | 0 | 0 |
+| Nightly, C vs Zig 0.17.1 | 519 | 5 | 2 |
+| Commands, ASan/UBSan C vs Zig 0.17.1 | 80 | 0 | 0 |
+| Commands, Zig 0.16.0 self | 80 | 0 | 0 |
+
+Both Zig versions passed 28 unit and ABI tests. All 43 harness tests,
+48 maintained regressions and the full migration checks passed locally
+with 0.17.1. Seven saved cases replayed successfully, including malformed
+CSV, raw MSDP, editor loading and loopback forwarding. Local evidence is
+under `zig-out/parity-next.86Et2DCP/`. Hosted CI and macOS were not verified.
 
 ## Help, Telnet, lists and paths
 
 The [new comparisons](../../tests/parity/README.md#compare-help-and-telnet)
-add 143 cases to both the gate and the nightly run. The inventory now links
+added 143 cases to both the gate and the nightly run. The inventory then linked
 563 of 1,038 entries to direct observations, up from 141. All links indicate
 partial coverage. The 475 remaining gaps include 124 event entries, 47
 commands and 38 cursor operations.

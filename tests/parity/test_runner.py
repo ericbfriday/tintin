@@ -81,6 +81,59 @@ print('PARITY_DONE')
         self.assertIn("MODEL[2]=[中\u0301😀][3][4:128512:1F600]", reduced["stdout"])
         self.assertEqual(reduced["suite"], "encoding")
 
+    def test_commands_are_required_and_replayable(self):
+        cases = [case for case in all_cases() if case["suite"] == "commands"]
+        self.assertEqual(len({case["id"] for case in cases}), 80)
+        self.assertEqual(cases, json.loads(json.dumps(cases)))
+        self.assertEqual(cases, [case for case in all_cases(True) if case["suite"] == "commands"])
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                self.assertNotIn("audit_only", case)
+                self.assertTrue(case["covers"])
+                self.assertEqual(len(case["covers"]), len(set(case["covers"])))
+                self.assertEqual(case["stderr"], "")
+                if case["driver"] == "tcp":
+                    self.assertTrue(case["client-to-server"])
+                else:
+                    self.assertTrue(case["exact_files"])
+                self.assertTrue(case.get("stdout") or case.get("file_bytes"))
+
+    def test_binary_command_transcript_rejects_truncated_frame(self):
+        case = next(case for case in all_cases() if case["id"] == "line-msdp")
+        result = Observation(returncode=0, files={"work/case.tin": case["script"].encode()})
+        raw = fixture_bytes(case["stdout"])
+        self.assertEqual(raw.count(b"\xff\xfaE"), 4)
+        self.assertEqual(raw.count(b"\xff\xf0"), 4)
+        result.streams["stdout"] = raw
+        self.assertEqual(violations(case, result), [])
+        result.streams["stdout"] = raw.replace(b"\x01HP\x0242", b"\x01", 1)
+        self.assertIn("stdout differs", violations(case, result)[0])
+
+    def test_command_checks_reject_shared_state_errors(self):
+        cases = {case["id"]: case for case in all_cases() if case["suite"] == "commands"}
+        for name, path, original, wrong in (
+            ("config-tab-width", "stdout", b"IS SET TO {16}", b"IS SET TO {8}"),
+            ("cursor-wide", "work/states", "aéZ".encode(), b"aZ"),
+            ("scan-csv-invalid", "work/out", b"\xc3x", "�x".encode()),
+            ("edit-table", "work/out", "猫".encode(), b"bbb"),
+        ):
+            with self.subTest(case=name):
+                case = cases[name]
+                run = Observation(returncode=0, files={"work/case.tin": case["script"].encode()})
+                run.streams["stdout"] = fixture_bytes(case.get("stdout", "PARITY_DONE\n"))
+                for key in ("files", "file_bytes"):
+                    for file, data in case.get(key, {}).items():
+                        run.files[("work/" if key == "files" else "") + file] = fixture_bytes(data)
+                self.assertEqual(violations(case, run), [])
+                data = run.streams if path == "stdout" else run.files
+                data[path] = data[path].replace(original, wrong, 1)
+                checks = violations(case, run)
+                self.assertTrue(checks)
+                result = classify(case, {side: [run] for side in ("reference", "candidate")},
+                                  {side: [checks] for side in ("reference", "candidate")})
+                self.assertEqual(result["status"], "mismatch")
+                self.assertEqual(result["differences"], [])
+
     def test_help_topic_selection_and_wrong_article(self):
         cases = [case for case in all_cases() if case["suite"] == "help"]
         self.assertEqual(len(cases), 104)

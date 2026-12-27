@@ -5,8 +5,10 @@ import random
 import re
 import zlib
 
+from case_helpers import DONE, fixture, script_fixture, steps_for_ready
+from command_cases import command_fixtures
+
 TESTS = Path(__file__).resolve().parents[1]
-DONE = "#showme {PARITY_DONE};#end"
 MODEL_VERSION = 2
 SEEDS = (23, 62, 973, 2026)
 LEGACY = {
@@ -27,10 +29,6 @@ LEGACY = {
 }
 
 
-def fixture(id_, script=None, *, suite="core", driver="headless", **kwargs):
-    return {"id": id_, "suite": suite, "driver": driver, "script": script, **kwargs}
-
-
 def legacy_fixtures():
     for name, checks in LEGACY.items():
         script = (TESTS / (name + ".tin")).read_text()
@@ -38,10 +36,6 @@ def legacy_fixtures():
         if replacements != 1:
             raise ValueError(f"expected one #end in {name}")
         yield fixture(name.replace("_", "-"), script, expect=checks)
-
-
-def steps_for_ready(stream, token):
-    return ["ready", [stream, token.hex()]]
 
 
 def tcp(id_, script, steps, expect, *, host="127.0.0.1", **kwargs):
@@ -431,17 +425,6 @@ def pty_fixtures():
                       ["screen", ["history", second.hex()]],
                       ["type", b"parityquit\r".hex()],
                   ])
-
-
-def script_fixture(id_, body, lines, *, suite="scripts", **kwargs):
-    # -H -G -T at 24x80. Include all control bytes and the final newline.
-    # No output from the clients is used to build the expected state.
-    reset = "\x1b[?1049l\x1b[?7787l\x1b[r\r\x1b[24;1H"
-    startup = "\r\x1b[24;1H\x1b[?1000l\x1b[?1002l\x1b[?1006l\x1b[?1016l" + reset
-    output = "".join(f"\x1b[0m{line}\x1b[0m\n" for line in [*lines, "PARITY_DONE"])
-    transcript = startup + output + reset + "\nGoodbye from TinTin++\n\n"
-    return fixture(id_, body + "\n" + DONE, suite=suite, stdout=transcript, stderr="",
-                   exact_files=True, **kwargs)
 
 
 def list_fixtures():
@@ -1322,6 +1305,7 @@ def generated_fixtures(nightly):
 
 def all_cases(nightly=False):
     yield from encoding_fixtures(nightly)
+    yield from command_fixtures()
     yield from legacy_fixtures()
     yield from script_fixtures()
     yield from script_edges()
