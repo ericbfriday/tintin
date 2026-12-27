@@ -34,8 +34,9 @@ echo "Combined failure status $status"
 test "$status" -eq 0
 ```
 
-The default selection runs 76 scripts. It includes 68 fixed programs plus four seeds each for two models, with ten operations per seed. Nightly runs use 24 seeds per model and 24 operations per seed, for 116 scripts and 1,152 modeled checkpoints.
+The default selection runs 89 scripts. It includes 81 fixed programs plus four seeds each for two models, with ten operations per seed. Nightly runs use 24 seeds per model and 24 operations per seed, for 129 scripts and 1,152 modeled checkpoints.
 
+- Six list programs check nested copy isolation, repeated and trailing delimiters, filtering, numeric truth, reversal and seeded shuffling. Seven path programs check mapping state, cursor boundaries, saving and loading reverse commands and delays, compression, walking, undo, display and empty paths.
 - `script-flow-seed-23` illustrates loops with different directions, bounds, break/continue and direct, alias or function updates. Python computes the cumulative weighted sum and visit count after every loop.
 - `script-calls-seed-23` illustrates signed writes to a three-element list via an alias, a forwarding alias or a function. The generator pairs argument spellings with their expected values, including omitted, empty, nested, escaped and variable arguments. Python tracks all three values after every write. Both models save operations for replay and shrinking.
 
@@ -101,6 +102,22 @@ echo "Combined failure status $status"
 
 The runner fails on mismatches, crashes, timeouts, instability and missing capabilities. `--allow-skips` is for local diagnostics and still fails an entirely skipped selection. No divergence is approved. An eventual review rule must identify the exact fixture, pin, rationale, owner, affected observations, per-side normalized digests and independent assertion results. Crashes, unstable results, timeouts and candidate assertion failures cannot be approved. `--strict` disables the review mechanism. Self-comparisons always enforce independent assertions, even on byte-identical runs.
 
+## Compare help and Telnet
+
+After the local setup, run either suite by name or select a case such as
+`--case telnet-charset` or `--case help-escape-codes`.
+
+```bash
+for suite in help telnet; do
+    python3 tests/parity/run.py --suite "$suite" --strict --repeat 2 --require-pin \
+      --reference "$ref" --candidate "$zig" --artifacts "$out/$suite"
+done
+```
+
+- Each of the 104 help topics runs in isolation. The runner requires the expected command heading or a distinctive body fragment followed by the footer. It compares all output bytes, including colors and line breaks. It does not execute the examples.
+- Sixteen Telnet cases check both WILL and DO for 248 options. Each sends the offer twice, resets it with WONT or DONT, then repeats the offer. Expected replies account for duplicate suppression, silent MSSP and the special compression handlers with MCCP disabled. The remaining eight options run in the [maintained suite](#maintained-client-recovery-regressions) because the C client shifts a signed integer into bit 31.
+- Ten additional Telnet cases exercise inline controls, GA and EOR events, the legacy MCCP1 marker, terminal type and speed, rejected and accepted charset requests, and MSDP, MSSP, ZMP and GMCP events. Every case checks the exact client stream and requires an action to acknowledge text after the final command before EOF.
+
 ## Compare text encodings
 
 After the local setup above, use the pinned reference and a fresh output directory.
@@ -125,13 +142,14 @@ in stream order. Screen snapshots end at the last matched terminal checkpoint.
 
 The [maintained-client suite](#maintained-client-recovery-regressions) separately
 checks corrected encoding behavior where the C client is an unreliable oracle.
-Push CI also runs the 25 common cases against the maintained binary on each
-supported Zig version. PR and nightly jobs compare those cases against C.
+Push CI runs the default encoding, scripts, help and telnet suites against the
+maintained binary on each supported Zig version. PR and nightly jobs compare
+those cases against C.
 
 ## Selection and evidence
 
 - The default runs the fixed corpus including audit cases. The Linux PR gate includes PTY editing and resize, chat transfer and chat cancellation. `--gate` excludes the seven upstream failures listed in the run manifest and summary. PR CI runs their Zig regression properties separately. Scheduled and manual workflows run the full strict corpus, which currently fails release qualification.
-- Select `--suite encoding`, `scripts`, `core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
+- Select `--suite encoding`, `scripts`, `help`, `telnet`, `core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
 - `run.json` identifies binaries, dependencies, host, checkout inputs and harness hashes. C provenance is checked against its binary hash and `--require-pin` requires the pinned source identity. The Zig optimization label is supplied by the caller. The checkout hashes describe local sources at run time and cannot authenticate an arbitrary external executable.
 - Each case contains the materialized `fixture.json`, a shell-quoted `replay.txt`, `result.json` with assertions, raw and normalized first differences and self-differences, and separate per-side attempts. Inspect `execution.json` for the actual environment, steps, paths, port and elapsed time. Each attempt keeps raw and normalized streams, file contents and modes, process status, protocol and screen observations. PTYs merge stdout and stderr. Chat records each client's separate logs and statuses plus the received file. Its combined output is in receiver then sender order, independent of scheduling.
 - Replay a trusted local artifact with `bash "$out/differential/CASE/replay.txt"` once. Output goes to a new nested directory. For another destination or a downloaded artifact, pass `--replay /path/to/fixture.json` with local binary paths and a fresh `--artifacts`. Replays use the saved script, model and schedule. The original binary hashes are in the parent manifest. Use the same revisions. Inputs are executable TinTin programs. Never run untrusted fixtures or replay commands.
@@ -157,6 +175,8 @@ Ten encoding cases check corrected Unicode formatting and reversal,
 overlong, surrogate, out-of-range and interrupted UTF-8 input, invalid legacy
 pairs, and Big5 and GBK conversion boundaries. These cases use independent
 byte expectations and leave strict C comparisons unchanged.
+Two more cases exercise WILL and DO for options 31, 63, 95, 127, 159, 191,
+223 and 255. These include exact NAWS reports for an 80 × 24 terminal.
 
 The driver uses disposable files, limits each process to at most 15 seconds,
 and binds test-owned loopback listeners. Separate-tail schedules wait for a

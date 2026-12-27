@@ -2,7 +2,7 @@
 """Reconcile pinned C tables, help topics, and port manifest with the corpus."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import re
@@ -19,7 +19,7 @@ TABLES = {
     "telopt": ("tables.c", "telopt_table", "Option support, direction, and negotiation state need cases."),
     "iac_client": ("telopt_client.c", "iac_client_table", "Exact parser chunks and supported branches need cases."),
     "iac_server": ("telopt_server.c", "iac_server_table", "Served Telnet is deferred."),
-    "help": ("help.c", "help_table", "Help text and documented examples need a corpus."),
+    "help": ("help.c", "help_table", "Abbreviations, cross-references and documented examples need more cases."),
     "list": ("list.c", "array_table", "List index, value, and malformed variants need cases."),
     "class": ("class.c", "class_table", "Class persistence, lifecycle, and callback cases are incomplete."),
     "line": ("line.c", "line_table", "Command wrappers and flag interactions need cases."),
@@ -42,6 +42,12 @@ TABLES = {
 
 # Only link direct observations. A case link means partial coverage of the named entry.
 LINKS = {
+    "command:help": ["help-action", "help-escape-codes", "help-index"],
+    "command:path": ["script-path-mapping", "script-path-save", "script-path-walk", "script-path-empty"],
+    "event:END OF RUN": ["script-path-walk"],
+    "config:RANDOM SEED": ["script-list-shuffle"],
+    "config:MCCP": ["telnet-will-64"],
+    "event:IAC ": ["telnet-msdp", "telnet-mssp", "telnet-zmp", "telnet-gmcp", "telnet-prompts"],
     "command:chat": ["chat-transfer", "chat-cancel"],
     "chat:INITIALIZE": ["chat-transfer"], "chat:CALL": ["chat-transfer"],
     "chat:SENDFILE": ["chat-transfer"], "chat:ACCEPT": ["chat-transfer"],
@@ -119,8 +125,37 @@ LINKS = {
     "iac_client:client_init_mccp2:TELOPT_MCCP2": ["mccp2-stream"],
     "telcmd:SB": ["mccp2-stream"], "telcmd:SE": ["mccp2-stream"],
     "telcmd:WILL": ["tcp-ipv4", "mccp2-stream"], "telcmd:DONT": ["tcp-ipv4"],
-    "telcmd:DO": ["mccp2-stream"],
+    "telcmd:DO": ["mccp2-stream", "telnet-do-0"], "telcmd:WONT": ["telnet-will-0"],
+    "telcmd:IAC": ["tcp-nvt"], "telcmd:GA": ["telnet-prompts"], "telcmd:EOR": ["telnet-prompts"],
+    **{f"telcmd:{name}": ["telnet-controls"] for name in "NOP DMARK BRK IP AO AYT EC EL".split()},
+    "iac_client:client_mark_prompt:GA": ["telnet-prompts"],
+    "iac_client:client_mark_prompt:EOR": ["telnet-prompts"],
+    "iac_client:client_init_mccp2:TELOPT_MCCP1": ["telnet-mccp1"],
+    "iac_client:client_recv_do_sga": ["telnet-do-0"],
+    "iac_client:client_recv_will_sga": ["telnet-will-0"],
+    "iac_client:client_recv_do_echo": ["telnet-do-0"],
+    "iac_client:client_recv_will_echo": ["telnet-will-0"],
+    "iac_client:client_recv_wont_echo": ["telnet-will-0"],
+    "iac_client:client_recv_will_mccp3": ["telnet-will-64"],
+    "iac_client:client_recv_dont_mccp3": ["telnet-do-64"],
+    "iac_client:client_recv_will_mssp": ["telnet-will-64"],
+    "iac_client:client_recv_dont_ttype": ["telnet-terminal-type"],
+    "iac_client:client_recv_sb_ttype": ["telnet-terminal-type"],
+    "iac_client:client_recv_sb_tspeed": ["telnet-speed"],
+    **{f"iac_client:client_recv_sb_{name}": [f"telnet-{name}"]
+       for name in ("msdp", "mssp", "gmcp", "zmp", "charset")},
     "class:OPEN": ["class-destroy-event"], "class:KILL": ["class-destroy-event"],
+    **{f"path:{op}": ["script-path-" + case] for case, ops in (
+        ("mapping", "NEW END START STOP CREATE DESTROY GET"),
+        ("save", "LOAD SAVE INSERT SWAP"), ("zip", "ZIP UNZIP"),
+        ("position", "MOVE GOTO DELETE"), ("walk", "WALK RUN UNDO"),
+        ("display", "MAP SHOW DESCRIBE"),
+    ) for op in ops.split()},
+    **{f"list:{op}": ["script-list-" + case] for case, ops in (
+        ("explode", "EXPLODE LENGTH COLLAPSE"), ("copy", "COPY NUMERATE CLEAR CLR SIZE"),
+        ("filter", "FILTER FND"), ("shuffle", "SHUFFLE SRT"), ("refine", "REVERSE SIMPLIFY"),
+    ) for op in ops.split()},
+    "list:REFINE": ["script-list-refine", "script-list-truth", "list-test"],
     "list:ADD": ["list-variable-test", "list-seed-23"], "list:DELETE": ["list-seed-23", "script-list-mutate"],
     "list:TABULATE": ["list-variable-test"], "list:TOKENIZE": ["list-test", "encoding-seed-23", "encoding-read-gb18030"],
     "list:INSERT": ["script-list-order", "script-list-mutate", "script-invalid-index"],
@@ -153,7 +188,7 @@ MANIFEST = {
     7: (["vt102-test", "pty-edit-history-resize", "encoding-pty-wide"],
         "Screen modes, additional Unicode rendering, mouse, and OSC need cases."),
     8: (["mapper-save-reload"], "Lifecycle repetition, sanitizers, and malformed inputs need broader cases."),
-    9: (["banner-suppressed"], "Help examples, banner variants, and validator parity need more evidence."),
+    9: (["banner-suppressed", "help-greeting", "help-index"], "Help examples, banner variants, and validator parity need more evidence."),
     10: (["chat-transfer", "chat-cancel", "nest-queries", "class-destroy-event", "event-chunk10-test", "list-variable-test"],
          "Chat transfer is blocked on Linux Zig initialization. Keepalive and misc fixes need cases."),
 }
@@ -199,7 +234,14 @@ def entries(source, table, category):
 def inventory(repo):
     rows = []
     sources = {}
-    supported_case_ids = {case["id"] for case in all_cases(nightly=True)}
+    supported_case_ids = set()
+    topics, options = defaultdict(list), defaultdict(list)
+    for case in all_cases(nightly=True):
+        supported_case_ids.add(case["id"])
+        if "help_topic" in case:
+            topics[case["help_topic"]].append(case["id"])
+        for option in case.get("telnet_options", []):
+            options[option].append(case["id"])
     commands = set()
     for category, (filename, table, gap) in TABLES.items():
         if filename not in sources:
@@ -219,6 +261,10 @@ def inventory(repo):
             if category == "iac_client" and name in ("client_init_mccp2", "client_mark_prompt"):
                 key += ":" + re.search(r"{IAC,\s*(?:SB,\s*)?(\w+)", detail)[1]
             links = LINKS.get(key, [])
+            if category == "help":
+                links = topics.pop(name, [])
+            if category == "telopt":
+                links = links + options.pop(index, [])
             row = {"key": key, "source": f"src/{filename}:{line}", "cases": links,
                    "disposition": "partial" if links else "gap", "gap": gap}
             if category == "command":
@@ -227,11 +273,16 @@ def inventory(repo):
                 row["matching_command"] = name.lower() if name.lower() in commands else None
             if category == "telopt":
                 row["option"] = index
+                if index % 32 == 31:
+                    row["gap"] = ("The pinned C bitmap uses a signed shift into bit 31. "
+                                  "Both directions are checked separately in maintained_regressions.py.")
                 if name == "MCCP4":
                     row["without_zstd"] = f"src/{filename}:{alternate_mccp4}"
             if detail:
                 row["dispatch"] = detail
             rows.append(row)
+    if topics or options:
+        raise ValueError(f"unknown help topics or Telnet options: {sorted(topics)} {sorted(options)}")
     manifest = (ROOT / "docs/agents/port-2.02.62.md").read_text()
     headings = re.findall(r"^### Chunk (\d+)\s+—\s+(.+)$", manifest, re.M)
     if {int(number) for number, _ in headings} != MANIFEST.keys():

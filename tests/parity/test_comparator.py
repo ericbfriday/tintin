@@ -163,11 +163,14 @@ class ComparatorTests(unittest.TestCase):
     def test_compression_reports_completed_stream_and_tail(self):
         import zlib
 
-        data = b"\xff\xfa\x56\xff\xf0" + zlib.compress(b"sample\r\n") + b"tail\n"
-        view = wire_view(data, "mccp2")
-        self.assertTrue(view["stream_complete"])
-        self.assertEqual(view["decoded"]["text"], b"sample\r\n".hex())
-        self.assertEqual(view["trailing"]["text"], b"tail\n".hex())
+        for kind, option in (("mccp1", 85), ("mccp2", 86)):
+            with self.subTest(kind=kind):
+                marker = bytes([255, 250, option, 255, 240])
+                data = marker + zlib.compress(b"sample\r\n") + b"tail\n"
+                view = wire_view(data, kind)
+                self.assertTrue(view["stream_complete"])
+                self.assertEqual(view["decoded"]["text"], b"sample\r\n".hex())
+                self.assertEqual(view["trailing"]["text"], b"tail\n".hex())
 
 
 if __name__ == "__main__":

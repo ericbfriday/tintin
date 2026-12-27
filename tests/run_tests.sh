@@ -33,13 +33,15 @@ else
     exit 1
 fi
 
-echo "Running list tokenize test..."
+echo "Running list tokenize and refine test..."
 run_headless_script 15 "tests/list_test.tin"
 
-if echo "$OUTPUT" | grep -q "LIST 1: a ; b ; c" && echo "$OUTPUT" | grep -q "LIST 2 ITEMS 1,2,7,8: { a } {"; then
-    echo "List tokenize test passed!"
+if echo "$OUTPUT" | grep -q "LIST 1: a ; b ; c" &&
+   echo "$OUTPUT" | grep -q "LIST 2 ITEMS 1,2,7,8: { a } {" &&
+   echo "$OUTPUT" | grep -q "LIST REFINE: 2,20,2"; then
+    echo "List tokenize and refine test passed!"
 else
-    echo "List tokenize test failed. Output:"
+    echo "List tokenize and refine test failed. Output:"
     echo "$OUTPUT"
     exit 1
 fi

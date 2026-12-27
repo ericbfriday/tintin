@@ -1,8 +1,52 @@
 # Behavioral parity execution report
 
-**2026-12-26 · Linux x86_64 · All 156 PR gate cases passed locally.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-26 · Linux x86_64 · All 299 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Help, Telnet, lists and paths
+
+The [new comparisons](../../tests/parity/README.md#compare-help-and-telnet)
+add 143 cases to both the gate and the nightly run. The inventory now links
+563 of 1,038 entries to direct observations, up from 141. All links indicate
+partial coverage. The 475 remaining gaps include 124 event entries, 47
+commands and 38 cursor operations.
+
+- Each of the 104 help topics has its own case. Against the pinned output,
+  each heading or body fragment and footer pair identified only its intended
+  article. The comparisons retain ANSI sequences and the full body.
+- The 26 Telnet cases cover 248 option numbers in both directions and 24 of
+  25 client dispatch entries. UBSan reported an invalid signed shift at
+  bit 31 in the C client's option bitmap, including NAWS. Two maintained
+  regressions check the eight affected option numbers separately.
+- Six list programs and seven path programs bring all 28 list and 22 path
+  table entries into the inventory with direct checks. The existing list
+  smoke test also runs both passes of REFINE.
+
+The new REFINE case reproduced an invalid reallocation in the Zig client.
+[The corrected implementation](../../src/list.zig#L647) replaces the command
+capture with the same allocation convention used to initialize it. It tests
+the numeric value directly for zero, preserving fractional values and
+avoiding an integer conversion for large inputs.
+
+Local Debug runs used Python 3.14.10, pyte 0.8.2 and C at `f640973`, with
+two attempts per side in strict mode. The seven previously documented cases
+remain in the nightly run. No new exclusions or approvals were added.
+
+| Comparison | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C vs Zig 0.16.0 | 299 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 | 299 | 0 | 0 |
+| Nightly, Zig 0.17.1 self | 446 | 0 | 0 |
+| Nightly, C vs Zig 0.17.1 | 439 | 5 | 2 |
+| ASan/UBSan C vs Zig 0.17.1, scripts, help and Telnet | 259 | 0 | 0 |
+
+All 40 harness tests passed. Both Zig builds passed the unit tests and all
+48 maintained regressions. Full migration validation passed on 0.17.1.
+Saved fixtures replayed successfully for numeric list filtering, path
+walking, escape-code help, Telnet negotiation and MCCP1. Local evidence
+is under `zig-out/parity-expansion.mZXfV8QV/`. Hosted CI and macOS were
+not verified for this run.
 
 ## Encoding coverage
 
@@ -10,7 +54,7 @@ The [encoding suite](../../tests/parity/README.md#compare-text-encodings) adds
 25 gate cases and 56 nightly cases. All 138 previous default fixtures and
 247 previous nightly fixtures retained their inputs and expectations. The
 inventory now includes all 18 charset names and aliases from the pinned C
-table. Across all categories, 141 entries have partial coverage and 897 are
+table. At that point 141 entries had partial coverage and 897 were
 gaps. The fixtures sample each charset and do not establish full repertoire
 coverage.
 

@@ -644,10 +644,16 @@ pub export fn array_numerate(arg_ses: [*c]struct_session, arg_list: [*c]struct_l
 // ---------------------------------------------------------------------------
 // array_refine
 // ---------------------------------------------------------------------------
-pub export fn array_refine(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
-    var arg3_buf: [BUFFER_SIZE]u8 = undefined;
-    const arg3: [*c]u8 = &arg3_buf;
+fn refineMatches(ses: [*c]struct_session, expression: [*c]u8, value: [*c]u8) bool {
+    // Command captures are strdup allocations, without a TinTin string header.
+    const state: *tintin_c.struct_tintin_data = @ptrCast(gtd.*);
+    state.cmds[0] = tintin_c.restring(state.cmds[0], value);
+    var expanded: [BUFFER_SIZE]u8 = undefined;
+    _ = substitute(ses, expression, &expanded, SUB_CMD);
+    return get_number(ses, &expanded) != 0;
+}
 
+pub export fn array_refine(arg_ses: [*c]struct_session, arg_list: [*c]struct_listnode, arg_arg: [*c]u8, arg_var: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8) [*c]struct_session {
     const arg = sub_arg_in_braces(arg_ses, arg_arg, arg_arg1, GET_ONE, SUB_VAR | SUB_FUN);
     _ = sub_arg_in_braces(arg_ses, arg, arg_arg2, GET_ONE, SUB_VAR | SUB_FUN);
 
@@ -666,9 +672,7 @@ pub export fn array_refine(arg_ses: [*c]struct_session, arg_list: [*c]struct_lis
             var index: c_int = 0;
             while (index < arg_list.*.root.*.used) {
                 const li: [*c][*c]struct_listnode = arg_list.*.root.*.list;
-                _ = str_cpy(&gtd.*.*.cmds[0], li[@as(usize, @intCast(index))].*.arg2);
-                _ = substitute(arg_ses, arg_arg1, arg3, SUB_CMD);
-                if (@as(c_int, @intFromFloat(get_number(arg_ses, arg3))) == 0) {
+                if (!refineMatches(arg_ses, arg_arg1, li[@intCast(index)].*.arg2)) {
                     delete_index_list(arg_list.*.root, index);
                     index -= 1;
                     found = 1;
@@ -681,9 +685,7 @@ pub export fn array_refine(arg_ses: [*c]struct_session, arg_list: [*c]struct_lis
             var index: c_int = 0;
             while (index < arg_list.*.root.*.used) {
                 const li: [*c][*c]struct_listnode = arg_list.*.root.*.list;
-                _ = str_cpy(&gtd.*.*.cmds[0], li[@as(usize, @intCast(index))].*.arg2);
-                _ = substitute(arg_ses, arg_arg2, arg3, SUB_CMD);
-                if (@as(c_int, @intFromFloat(get_number(arg_ses, arg3))) != 0) {
+                if (refineMatches(arg_ses, arg_arg2, li[@intCast(index)].*.arg2)) {
                     delete_index_list(arg_list.*.root, index);
                     index -= 1;
                     found = 1;

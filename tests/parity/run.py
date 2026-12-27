@@ -17,7 +17,7 @@ from build_reference import REFERENCE, ROOT, host, linkage, sha256, version
 from cases import all_cases, generated_case, simpler
 from driver import MARKER, execute, fixture_bytes, json_bytes, safe_path
 
-SUITES = ("all", "core", "scripts", "files", "network", "chat", "terminal", "generated", "encoding")
+SUITES = ("all", "core", "scripts", "files", "network", "chat", "terminal", "generated", "encoding", "help", "telnet")
 PASS = ("pass", "approved divergence")
 RESULT_VERSION = 1
 

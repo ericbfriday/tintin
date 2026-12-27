@@ -11,7 +11,7 @@ MODEL_VERSION = 2
 SEEDS = (23, 62, 973, 2026)
 LEGACY = {
     "smoke_test": ["SMOKE TEST STARTING...", "SMOKE TEST SUCCESS"],
-    "list_test": ["LIST 1: a ; b ; c", "LIST 2 SIZE: 13"],
+    "list_test": ["LIST 1: a ; b ; c", "LIST 2 SIZE: 13", "LIST REFINE: 2,20,2"],
     "sort_test": ["NUM256 OK", "NUMREV OK", "NUMSORT OK", "NUM40 OK", "NUMDUP OK",
                   "NUMTINY OK", "STR64 OK"],
     "string_regression": ["FORMAT 1: '     hello'", "FORMAT 2: 'world     '", "FORMAT 5: 'tru'"],
@@ -48,6 +48,148 @@ def tcp(id_, script, steps, expect, *, host="127.0.0.1", **kwargs):
     kwargs.setdefault("once", expect)
     return fixture(id_, script, suite="network", driver="tcp", steps=steps, expect=expect,
                    host=host, **kwargs)
+
+
+# Match complete command names so e.g. ELSEIF cannot satisfy ELSE. The other
+# articles have no matching signature and use a distinctive body fragment.
+HELP_COMMANDS = """
+ACTION ALIAS ALL BELL BREAK BUFFER BUTTON CASE CAT CHAT CLASS COMMANDS
+CONTINUE CR DAEMON DEBUG DEFAULT DELAY DRAW ECHO EDIT ELSE ELSEIF END
+EVENT FOREACH FUNCTION GAG GREP HELP HIGHLIGHT HISTORY IF IGNORE INFO
+KILL LINE LIST LOCAL LOG LOOP MACRO MAP MATH MESSAGE NOP PARSE PATH PATHDIR
+PORT PROMPT READ REGEXP REPLACE RETURN RUN SCAN SCREEN SCRIPT SEND SESSION SHOWME SNOOP SPLIT
+SSL SUBSTITUTE SWITCH SYSTEM TAB TEXTIN TICKER VARIABLE WHILE WRITE ZAP
+""".split()
+HELP_ARTICLES = {
+    "CHARACTERS": "following special characters",
+    "COLORS": "VT100 code",
+    "CONFIG": "configure various settings",
+    "COORDINATES": "When the 0,0 coordinate",
+    "CURSOR": "Typing #cursor",
+    "EDITING": "cursor backward word",
+    "ESCAPE CODES": "use the escape character",
+    "FORMAT": "C's sprintf",
+    "GREETING": "T I N T I N + +   2.02.62b",
+    "INDEX": "████████┐██████┐",
+    "INTRODUCTION": "introduction to using TinTin++",
+    "KEYPAD": "When TinTin++ starts up",
+    "LISTS": "different types of lists",
+    "MAPPING": "powerful automapper",
+    "MATHEMATICS": "Number operations",
+    "METRIC SYSTEM": "1K, 1M, 1m",
+    "MOUSE": "xterm mouse tracking",
+    "MSDP": "Mud Server Data Protocol",
+    "MSLP": "Mud Server Link Protocol",
+    "PCRE": "regular expression, regex",
+    "REPEAT": "repeat the same command multiple times",
+    "SCREEN READER": "Screen reader mode",
+    "SESSIONNAME": "[sessionname]",
+    "SPEEDWALK": "SPEEDWALK V1",
+    "STATEMENTS": "knows the following statements",
+    "SUBSTITUTIONS": "will perform various types",
+    "SUSPEND": "#cursor suspend",
+    "TIME": "%t format specifier",
+    "TRIGGERS": "All available triggers",
+}
+
+
+def help_fixtures():
+    anchors = dict(HELP_ARTICLES)
+    # Include the header so a command mentioned in an example cannot match.
+    header = "\x1b[24;1H\x1b[1;37mCommand\x1b[22;37m: #"
+    aliases = {"REGEXP": "regex", "SHOWME": "show"}
+    for topic in HELP_COMMANDS:
+        end = "\n" if topic in ("BREAK", "CONTINUE", "CR", "MAP") else " "
+        anchors[topic] = header + aliases.get(topic, topic.lower()) + end
+    for topic, anchor in sorted(anchors.items()):
+        footer = "Igor van den Hoven" if topic == "GREETING" else "\x1b[1;37mRelated"
+        yield fixture("help-" + topic.lower().replace(" ", "-"), f"#help {{{topic}}}\n" + DONE,
+                      suite="help", help_topic=topic, expect=[anchor, footer], stderr="", exact_files=True)
+
+
+def telnet_fixture(name, payload, replies, options, *, setup="", events=(), compression=None):
+    script = (
+        "#event {SESSION DISCONNECTED} {#gts #delay {0.05} {" + DONE + "}}\n"
+        "#session {probe} {@HOST@} {@PORT@}\n"
+        "#config {charset} {UTF-8}\n"
+        "#action {^END_INPUT$} {#send {END_ACK}}\n"
+        + setup + "\n#send {READY}\n"
+    )
+    # Require the text after the last IAC to reach an action before closing.
+    steps = [steps_for_ready("client-to-server", b"READY\r\n"),
+             ["send", (payload + b"END_INPUT\r\n").hex()],
+             steps_for_ready("client-to-server", b"END_ACK\r\n"), ["eof", None]]
+    output = [*events, "END_INPUT"]
+    return fixture("telnet-" + name, script, suite="telnet", driver="tcp", steps=steps,
+                   telnet_options=list(options), compression=compression, expect=output, once=output, stderr="",
+                   **{"client-to-server": {"hex": (b"READY\r\n" + replies + b"END_ACK\r\n").hex()}})
+
+
+def subnegotiation(option, data):
+    return bytes([255, 250, option]) + data + b"\xff\xf0"
+
+
+def negotiation_cases(*, high_bits=False):
+    # A signed 1 << 31 in the C client's bitmap is undefined. Exercise those
+    # slots in maintained_regressions, outside the differential oracle.
+    groups = ([range(31, 256, 32)] if high_bits else
+              [range(start, start + 31) for start in range(0, 256, 32)])
+    supported = {1, 3, 24, 25, 31, 32, 39, 42, 86, 88}
+    will, wont, do, dont = 251, 252, 253, 254
+    for name, offer, reset, accept, refuse in (("will", will, wont, do, dont),
+                                               ("do", do, dont, will, wont)):
+        for options in groups:
+            payload, replies = bytearray(), bytearray()
+            for option in options:
+                for verb in (offer, offer, reset, offer):
+                    payload.extend([255, verb, option])
+                answer = bytes([255, accept if option in supported else refuse, option])
+                if offer == will and option == 70:
+                    continue  # MSSP announcements are silent.
+                if offer == will and option in (86, 87, 88):
+                    # With compression disabled every offer gets a refusal.
+                    replies.extend(bytes([255, dont, option]) * 3)
+                elif offer == do and option == 87:
+                    replies.extend(answer)  # MCCP3's DONT handler keeps the bit set.
+                elif offer == do and option == 31:
+                    size = subnegotiation(31, b"\x00\x50\x00\x18")
+                    replies.extend(answer + size + size + answer + size)
+                else:
+                    replies.extend(answer * 2)
+            group = "high-bits" if high_bits else str(options.start)
+            yield telnet_fixture(f"{name}-{group}", payload, replies, options,
+                                 setup="#config {mccp} {off}")
+
+
+def telnet_fixtures():
+    yield from negotiation_cases()
+    controls = b"".join(bytes([255, command]) for command in range(241, 249))
+    yield telnet_fixture("controls", b"LEFT" + controls + b"RIGHT\r\n", b"", [],
+                         events=["LEFTRIGHT"])
+    yield telnet_fixture("prompts", b"\xff\xf9\xff\xef", b"", [],
+                         setup="#event {IAC GA} {#showme {GOT_GA}}\n#event {IAC EOR} {#showme {GOT_EOR}}",
+                         events=["GOT_GA", "GOT_EOR"])
+    legacy = subnegotiation(85, b"") + zlib.compress(b"LEGACY_ZLIB\n")
+    yield telnet_fixture("mccp1", legacy, b"", [85], events=["LEGACY_ZLIB"], compression="mccp1")
+    send_type = subnegotiation(24, b"\x01")
+    request = b"\xff\xfd\x18" + send_type
+    first = b"\xff\xfb\x18" + subnegotiation(24, b"\x00TINTIN++")
+    yield telnet_fixture("terminal-type", request + b"\xff\xfe\x18" + request + send_type,
+                         first + first + subnegotiation(24, b"\x00xterm"), [24])
+    yield telnet_fixture("speed", subnegotiation(32, b"\x01"),
+                         subnegotiation(32, b"\x0038400,38400"), [32])
+    yield telnet_fixture("charset", subnegotiation(42, b"\x01;ASCII") + subnegotiation(42, b"\x01;UTF-8"),
+                         subnegotiation(42, b"\x03") + subnegotiation(42, b"\x02UTF-8"), [42])
+    for option, event, data, args, values in (
+        (69, "MSDP", b"\x01HP\x0242\x01MP\x027", "[%0][%1][%2]", ["[HP][42][42]", "[MP][7][7]"]),
+        (70, "MSSP", b"\x01NAME\x02Cafe\x01PLAYERS\x027", "[%0][%1]", ["[NAME][Cafe]", "[PLAYERS][7]"]),
+        (93, "ZMP cmd", b"cmd\x00one\x00two\x00", "[%0]", ["[one]", "[two]"]),
+        (201, "GMCP", b'Char.Vitals {"hp":42,"mp":7}', "[%0][%1][%2]",
+         ['[Char.Vitals][{hp}{42}{mp}{7}][Char.Vitals {"hp":42,"mp":7}]']),
+    ):
+        yield telnet_fixture(event.split()[0].lower(), subnegotiation(option, data), b"", [option],
+                             setup=f"#event {{IAC SB {event}}} {{#showme {{DATA{args}}}}}",
+                             events=["DATA" + value for value in values])
 
 
 def network_fixtures(nightly):
@@ -302,7 +444,164 @@ def script_fixture(id_, body, lines, *, suite="scripts", **kwargs):
                    exact_files=True, **kwargs)
 
 
+def list_fixtures():
+    yield script_fixture("script-list-explode", """#list v explode {::} {::café::::世界::}
+#list v length n
+#showme {parts[$n][$v]}
+#list v collapse {|}
+#showme {joined[$v]}""",
+                         ["parts[4][{1}{}{2}{café}{3}{}{4}{世界}]", "joined[|café||世界]"])
+    yield script_fixture("script-list-copy", """#var a {{one}{{key}{café}}{two}{{key}{blue}}}
+#list b create {{old}{stuff}}
+#list b copy a
+#var a[one][key] changed
+#list b copy b
+#showme {values[$a[one][key]][$b[one][key]][$b[two][key]]}
+#list b numerate
+#list b reverse
+#showme {values[$b[1][key]][$b[2][key]]}
+#list b clear
+#list b size length
+#list a clr
+#showme {cleared[$a][$b][$length]}""",
+                         ["values[changed][café][blue]", "values[blue][café]", "cleared[][][0]"])
+    yield script_fixture("script-list-filter", """#list v create {{red}{reed}{green}{red}{blue}{read}}
+#list v filter {r%*} {reed}
+#list v fnd read idx
+#showme {found[$idx][$v]}
+#list v filter {} {r%*}
+#list v size n
+#showme {none[$n][$v]}""",
+                         ["found[3][{1}{red}{2}{red}{3}{read}]", "none[0][]"])
+    yield script_fixture("script-list-refine", """#list v create {{-2}{0}{1}{2}{3}{4}}
+#list v refine {&0 >= 0} {&0 == 2}
+#showme {kept[$v]}
+#list v reverse
+#list v simplify
+#showme {flat[$v]}""",
+                         ["kept[{1}{0}{2}{1}{3}{3}{4}{4}]", "flat[4;3;1;0]"])
+    yield script_fixture("script-list-truth", """#list v create {{-0.5}{0}{0.25}{4294967296}}
+#list v refine {&0}
+#showme {nonzero[$v]}
+#list v refine {} {&0}
+#showme {none[$v]}""",
+                         ["nonzero[{1}{-0.5}{2}{0.25}{3}{4294967296}]", "none[]"])
+    yield script_fixture("script-list-shuffle", """#config {random seed} {23}
+#list v create {{d}{c}{a}{b}{a}}
+#list v shuffle
+#showme {shuffled[$v]}
+#list v srt
+#showme {sorted[$v]}""",
+                         ["shuffled[{1}{a}{2}{a}{3}{c}{4}{d}{5}{b}]",
+                          "sorted[{1}{a}{2}{a}{3}{b}{4}{c}{5}{d}]"])
+
+
+def path_fixtures():
+    yield script_fixture("script-path-save", """#path insert {n}
+#path insert {open gate} {close gate} {0.5}
+#path insert {w}
+#path save forwards a
+#path save backwards b
+#path save both c
+#showme {route[$a][$b]}
+#showme {saved[$c]}
+#path destroy
+#path load c
+#path swap
+#path save forwards d
+#path save backwards e
+#showme {return[$d][$e]}""",
+                         ["route[n;open gate;w][e;close gate;s]",
+                          "saved[;{n}{s}{0};{open gate}{close gate}{0.5};{w}{e}{0}]",
+                          "return[e;close gate;s][n;open gate;w]"])
+    yield script_fixture("script-path-zip", """#path unzip {3n2e1s}
+#path save forwards f
+#path save backwards b
+#showme {expanded[$f][$b]}
+#path zip
+#path save forwards z
+#path save backwards r
+#showme {zipped[$z][$r]}
+#path unzip z
+#path save forwards f
+#showme {restored[$f]}""",
+                         ["expanded[n;n;n;e;e;s][n;w;w;s;s;s]",
+                          "zipped[3n2e1s][1n2w3s]",
+                          "restored[n;n;n;e;e;s]"])
+    yield script_fixture("script-path-mapping", """#alias check {#path get mapping m;#path get length n;#showme {state[$m][$n]}}
+#path new
+#path insert {n}
+#path new
+check
+#path end
+check
+#path start
+check
+#path stop
+check
+#path create
+check
+#path destroy
+check""",
+                         ["state[1][1]",
+                          "state[0][1]",
+                          "state[1][1]",
+                          "state[0][1]",
+                          "state[1][0]",
+                          "state[0][0]"])
+    yield script_fixture("script-path-position", """#path load {n;e;w}
+#alias check {#path get position p;#showme {pos[$p]}}
+#path goto start
+check
+#path move backward
+check
+#path goto 2
+check
+#path move forward
+check
+#path goto end
+check
+#path delete
+check
+#path save forwards f
+#showme {left[$f]}""",
+                         ["pos[1]", "pos[1]", "pos[2]", "pos[3]", "pos[4]", "pos[3]", "left[n;e]"])
+    yield script_fixture("script-path-walk", """#event {END OF RUN} {#showme {RUN_DONE}}
+#path insert {#showme {F1}} {#showme {B1}}
+#path insert {#showme {F2}} {#showme {B2}}
+#path goto start
+#path walk forwards
+#path walk backwards
+#path run
+#path start
+#path undo
+#path get length n
+#showme {remaining[$n]}""",
+                         ["F1", "B1", "F1", "F2", "RUN_DONE", "B2", "remaining[1]"])
+    yield script_fixture("script-path-display", """#path load {n;n;e}
+#path goto 2
+#path map
+#path show
+#path describe""",
+                         ["#PATH:  n [n] e",
+                          "#PATH:  n [n] e",
+                          "The path is 3 rooms long and the destination lies 1 rooms to the northeast from\n\x1b[0myou at the same level.",
+                          "You've traversed 1 out of 3 steps of the path."])
+    yield script_fixture("script-path-empty", """#path delete
+#path save forwards f
+#path run
+#path walk backwards
+#path walk forwards""",
+                         ["#PATH DELETE: NO MOVES LEFT.",
+                          "#PATH SAVE: LOAD OR CREATE A PATH FIRST.",
+                          "#PATH RUN: #END OF PATH.",
+                          "#PATH WALK: #START OF PATH.",
+                          "#PATH WALK: #END OF PATH."])
+
+
 def script_fixtures():
+    yield from list_fixtures()
+    yield from path_fixtures()
     yield script_fixture("script-separators", r"""#showme {literal {inner;{deep}} end};#showme {esc \{a\} \\}
 #showme tail\;more;#nop {unused;#showme BAD};#showme {  spaces  }""",
                          ["literal {inner;{deep}} end", "esc {a} \\", "tail;more", "  spaces  "])
@@ -1052,6 +1351,8 @@ def all_cases(nightly=False):
                   files={"validate.h": (TESTS.parent / "src/validate.h").read_text()},
                   expect=["PRE1", "PRE2", "ERRORS[0]"])
     yield from files_fixtures()
+    yield from help_fixtures()
+    yield from telnet_fixtures()
     yield from network_fixtures(nightly)
     yield from pty_fixtures()
     yield from chat_fixtures()

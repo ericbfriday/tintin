@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from cases import all_cases, fixture, generated_case, script_fixture, steps_for_ready
+from cases import all_cases, fixture, generated_case, negotiation_cases, script_fixture, steps_for_ready
 from driver import DriverError, Observation, execute, fixture_bytes, safe_path, snapshot
 from run import Binary, classify, normalized, read_binary, shrink, violations
 
@@ -80,6 +80,57 @@ print('PARITY_DONE')
         reduced = generated_case("model", 1, operations[1:], "encoding")
         self.assertIn("MODEL[2]=[中\u0301😀][3][4:128512:1F600]", reduced["stdout"])
         self.assertEqual(reduced["suite"], "encoding")
+
+    def test_help_topic_selection_and_wrong_article(self):
+        cases = [case for case in all_cases() if case["suite"] == "help"]
+        self.assertEqual(len(cases), 104)
+        self.assertEqual(len({case["help_topic"] for case in cases}), 104)
+        self.assertEqual(len({case["expect"][0] for case in cases}), 104)
+        for case in cases:
+            self.assertNotIn("audit_only", case)
+            self.assertIn("#help {" + case["help_topic"] + "}", case["script"])
+        case = next(case for case in cases if case["help_topic"] == "ELSE")
+        run = Observation(returncode=0, files={"work/case.tin": case["script"].encode()})
+        header, footer = case["expect"]
+        for text in (header, header.replace("#else ", "#elseif ") + footer, footer + header):
+            run.streams["stdout"] = (text + "\nPARITY_DONE\n").encode()
+            self.assertTrue(violations(case, run))
+        run.streams["stdout"] = (header + footer + "\nPARITY_DONE\n").encode()
+        self.assertEqual(violations(case, run), [])
+
+    def test_telnet_option_coverage_and_reset_sequence(self):
+        gate = [case for case in all_cases() if case["suite"] == "telnet"]
+        self.assertEqual(len(gate), 26)
+        self.assertFalse(any("audit_only" in case for case in gate))
+        for direction, verb in (("will", 251), ("do", 253)):
+            seen = []
+            for case in gate + list(negotiation_cases(high_bits=True)):
+                if not case["id"].startswith(f"telnet-{direction}-"):
+                    continue
+                options = case["telnet_options"]
+                for option in options:
+                    self.assertEqual(option % 32 == 31, case["id"].endswith("high-bits"))
+                seen.extend(options)
+                payload = b"".join(bytes.fromhex(data) for step, data in case["steps"] if step == "send")
+                expected = b"".join(bytes([255, command, opt]) for opt in options
+                                    for command in (verb, verb, verb + 1, verb))
+                self.assertEqual(payload, expected + b"END_INPUT\r\n")
+            self.assertCountEqual(seen, range(256))
+
+    def test_telnet_rejects_extra_and_missing_negotiations(self):
+        case = next(case for case in all_cases() if case["id"] == "telnet-charset")
+        run = Observation(returncode=0, trace=case["steps"])
+        run.streams["server-to-client"] = bytes.fromhex(case["steps"][1][1])
+        run.streams["stdout"] = b"END_INPUT\nPARITY_DONE\n"
+        reject = b"\xff\xfa\x2a\x03\xff\xf0"
+        accept = b"\xff\xfa\x2a\x02UTF-8\xff\xf0"
+        for replies in (reject + accept, accept, reject * 2 + accept, accept + reject):
+            run.streams["client-to-server"] = b"READY\r\n" + replies + b"END_ACK\r\n"
+            errors = violations(case, run)
+            if replies == reject + accept:
+                self.assertEqual(errors, [])
+            else:
+                self.assertTrue(any("client-to-server differs" in error for error in errors))
 
     def test_capture_and_isolation(self):
         client = self.client("""import os, sys
@@ -168,7 +219,7 @@ print('diagnostic', file=sys.stderr)
         self.assertEqual(summary["excluded_from_gate"], {})
 
     def test_scripts_are_headless_and_required(self):
-        for nightly, expected in ((False, 76), (True, 116)):
+        for nightly, expected in ((False, 89), (True, 129)):
             scripts = [case for case in all_cases(nightly) if case["suite"] == "scripts"]
             self.assertEqual(len({case["id"] for case in scripts}), expected)
             for case in scripts:

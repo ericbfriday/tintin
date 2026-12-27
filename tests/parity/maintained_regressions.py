@@ -10,7 +10,8 @@ from pathlib import Path
 from compression import zstd
 import zlib
 
-from cases import DONE, TESTS, all_cases, fixture, script_fixture, steps_for_ready, wire_fixture
+from cases import (DONE, TESTS, all_cases, fixture, negotiation_cases, script_fixture,
+                   steps_for_ready, wire_fixture)
 from run import read_binary, run_case
 
 SEVEN = {
@@ -52,6 +53,7 @@ def encoding_regressions():
 
 def regressions():
     yield from encoding_regressions()
+    yield from negotiation_cases(high_bits=True)
     originals = {case["id"]: case for case in all_cases() if case["id"] in SEVEN}
     yield from originals.values()
     for command in ("log", "logverbatim"):

@@ -257,8 +257,8 @@ def wire_view(data, compression):
 
         marker = bytes.fromhex("fffa58027a737464fff0")
         decoder, error = zstd.ZstdDecompressor(), zstd.ZstdError
-    elif compression == "mccp2":
-        marker = bytes.fromhex("fffa56fff0")
+    elif compression in ("mccp1", "mccp2"):
+        marker = bytes.fromhex("fffa55fff0" if compression == "mccp1" else "fffa56fff0")
         decoder, error = zlib.decompressobj(), zlib.error
     else:
         return telnet(data)
