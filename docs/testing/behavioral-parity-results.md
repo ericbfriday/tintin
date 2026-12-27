@@ -1,15 +1,66 @@
 # Behavioral parity execution report
 
-**2026-12-27 · Linux x86_64 · All 379 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-27 · Linux x86_64 · All 429 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Mapper and display coverage
+
+The [mapper and display suites](../../tests/parity/README.md#compare-mapper-and-display-behavior)
+add 50 cases to the gate and nightly runs. They cover 115 previously
+untested inventory entries. Of 1,038 entries, 836 now have partial coverage
+and 202 remain untested. All mapper, screen and buffer operations have at
+least one direct observation. The largest remaining gaps are 58 events,
+26 chat operations and 25 MSDP entries.
+
+The comparisons exposed a Zig 0.16.0 rendering difference. A color reset
+stepped 528 bytes between rows in a matrix of 48-byte strings, overwriting
+the grid dimensions and leaving the map blank. The [mapper](../../src/mapper.zig#L5907)
+now accesses the color arrays through `map[0]`, as it already did for the
+legend. Checks cover the initial grid dimensions, individual and full color
+resets, rendered map bytes and drawing a map inside a rectangle.
+
+The earlier save-and-reload case issued an incomplete destroy command.
+It now requires the deleted-room count and confirms the session has no
+map before reloading. The runner checks PTY input bytes and the recorded
+schedule independently of client output. A maintained-client test also
+checks [cell-size recovery](../../src/screen.zig#L7929). A zero dimension
+leaves the last valid pair intact for subsequent pixel-to-cell conversion.
+
+Linux x86_64 runs used C at `f640973`, Python 3.14.10 and pyte 0.8.2.
+Strict comparisons ran twice per side. The only nightly differences were
+the seven upstream cases in [triage](#triage).
+
+| Comparison | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C self | 429 | 0 | 0 |
+| PR gate, C vs Zig 0.16.0 Debug | 429 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 Debug | 429 | 0 | 0 |
+| Nightly, Zig 0.16.0 Debug self | 576 | 0 | 0 |
+| Nightly, Zig 0.17.1 Debug self | 576 | 0 | 0 |
+| Nightly, C vs Zig 0.16.0 Debug | 569 | 5 | 2 |
+| Nightly, C vs Zig 0.17.1 Debug | 569 | 5 | 2 |
+| Mapper and display, ASan/UBSan C vs Zig 0.17.1 Debug | 50 | 0 | 0 |
+| Mapper and display, C vs Zig 0.16.0 ReleaseSafe | 50 | 0 | 0 |
+
+Zig 0.16.0 initially rejected glibc's optimized file-control wrappers
+during translation of `native.h`. The [build](../../build.zig#L40) now
+uses Debug mode for that header translation on Linux with glibc and Zig
+0.16. The client objects retained ReleaseSafe optimization. Rebuilding
+both Debug clients after this change produced byte-identical binaries.
+
+Both Debug builds passed 28 unit and ABI tests and 49 maintained
+regressions. All 46 Python harness tests and the Zig 0.17.1 migration
+checks passed. Seven saved cases replayed successfully, including color
+resets, weighted routing, save and reload, combining marks and gestures.
+Local evidence is under `zig-out/parity-map.CDpaC624/`.
 
 ## Command state and file handling
 
 The [command suite](../../tests/parity/README.md#compare-command-state-and-file-handling)
 adds 80 gate and nightly cases. The 306 previous default fixtures and 446
 previous nightly fixtures retained their inputs and expectations. The
-inventory now links 721 of 1,038 entries to direct observations. That
+inventory at that point linked 721 of 1,038 entries to direct observations. That
 includes at least one case for every configuration, class, line, log,
 scan, edit and history entry. Coverage is partial. Of the 317 remaining
 gaps, 94 are events, 36 are mapper operations and 26 are chat operations.

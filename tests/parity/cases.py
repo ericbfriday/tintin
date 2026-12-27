@@ -7,6 +7,8 @@ import zlib
 
 from case_helpers import DONE, fixture, script_fixture, steps_for_ready
 from command_cases import command_fixtures
+from display_cases import display_fixtures
+from mapper_cases import mapper_fixtures
 
 TESTS = Path(__file__).resolve().parents[1]
 MODEL_VERSION = 2
@@ -344,11 +346,14 @@ def files_fixtures():
 #map goto {1}
 #map dig {north} {2}
 #map write {first.map}
-#map destroy
+#map destroy world
+#map info save
 #map read {first.map}
 #map goto {1}
 #map write {second.map}
-""" + DONE, suite="files", present=["work/first.map", "work/second.map"],
+""" + DONE, suite="files", expect=["#MAP DESTROY WORLD: DELETED 2 ROOMS.",
+                                       "#MAP {INFO}: SESSION HAS NO MAP. USE #MAP CREATE TO CREATE A MAP."],
+                  map_rooms={"work/first.map": [1, 2]}, map_exits={"work/first.map": [2]},
                   file_equal=[["work/first.map", "work/second.map"]])
 
 
@@ -1306,6 +1311,8 @@ def generated_fixtures(nightly):
 def all_cases(nightly=False):
     yield from encoding_fixtures(nightly)
     yield from command_fixtures()
+    yield from display_fixtures()
+    yield from mapper_fixtures()
     yield from legacy_fixtures()
     yield from script_fixtures()
     yield from script_edges()

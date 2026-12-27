@@ -17,7 +17,9 @@ pub fn build(b: *std.Build) void {
     // Zig 0.16's self-hosted ELF linker rejects the R_X86_64_PC64 relocs in the
     // .sframe sections of glibc 2.44 crt1.o. Pair LLD with LLVM for the root
     // compilation to avoid a crash with the 0.16 self-hosted backend.
-    const use_lld: ?bool = if (target.result.os.tag == .linux and @import("builtin").zig_version.order(.{ .major = 0, .minor = 17, .patch = 0 }) == .lt) true else null;
+    const linux_016 = target.result.os.tag == .linux and
+        @import("builtin").zig_version.order(.{ .major = 0, .minor = 17, .patch = 0 }) == .lt;
+    const use_lld: ?bool = if (linux_016) true else null;
 
     const exe = b.addExecutable(.{
         .name = "tt++",
@@ -37,7 +39,9 @@ pub fn build(b: *std.Build) void {
     const native = b.addTranslateC(.{
         .root_source_file = b.path("src/native.h"),
         .target = target,
-        .optimize = optimize,
+        // Zig 0.16 rejects glibc's optimized fcntl wrappers during translation.
+        // Only import the plain declarations. Client objects keep the requested mode.
+        .optimize = if (linux_016 and target.result.isGnuLibC()) .Debug else optimize,
     }).createModule();
 
     const header = b.addTranslateC(.{

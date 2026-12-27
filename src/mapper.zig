@@ -5904,6 +5904,8 @@ pub const struct_map_data = extern struct {
     search: [*c]struct_search_data = null,
     buf: [*c]u8 = null,
     out: [*c]u8 = null,
+    // Access both color matrices through map[0]. Zig 0.16 strides by the
+    // whole matrix through map.*, so a color reset can overwrite grid state.
     color: [11][48]u8 = @import("std").mem.zeroes([11][48]u8),
     color_raw: [11][48]u8 = @import("std").mem.zeroes([11][48]u8),
     center_x: c_int = 0,
@@ -7722,7 +7724,7 @@ pub export fn show_vtmap(arg_ses: [*c]struct_session, arg_clear: c_int) void {
                     line = 1;
                     while (line <= @as(c_int, 3)) : (line += 1) {
                         ptb = @ptrCast(@alignCast(&buf));
-                        ptb += @as(usize, @bitCast(@as(isize, @intCast(sprintf(ptb, "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BACK]))))))));
+                        ptb += @as(usize, @bitCast(@as(isize, @intCast(sprintf(ptb, "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BACK]))))))));
                         {
                             x = 1;
                             while (x < (map_grid_x - @as(c_int, 1))) : (x += 1) {
@@ -7751,7 +7753,7 @@ pub export fn show_vtmap(arg_ses: [*c]struct_session, arg_clear: c_int) void {
                             continue;
                         }
                         ptb = @ptrCast(@alignCast(&buf));
-                        ptb += @as(usize, @bitCast(@as(isize, @intCast(sprintf(ptb, "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BACK]))))))));
+                        ptb += @as(usize, @bitCast(@as(isize, @intCast(sprintf(ptb, "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BACK]))))))));
                         {
                             x = 1;
                             while (x < (map_grid_x - @as(c_int, 1))) : (x += 1) {
@@ -7783,7 +7785,7 @@ pub export fn show_vtmap(arg_ses: [*c]struct_session, arg_clear: c_int) void {
                     line = 1;
                     while (line <= @as(c_int, 2)) : (line += 1) {
                         ptb = @ptrCast(@alignCast(&buf));
-                        ptb += @as(usize, @bitCast(@as(isize, @intCast(sprintf(ptb, "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BACK]))))))));
+                        ptb += @as(usize, @bitCast(@as(isize, @intCast(sprintf(ptb, "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BACK]))))))));
                         {
                             x = 1;
                             while (x < (map_grid_x - @as(c_int, 1))) : (x += 1) {
@@ -7806,7 +7808,7 @@ pub export fn show_vtmap(arg_ses: [*c]struct_session, arg_clear: c_int) void {
             y = map_grid_y - @as(c_int, 2);
             while (y >= @as(c_int, 1)) : (y -= 1) {
                 ptb = @ptrCast(@alignCast(&buf));
-                ptb += @as(usize, @bitCast(@as(isize, @intCast(sprintf(ptb, "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BACK]))))))));
+                ptb += @as(usize, @bitCast(@as(isize, @intCast(sprintf(ptb, "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BACK]))))))));
                 {
                     x = 1;
                     while (x < (map_grid_x - @as(c_int, 1))) : (x += 1) {
@@ -8178,8 +8180,8 @@ pub export fn map_color(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
             {
                 index_1 = 0;
                 while (map_color_table[@bitCast(@as(isize, @intCast(index_1)))].name != null) : (index_1 += 1) {
-                    _ = strncpy(@ptrCast(@alignCast(&ses.*.map.*.color[@bitCast(@as(isize, @intCast(index_1)))])), map_color_table[@bitCast(@as(isize, @intCast(index_1)))].code, @bitCast(@as(c_long, COLOR_SIZE - @as(c_int, 1))));
-                    _ = strncpy(@ptrCast(@alignCast(&ses.*.map.*.color_raw[@bitCast(@as(isize, @intCast(index_1)))])), map_color_table[@bitCast(@as(isize, @intCast(index_1)))].code, @bitCast(@as(c_long, COLOR_SIZE - @as(c_int, 1))));
+                    _ = strncpy(@ptrCast(@alignCast(&ses.*.map[0].color[@bitCast(@as(isize, @intCast(index_1)))])), map_color_table[@bitCast(@as(isize, @intCast(index_1)))].code, @bitCast(@as(c_long, COLOR_SIZE - @as(c_int, 1))));
+                    _ = strncpy(@ptrCast(@alignCast(&ses.*.map[0].color_raw[@bitCast(@as(isize, @intCast(index_1)))])), map_color_table[@bitCast(@as(isize, @intCast(index_1)))].code, @bitCast(@as(c_long, COLOR_SIZE - @as(c_int, 1))));
                 }
             }
             return;
@@ -8189,11 +8191,11 @@ pub export fn map_color(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
             while (map_color_table[@bitCast(@as(isize, @intCast(index_1)))].name != null) : (index_1 += 1) {
                 if (is_abbrev(arg1, map_color_table[@bitCast(@as(isize, @intCast(index_1)))].name) != 0) {
                     if (is_abbrev(arg2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RESET")))))) != 0) {
-                        _ = translate_color_names(ses, map_color_table[@bitCast(@as(isize, @intCast(index_1)))].code, @ptrCast(@alignCast(&ses.*.map.*.color[@bitCast(@as(isize, @intCast(index_1)))])));
-                        _ = strncpy(@ptrCast(@alignCast(&ses.*.map.*.color_raw[@bitCast(@as(isize, @intCast(index_1)))])), map_color_table[@bitCast(@as(isize, @intCast(index_1)))].code, @bitCast(@as(c_long, COLOR_SIZE - @as(c_int, 1))));
+                        _ = translate_color_names(ses, map_color_table[@bitCast(@as(isize, @intCast(index_1)))].code, @ptrCast(@alignCast(&ses.*.map[0].color[@bitCast(@as(isize, @intCast(index_1)))])));
+                        _ = strncpy(@ptrCast(@alignCast(&ses.*.map[0].color_raw[@bitCast(@as(isize, @intCast(index_1)))])), map_color_table[@bitCast(@as(isize, @intCast(index_1)))].code, @bitCast(@as(c_long, COLOR_SIZE - @as(c_int, 1))));
                     } else {
-                        _ = translate_color_names(ses, arg2, @ptrCast(@alignCast(&ses.*.map.*.color[@bitCast(@as(isize, @intCast(index_1)))])));
-                        _ = strncpy(@ptrCast(@alignCast(&ses.*.map.*.color_raw[@bitCast(@as(isize, @intCast(index_1)))])), arg2, @bitCast(@as(c_long, COLOR_SIZE - @as(c_int, 1))));
+                        _ = translate_color_names(ses, arg2, @ptrCast(@alignCast(&ses.*.map[0].color[@bitCast(@as(isize, @intCast(index_1)))])));
+                        _ = strncpy(@ptrCast(@alignCast(&ses.*.map[0].color_raw[@bitCast(@as(isize, @intCast(index_1)))])), arg2, @bitCast(@as(c_long, COLOR_SIZE - @as(c_int, 1))));
                     }
                     break;
                 }
@@ -8203,13 +8205,13 @@ pub export fn map_color(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
             show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #MAP COLOR {AVOID|BACKGROUND|EXIT|FOG|HIDE|INVIS|PATH|ROOM|USER} <COLOR CODE>"))))), .{});
             return;
         }
-        show_message(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#MAP COLOR: {%s} SET TO {%s}."))))), .{map_color_table[@bitCast(@as(isize, @intCast(index_1)))].name, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color_raw[@bitCast(@as(isize, @intCast(index_1)))])))});
+        show_message(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#MAP COLOR: {%s} SET TO {%s}."))))), .{map_color_table[@bitCast(@as(isize, @intCast(index_1)))].name, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color_raw[@bitCast(@as(isize, @intCast(index_1)))])))});
     } else {
         {
             index_1 = 0;
             while (map_color_table[@bitCast(@as(isize, @intCast(index_1)))].name != null) : (index_1 += 1) {
-                _ = get_color_names(ses, @ptrCast(@alignCast(&ses.*.map.*.color[@bitCast(@as(isize, @intCast(index_1)))])), arg3);
-                show_message(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#MAP COLOR %s%10s\x1b[0m SET TO {%s}"))))), .{arg3, map_color_table[@bitCast(@as(isize, @intCast(index_1)))].name, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color_raw[@bitCast(@as(isize, @intCast(index_1)))])))});
+                _ = get_color_names(ses, @ptrCast(@alignCast(&ses.*.map[0].color[@bitCast(@as(isize, @intCast(index_1)))])), arg3);
+                show_message(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#MAP COLOR %s%10s\x1b[0m SET TO {%s}"))))), .{arg3, map_color_table[@bitCast(@as(isize, @intCast(index_1)))].name, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color_raw[@bitCast(@as(isize, @intCast(index_1)))])))});
             }
         }
     }
@@ -9599,7 +9601,7 @@ pub export fn map_map(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
                 {
                     line = 1;
                     while (line <= @as(c_int, 3)) : (line += 1) {
-                        gtd.*.buf = str_cpy_printf(&gtd.*.buf, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BACK]))));
+                        gtd.*.buf = str_cpy_printf(&gtd.*.buf, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BACK]))));
                         {
                             x = 1;
                             while (x < (map_grid_x - @as(c_int, 1))) : (x += 1) {
@@ -9648,7 +9650,7 @@ pub export fn map_map(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
                 {
                     line = 1;
                     while (line <= @as(c_int, 2)) : (line += 1) {
-                        _ = str_cpy_printf(&gtd.*.buf, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BACK]))));
+                        _ = str_cpy_printf(&gtd.*.buf, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BACK]))));
                         {
                             x = 1;
                             while (x < (map_grid_x - @as(c_int, 1))) : (x += 1) {
@@ -9703,7 +9705,7 @@ pub export fn map_map(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
                 {
                     line = 1;
                     while (line <= @as(c_int, 2)) : (line += 1) {
-                        _ = str_cpy_printf(&gtd.*.buf, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BACK]))));
+                        _ = str_cpy_printf(&gtd.*.buf, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BACK]))));
                         {
                             x = 1;
                             while (x < (map_grid_x - @as(c_int, 1))) : (x += 1) {
@@ -9749,7 +9751,7 @@ pub export fn map_map(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
         {
             y = map_grid_y - @as(c_int, 2);
             while (y >= @as(c_int, 1)) : (y -= 1) {
-                _ = str_cpy_printf(&gtd.*.buf, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BACK]))));
+                _ = str_cpy_printf(&gtd.*.buf, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[0m%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BACK]))));
                 {
                     x = 1;
                     while (x < (map_grid_x - @as(c_int, 1))) : (x += 1) {
@@ -11004,7 +11006,7 @@ pub export fn map_write(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
     {
         index_2 = 0;
         while (map_color_table[@bitCast(@as(isize, @intCast(index_2)))].name != null) : (index_2 += 1) {
-            _ = fprintf(file, "C%s %s\n", map_color_table[@bitCast(@as(isize, @intCast(index_2)))].name, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[@bitCast(@as(isize, @intCast(index_2)))]))));
+            _ = fprintf(file, "C%s %s\n", map_color_table[@bitCast(@as(isize, @intCast(index_2)))].name, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[@bitCast(@as(isize, @intCast(index_2)))]))));
         }
     }
     _ = fprintf(file, "\n");
@@ -12557,36 +12559,36 @@ pub export fn get_exit_color(arg_ses: [*c]struct_session, arg_room: c_int, arg_e
                 }
             }
         }
-        if (((exit_1.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_INVIS]))).*) != 0)) {
+        if (((exit_1.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_INVIS]))).*) != 0)) {
             pop_call();
-            return @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_INVIS]));
+            return @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_INVIS]));
         }
-        if (((exit_1.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_AVOID]))).*) != 0)) {
+        if (((exit_1.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_AVOID]))).*) != 0)) {
             pop_call();
-            return @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_AVOID]));
+            return @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_AVOID]));
         }
-        if (((exit_1.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 3)))) != 0) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BLOCK]))).*) != 0)) {
+        if (((exit_1.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 3)))) != 0) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BLOCK]))).*) != 0)) {
             pop_call();
-            return @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BLOCK]));
+            return @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BLOCK]));
         }
-        if (((exit_1.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_HIDE]))).*) != 0)) {
+        if (((exit_1.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) and (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_HIDE]))).*) != 0)) {
             pop_call();
-            return @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_HIDE]));
+            return @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_HIDE]));
         }
         if (((ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(exit_1.*.vnum)))].*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) and (@as(c_int, ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(exit_1.*.vnum)))].*.search_stamp) == @as(c_int, ses.*.map.*.search.*.stamp))) {
             var rev_exit: [*c]struct_exit_data = ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(exit_1.*.vnum)))][0].exit_grid[@as(usize, @intCast(revdir_to_grid(exit_1.*.dir)))];
             _ = &rev_exit;
             if ((rev_exit != null) and (ses.*.map.*.in_room == rev_exit.*.vnum)) {
                 pop_call();
-                return @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_PATH]));
+                return @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_PATH]));
             }
             if (((rev_exit != null) and ((ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(rev_exit.*.vnum)))].*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0)) and (@as(c_int, ses.*.map.*.room_list[@bitCast(@as(isize, @intCast(rev_exit.*.vnum)))].*.search_stamp) == @as(c_int, ses.*.map.*.search.*.stamp))) {
                 pop_call();
-                return @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_PATH]));
+                return @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_PATH]));
             }
         }
         pop_call();
-        return @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_EXIT]));
+        return @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_EXIT]));
     }
     pop_call();
     return @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))));
@@ -13665,8 +13667,8 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
     _ = &flags;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("draw_room(%p,%p,%d,%d,%d)"))))), .{ses, room, line, x, y});
     offset = if ((ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) LEGEND_UNICODE else LEGEND_ASCII;
-    static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_ROOM]));
-    static_local_symbol_color.symbol_color = @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_SYMBOL]));
+    static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_ROOM]));
+    static_local_symbol_color.symbol_color = @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_SYMBOL]));
     index_1 = LEGEND_ASCII_MISC;
     if ((room != null) and (room.*.vnum != 0)) {
         _ = substitute(ses, room.*.symbol, @ptrCast(@alignCast(&static_local_buf.buf)), ((@as(c_int, 1) << @intCast(@as(c_int, 4))) | (@as(c_int, 1) << @intCast(@as(c_int, 5)))) | (@as(c_int, 1) << @intCast(@as(c_int, 6))));
@@ -13679,23 +13681,23 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
             static_local_symbol_color.symbol_color = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("")))));
         }
         if (((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) and (@as(c_int, room.*.search_stamp) == @as(c_int, ses.*.map.*.search.*.stamp))) {
-            static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_PATH]));
+            static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_PATH]));
             if (symsize > @as(c_int, 1)) {
-                static_local_symbol_color.symbol_color = @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_PATH]));
+                static_local_symbol_color.symbol_color = @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_PATH]));
             }
         } else if (@as(c_int, room.*.color.*) != 0) {
             static_local_room_color.room_color = room.*.color;
         } else {
             if ((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 8)))) != 0) {
-                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_INVIS]));
+                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_INVIS]));
             } else if ((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0) {
-                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_HIDE]));
+                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_HIDE]));
             } else if ((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) {
-                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_AVOID]));
+                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_AVOID]));
             } else if ((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 14)))) != 0) {
-                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BLOCK]));
+                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BLOCK]));
             } else if ((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 20)))) != 0) {
-                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_FOG]));
+                static_local_room_color.room_color = @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_FOG]));
             }
         }
         if (room.*.vnum == ses.*.map.*.in_room) {
@@ -13813,7 +13815,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
         if ((room_w != null) and (room_w[0].exit_grid[@as(usize, @intCast(EXIT_GRID_E))] != null)) {
             exit_w |= @as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_E));
         }
-        _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_EXIT]))));
+        _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_EXIT]))));
         while (true) {
             switch (line) {
                 @as(c_int, 1) => {
@@ -13986,7 +13988,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                         }
                     }
                     if (room.*.vnum == ses.*.map.*.in_room) {
-                        _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_left.room_left))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_right.room_right))));
+                        _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_left.room_left))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_right.room_right))));
                     } else if (symsize > @as(c_int, 1)) {
                         if (symsize > @as(c_int, 3)) {
                             _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s"))))), static_local_symbol_color.symbol_color, @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))), if (symsize == @as(c_int, 4)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" "))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))));
@@ -14052,7 +14054,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                             }
                         }
                     }
-                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_BACK]))));
+                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_BACK]))));
                     break;
                 },
                 else => {},
@@ -14111,7 +14113,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                     } else {
                         _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), if ((room.*.exit_dirs & (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_W)))) != 0) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\xe2\x95\x90"))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" "))))));
                         if (room.*.vnum == ses.*.map.*.in_room) {
-                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))));
+                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_USER]))));
                         }
                         while (true) {
                             switch (room.*.exit_dirs & ((@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_N))) | (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_W))))) {
@@ -14210,7 +14212,7 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                         _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), "   ");
                     } else {
                         if (room.*.vnum == ses.*.map.*.in_room) {
-                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))));
+                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_USER]))));
                         }
                         while (true) {
                             switch (room.*.exit_dirs & ((@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_S))) | (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_W))))) {
@@ -14330,34 +14332,34 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
                     }
                     if (room.*.vnum == ses.*.map.*.in_room) {
                         if (!((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0)) {
-                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_left.room_left))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_right.room_right))));
+                            _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_left.room_left))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&static_local_room_right.room_right))));
                         } else {
                             if ((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 12)))) != 0) {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%5.1f%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), room.*.length, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_EXIT]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%5.1f%s"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_USER]))), room.*.length, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_EXIT]))));
                             } else {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%05d"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), room.*.vnum);
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%05d"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_USER]))), room.*.vnum);
                             }
                         }
                     } else {
                         if ((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) {
                             if ((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 12)))) != 0) {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%5.1f%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), room.*.length, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_EXIT]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%5.1f%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), room.*.length, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_EXIT]))));
                             } else {
-                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%05d%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), room.*.vnum, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_EXIT]))));
+                                _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%05d%s"))))), @as([*c]u8, @ptrCast(@alignCast(&static_local_color_buf.color_buf))), room.*.vnum, @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_EXIT]))));
                             }
                         } else if (symsize > @as(c_int, 3)) {
                             _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s%s%s"))))), static_local_symbol_color.symbol_color, @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))), if (symsize > @as(c_int, 5)) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" "))))));
                         } else if ((room.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 3)))) != 0) {
                             if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))).*) != @as(c_int, ' ')) and (symsize == @as(c_int, 1))) {
                                 if (room.*.exit_dirs == ((@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_E))) | (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_W))))) {
-                                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s-%s%s%s-"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_EXIT]))), static_local_symbol_color.symbol_color, @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_EXIT]))));
+                                    _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s-%s%s%s-"))))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_EXIT]))), static_local_symbol_color.symbol_color, @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_EXIT]))));
                                 } else {
                                     _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s %-2s"))))), static_local_symbol_color.symbol_color, @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))));
                                 }
                             } else if ((@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))).*) != @as(c_int, ' ')) and (strip_color_strlen(ses, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))) > @as(c_int, 1))) {
                                 _ = cat_sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s %-2s"))))), static_local_symbol_color.symbol_color, @as([*c]u8, @ptrCast(@alignCast(&static_local_room_symbol.room_symbol))));
                             } else {
-                                _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_EXIT])));
+                                _ = strcat(@ptrCast(@alignCast(&static_local_buf.buf)), @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_EXIT])));
                                 while (true) {
                                     switch (room.*.exit_dirs) {
                                         (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_N))) | (@as(c_longlong, 1) << @intCast(@as(c_longlong, MAP_EXIT_S))) => {
@@ -14501,9 +14503,9 @@ pub export fn draw_room(arg_ses: [*c]struct_session, arg_room: [*c]struct_room_d
             index_1 = 16;
         }
         if ((ses.*.map.*.flags & (@as(c_int, 1) << @intCast(@as(c_int, 5)))) != 0) {
-            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))));
+            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))));
         } else {
-            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map.*.color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))));
+            _ = sprintf(@ptrCast(@alignCast(&static_local_buf.buf)), "%s%s", @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].color[MAP_COLOR_USER]))), @as([*c]u8, @ptrCast(@alignCast(&ses.*.map[0].legend[@bitCast(@as(isize, @intCast(offset + index_1)))]))));
         }
         pop_call();
         return @ptrCast(@alignCast(&static_local_buf.buf));

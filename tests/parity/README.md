@@ -123,6 +123,39 @@ named behavior. To isolate a failure, add `--case scan-csv-invalid`,
 `--case line-msdp` or another case ID. All command cases run in the gate
 and nightly selections.
 
+## Compare mapper and display behavior
+
+After the local setup, run either suite with the pinned C reference. The
+display suite needs pyte 0.8.2 and a PTY. The mapper suite runs headless.
+
+```bash
+for suite in mapper display; do
+    python3 tests/parity/run.py --suite "$suite" --strict --repeat 2 --require-pin \
+        --reference "$ref" --candidate "$zig" --artifacts "$out/$suite"
+done
+```
+
+The 21 mapper cases exercise small room graphs. They check room and exit
+events in order, one-way and paired edits, saved metadata, coordinates,
+undo, landmarks, terrain, color resets and synchronization. In
+`mapper-weighted-diamond`, changing the cost of the east exit must switch
+both the route and its reverse. The run and travel cases capture the
+actual commands and line endings. The separate `mapper-save-reload` file
+case checks that the world was destroyed before reading the saved rooms.
+
+The 29 display cases check emitted control bytes, drawing, split regions,
+scrollback navigation, search and raw and plain file output. Seven run in
+a PTY. They deliver terminal reports, mouse gestures and UTF-8 keystrokes
+after a readiness marker and compare the callback logs byte for byte.
+`terminal-combining-keys` checks that a combining mark consumes two UTF-8
+bytes and zero columns, then an emoji consumes four bytes and two columns.
+The runner also checks the input bytes, completed steps and restored
+terminal settings for every PTY case.
+
+Both suites run in the PR gate and nightly comparisons. The inventory
+links each mapper, screen and buffer operation to at least one case.
+These links represent partial coverage of the operation and its arguments.
+
 ## Compare help and Telnet
 
 After the local setup, run either suite by name or select a case such as
@@ -163,14 +196,14 @@ in stream order. Screen snapshots end at the last matched terminal checkpoint.
 
 The [maintained-client suite](#maintained-client-recovery-regressions) separately
 checks corrected encoding behavior where the C client is an unreliable oracle.
-Push CI runs the default encoding, scripts, commands, help and telnet suites against the
-maintained binary on each supported Zig version. PR and nightly jobs compare
+Push CI runs the default encoding, scripts, commands, mapper, display, help
+and telnet suites against the maintained binary on each supported Zig version. PR and nightly jobs compare
 those cases against C.
 
 ## Selection and evidence
 
 - The default runs the fixed corpus including audit cases. The Linux PR gate includes PTY editing and resize, chat transfer and chat cancellation. `--gate` excludes the seven upstream failures listed in the run manifest and summary. PR CI runs their Zig regression properties separately. Scheduled and manual workflows run the full strict corpus, which currently fails release qualification.
-- Select `--suite encoding`, `scripts`, `commands`, `help`, `telnet`, `core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
+- Select `--suite encoding`, `scripts`, `commands`, `mapper`, `display`, `help`, `telnet`, `core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
 - `run.json` identifies binaries, dependencies, host, checkout inputs and harness hashes. C provenance is checked against its binary hash and `--require-pin` requires the pinned source identity. The Zig optimization label is supplied by the caller. The checkout hashes describe local sources at run time and cannot authenticate an arbitrary external executable.
 - Each case contains the materialized `fixture.json`, a shell-quoted `replay.txt`, `result.json` with assertions, raw and normalized first differences and self-differences, and separate per-side attempts. Inspect `execution.json` for the actual environment, steps, paths, port and elapsed time. Each attempt keeps raw and normalized streams, file contents and modes, process status, protocol and screen observations. PTYs merge stdout and stderr. Chat records each client's separate logs and statuses plus the received file. Its combined output is in receiver then sender order, independent of scheduling.
 - Replay a trusted local artifact with `bash "$out/differential/CASE/replay.txt"` once. Output goes to a new nested directory. For another destination or a downloaded artifact, pass `--replay /path/to/fixture.json` with local binary paths and a fresh `--artifacts`. Replays use the saved script, model and schedule. The original binary hashes are in the parent manifest. Use the same revisions. Inputs are executable TinTin programs. Never run untrusted fixtures or replay commands.
@@ -198,6 +231,9 @@ pairs, and Big5 and GBK conversion boundaries. These cases use independent
 byte expectations and leave strict C comparisons unchanged.
 Two more cases exercise WILL and DO for options 31, 63, 95, 127, 159, 191,
 223 and 255. These include exact NAWS reports for an 80 × 24 terminal.
+The PTY case `terminal-invalid-cell-size` requires pyte. A report with
+zero height or width must preserve the last valid pair. A later valid
+report must update the conversion from pixels to rows and columns.
 
 The driver uses disposable files, limits each process to at most 15 seconds,
 and binds test-owned loopback listeners. Separate-tail schedules wait for a

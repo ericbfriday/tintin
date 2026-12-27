@@ -12,6 +12,7 @@ import zlib
 
 from cases import (DONE, TESTS, all_cases, fixture, negotiation_cases, script_fixture,
                    steps_for_ready, wire_fixture)
+from display_cases import terminal_report
 from run import read_binary, run_case
 
 SEVEN = {
@@ -53,6 +54,12 @@ def encoding_regressions():
 
 def regressions():
     yield from encoding_regressions()
+    # An unavailable dimension must not replace a valid cell size. Follow it
+    # with a valid change to check that subsequent reports still take effect.
+    yield terminal_report("invalid-cell-size",
+                          b"\x1b[6;16;8t\x1b[6;0;4t\x1b[3;80;32t\x1b[6;32;0t\x1b[3;80;32t"
+                          b"\x1b[6;8;4t\x1b[3;80;32t", [("SCREEN LOCATION", 4)],
+                          "SCREEN LOCATION[2][10][32][80]\n" * 2 + "SCREEN LOCATION[4][20][32][80]\n")
     yield from negotiation_cases(high_bits=True)
     originals = {case["id"]: case for case in all_cases() if case["id"] in SEVEN}
     yield from originals.values()

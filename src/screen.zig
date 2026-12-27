@@ -7926,6 +7926,9 @@ pub export fn csit_handler(arg_ind: c_int, arg_var1: c_int, arg_var2: c_int) voi
                 break;
             },
             @as(c_int, 6) => {
+                // Location and mouse reports divide by the last known cell size.
+                // Keep both dimensions when a terminal cannot report a valid pair.
+                if (var1 <= 0 or var2 <= 0) return;
                 gtd.*.screen.*.char_height = var1;
                 gtd.*.screen.*.char_width = var2;
                 _ = check_all_events(null, @as(c_int, 1) << @intCast(@as(c_int, 12)), 0, 2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCREEN CHARACTER DIMENSIONS"))))))), .{ntos(var1), ntos(var2)});

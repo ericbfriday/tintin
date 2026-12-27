@@ -17,7 +17,8 @@ from build_reference import REFERENCE, ROOT, host, linkage, sha256, version
 from cases import all_cases, generated_case, simpler
 from driver import MARKER, execute, fixture_bytes, json_bytes, safe_path
 
-SUITES = ("all", "core", "commands", "scripts", "files", "network", "chat", "terminal", "generated", "encoding", "help", "telnet")
+SUITES = ("all", "core", "commands", "scripts", "files", "network", "chat", "terminal", "generated",
+          "encoding", "help", "telnet", "mapper", "display")
 PASS = ("pass", "approved divergence")
 RESULT_VERSION = 1
 
@@ -162,8 +163,15 @@ def violations(case, outcome):
             errors.append("server bytes differ from TCP schedule")
         if outcome.trace != case["steps"]:
             errors.append("incomplete TCP schedule")
-    if case["driver"] == "pty" and not outcome.checkpoints.get("termios_restored"):
-        errors.append("PTY termios settings were not restored")
+    if case["driver"] == "pty":
+        steps = case.get("steps", [])
+        typed = b"".join(bytes.fromhex(data) for action, data in steps if action == "type")
+        if outcome.streams["terminal-input"] != typed:
+            errors.append("terminal input differs from PTY schedule")
+        if outcome.trace != steps:
+            errors.append("incomplete PTY schedule")
+        if not outcome.checkpoints.get("termios_restored"):
+            errors.append("PTY termios settings were not restored")
     for name in case.get("present", []):
         if name not in outcome.files:
             errors.append(f"missing file: {name}")

@@ -134,6 +134,52 @@ print('PARITY_DONE')
                 self.assertEqual(result["status"], "mismatch")
                 self.assertEqual(result["differences"], [])
 
+    def test_mapper_and_display_gate(self):
+        for suite, count in (("mapper", 21), ("display", 29)):
+            cases = [case for case in all_cases() if case["suite"] == suite]
+            self.assertEqual(len({case["id"] for case in cases}), count)
+            self.assertEqual(cases, json.loads(json.dumps(cases)))
+            self.assertEqual(cases, [case for case in all_cases(True) if case["suite"] == suite])
+            for case in cases:
+                with self.subTest(case=case["id"]):
+                    self.assertNotIn("audit_only", case)
+                    self.assertTrue(case["covers"])
+                    self.assertTrue(case.get("stdout") or case.get("file_bytes") or case.get("map_rooms"))
+
+    def test_mapper_and_display_reject_shared_errors(self):
+        cases = {case["id"]: case for case in all_cases() if case["suite"] in ("mapper", "display")}
+        for name, original, wrong in (
+            ("mapper-weighted-diamond", b"e;n", b"n;e"),
+            ("mapper-color-reset", b"\x1b[22;35m+", b"+"),
+            ("mapper-edit-events", b"DELETE EXIT[2][s][s][1]", b""),
+            ("screen-titles", "猫".encode(), b"\xe7\x8c"),
+            ("draw-tile", "猫   ".encode(), "猫    ".encode()),
+        ):
+            with self.subTest(case=name):
+                case = cases[name]
+                run = Observation(returncode=0, files={"work/case.tin": case["script"].encode()})
+                raw = fixture_bytes(case["stdout"])
+                run.streams["stdout"] = raw
+                self.assertEqual(violations(case, run), [])
+                run.streams["stdout"] = raw.replace(original, wrong, 1)
+                self.assertIn("stdout differs", violations(case, run)[0])
+
+    def test_pty_schedule_and_event_bytes(self):
+        case = next(case for case in all_cases() if case["id"] == "terminal-combining-keys")
+        log = fixture_bytes(case["file_bytes"]["work/events"])
+        run = Observation(returncode=0, trace=case["steps"].copy(), checkpoints={"termios_restored": True},
+                          files={"work/case.tin": case["script"].encode(), "work/events": log})
+        run.streams["terminal"] = b"PARITY_DONE\r\n"
+        run.streams["terminal-input"] = "e\u0301😀\x15parityquit\r".encode()
+        self.assertEqual(violations(case, run), [])
+        run.files["work/events"] = log.replace(b"[769][2][0]", b"[769][2][1]")
+        run.trace.pop()
+        run.streams["terminal-input"] = run.streams["terminal-input"][1:]
+        errors = violations(case, run)
+        self.assertIn("terminal input differs from PTY schedule", errors)
+        self.assertIn("incomplete PTY schedule", errors)
+        self.assertIn("incorrect file bytes: work/events", errors)
+
     def test_help_topic_selection_and_wrong_article(self):
         cases = [case for case in all_cases() if case["suite"] == "help"]
         self.assertEqual(len(cases), 104)
