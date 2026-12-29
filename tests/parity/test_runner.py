@@ -180,6 +180,59 @@ print('PARITY_DONE')
         self.assertIn("incomplete PTY schedule", errors)
         self.assertIn("incorrect file bytes: work/events", errors)
 
+    def test_chat_peer_cases_are_replayable_and_isolated(self):
+        def peers(nightly):
+            return [c for c in all_cases(nightly) if c["suite"] == "chat" and c["driver"] == "port"]
+
+        cases = peers(False)
+        self.assertEqual(len({c["id"] for c in cases}), 45)
+        self.assertEqual(json.loads(json.dumps(cases)), peers(True))
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                self.assertNotIn("audit_only", case)
+                self.assertTrue(case["exact_files"])
+                self.assertIn("server-to-client", case)
+                self.assertEqual(case["steps"][-1], ["eof", None])
+                if not case["id"].endswith("reserved-name"):
+                    self.assertEqual(case["steps"][1], steps_for_ready("server-to-client", b"YES:Alice\n"))
+
+    def test_chat_ping_requires_one_framed_timestamp_within_lifetime(self):
+        case = next(c for c in all_cases() if c["id"] == "chat-ping")
+        run = Observation(returncode=0, trace=case["steps"], files={"work/case.tin": case["script"].encode()},
+                          ids={"start_us": 1000, "end_us": 1002})
+        run.streams["stdout"] = "\n".join(case["expect"]).encode()
+        run.streams["client-to-server"] = b"".join(bytes.fromhex(data) for op, data in case["steps"] if op == "send")
+        expected = fixture_bytes(case["server-to-client"])
+        for stamp in (b"999", b"1000", b"1001", b"1002", b"1003", b"@PING@", b"1001\xff\x1a1001", b"01001"):
+            with self.subTest(stamp=stamp):
+                wire = expected.replace(b"@PING@", stamp)
+                run.streams["server-to-client"] = wire
+                valid = stamp in (b"1000", b"1001", b"1002")
+                self.assertEqual(violations(case, run) == [], valid)
+                self.assertEqual(normalized(case, run)["server-to-client"], expected if valid else wire)
+                self.assertEqual(run.streams["server-to-client"], wire)
+
+    def test_chat_transfer_checks_file_bytes_independently_of_speed(self):
+        case = next(c for c in all_cases() if c["id"] == "chat-receive-501")
+        payload = fixture_bytes(case["file_bytes"]["work/sample"])
+        self.assertEqual(payload[498:], "猫".encode())
+        run = Observation(returncode=0, trace=case["steps"],
+                          files={"work/case.tin": case["script"].encode(), "work/sample": payload})
+        run.streams["client-to-server"] = b"".join(bytes.fromhex(data) for op, data in case["steps"] if op == "send")
+        run.streams["server-to-client"] = fixture_bytes(case["server-to-client"])
+        prefix = case["chat_rate"]
+        output = "\n".join(case["expect"]).replace(prefix, "<CHAT> " + prefix + "42.5 KB/s.")
+        run.streams["stdout"] = output.encode()
+        self.assertEqual(violations(case, run), [])
+        view = normalized(case, run)
+        self.assertEqual(view["stdout"], output.replace("42.5", "@RATE@").encode())
+        self.assertEqual(view["tree/work/sample"], payload)
+        run.files["work/sample"] = payload[:-1]
+        run.streams["stdout"] = output.replace("42.5", "@RATE@").encode()
+        errors = violations(case, run)
+        self.assertIn("incorrect file bytes: work/sample", errors)
+        self.assertIn("missing or invalid chat transfer rate", errors)
+
     def test_port_cases_are_gated_and_replayable(self):
         cases = [case for case in all_cases() if case["suite"] == "port"]
         self.assertEqual(len({case["id"] for case in cases}), 47)

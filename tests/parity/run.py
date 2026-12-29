@@ -52,6 +52,11 @@ def capability(case):
 
 def port_output(case, outcome):
     data = bytes(outcome.streams["server-to-client"])
+    if case.get("chat_ping"):
+        # Only accept the clock value in a single correctly framed ping.
+        match = re.fullmatch(rb"YES:Alice\n\x1a([1-9][0-9]{0,18})\xff", data)
+        if match and outcome.ids.get("start_us", 0) <= int(match[1]) <= outcome.ids.get("end_us", 0):
+            data = data[:match.start(1)] + b"@PING@" + data[match.end(1):]
     if case.get("mssp"):
         # The server publishes its actual start second. Mask only that value,
         # and only when it falls within this process's recorded lifetime.
@@ -73,6 +78,10 @@ def normalized(case, outcome):
                     rb"(<CHAT> (?:Transfer of payload completed, size: 703, speed: |"
                     rb"File transfer: payload, to Alice completed at ))[0-9]+\.[0-9]+ KB/s\.",
                     rb"\g<1>@RATE@ KB/s.", views[key])
+    if "chat_rate" in case:
+        prefix = re.escape(("<CHAT> " + case["chat_rate"]).encode())
+        views["stdout"] = re.sub(b"(" + prefix + rb")[0-9]+\.[0-9] KB/s\.",
+                                 rb"\g<1>@RATE@ KB/s.", views["stdout"])
     if outcome.port is not None:
         # Replace only the declared variable at a known prompt or in the
         # materialized input. Protocol streams and other file bytes are exact.
@@ -102,6 +111,8 @@ def violations(case, outcome):
         errors.append("process exceeded deadline")
     stream = "terminal" if case["driver"] == "pty" else "stdout"
     output = bytes(outcome.streams[stream])
+    if "chat_rate" in case and normalized(case, outcome)["stdout"] == output:
+        errors.append("missing or invalid chat transfer rate")
     if not output:
         errors.append(f"empty {stream} transcript")
     # Terminal input can appear in the raw display. The marker is emitted
@@ -175,6 +186,8 @@ def violations(case, outcome):
             errors.append("incomplete port schedule")
         expected = fixture_bytes(case["server-to-client"])
         observed = port_output(case, outcome)
+        if case.get("chat_ping") and observed == outcome.streams["server-to-client"]:
+            errors.append("missing or invalid chat ping timestamp")
         if case.get("mssp") and observed == outcome.streams["server-to-client"]:
             errors.append("missing or invalid MSSP start second")
         for delta in differences({"reply": expected}, {"reply": observed}):

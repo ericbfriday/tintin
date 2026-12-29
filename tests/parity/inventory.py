@@ -27,7 +27,7 @@ TABLES = {
     "map": ("tables.c", "map_table", "Route selection, edits, and malformed maps need cases."),
     "path": ("tables.c", "path_table", "Walking, reversal, and serialization need cases."),
     "buffer": ("tables.c", "buffer_table", "Scrollback, rendering, and boundary variants need cases."),
-    "chat": ("tables.c", "chat_table", "Chat negotiation, transfer and cleanup need broader coverage."),
+    "chat": ("tables.c", "chat_table", "Multiple peers, partial frames and file transfer retries need cases."),
     "daemon": ("tables.c", "daemon_table", "Daemon attach and detach are deferred."),
     "port": ("tables.c", "port_table", "Multiple peers, reconnects and outbound connections need cases."),
     "cursor": ("tables.c", "cursor_table", "Input editing and terminal sequences need cases."),

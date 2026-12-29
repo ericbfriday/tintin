@@ -17,6 +17,7 @@
 const std = @import("std");
 const missing = @import("missing_phase5.zig");
 
+extern "c" fn asprintf(buf: *[*c]u8, format: [*c]const u8, ...) c_int;
 extern "c" fn snprintf(buf: [*c]u8, n: usize, format: [*c]const u8, ...) c_int;
 
 // Globals defined in main.zig
@@ -274,17 +275,17 @@ const h = struct {
 
 pub fn chat_socket_printf(arg0: anytype, format: [*c]const u8, args: anytype) void {
     const buddy = castPtr(missing.struct_chat_data, arg0);
-    // C truncates at BUFFER_SIZE / 3
-    var buf: [missing.BUFFER_SIZE / 3]u8 = undefined;
-    const len = @call(.auto, snprintf, .{ &buf[0], buf.len, format } ++ promoteTuple(args));
-    if (len <= 0) {
-        return;
-    }
-    if (!HAS_BIT(buddy.*.flags, CHAT_FLAG_LINKLOST)) {
-        if (h.write(buddy.*.fd, &buf[0], @intCast(len)) < 0) {
-            chat_printf("%s went link lost.", .{buddy.*.name});
-            buddy.*.flags |= CHAT_FLAG_LINKLOST;
-        }
+    if (HAS_BIT(buddy.*.flags, CHAT_FLAG_LINKLOST)) return;
+
+    // A chat frame can exceed the receive buffer. Format the complete frame
+    // including its terminator, as the upstream vasprintf does.
+    var buf: [*c]u8 = undefined;
+    const len = @call(.auto, asprintf, .{ &buf, format } ++ promoteTuple(args));
+    if (len < 0) return;
+    defer std.c.free(buf);
+    if (h.write(buddy.*.fd, buf, @intCast(len)) < 0) {
+        buddy.*.flags |= CHAT_FLAG_LINKLOST;
+        chat_printf("%s went link lost.", .{buddy.*.name});
     }
 }
 
@@ -299,7 +300,7 @@ pub fn chat_printf(format: [*c]const u8, args: anytype) void {
     // C truncates at BUFFER_SIZE / 4 (2.02.62)
     var buf: [missing.BUFFER_SIZE]u8 = undefined;
     const len = @call(.auto, snprintf, .{ &buf[0], @as(usize, buf.len / 4), format } ++ promoteTuple(args));
-    if (len <= 0) {
+    if (len < 0) {
         return;
     }
 

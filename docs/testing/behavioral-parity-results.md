@@ -1,19 +1,75 @@
 # Behavioral parity execution report
 
-**2026-12-28 · Linux x86_64 · All 476 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-29 · Linux x86_64 · All 521 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Chat and file transfer coverage
+
+The [chat suite](../../tests/parity/README.md#compare-chat-behavior) adds
+45 scripted peer cases to the two existing paired-client tests. All 32
+chat operations now have at least one direct observation. Of 1,038
+inventory entries, 934 have partial coverage and 104 remain untested.
+The largest remaining gaps are 49 events, 19 commands and 17 cursor
+operations. Chat still needs more tests with simultaneous peers, retries
+and text frames split between socket reads.
+
+The peer runs in a private Linux network namespace. Checks cover the
+handshake, chat commands, event ordering, both byte streams, file contents
+and shutdown. Six UTF-8 cases require the original malformed bytes and a
+following valid message. The runner validates ping timestamps against
+the observed process lifetime and checks transfer rate syntax before
+normalizing those fields. Raw observations remain available for replay.
+
+The comparisons exposed two differences from pinned C. An empty chat
+message lost its prefix and event. A long raw send could use the intended
+length of a formatted string after truncating the data at 33,332 bytes.
+The [formatter](../../src/variadics.zig#L276) now allocates the complete
+frame. The [parser](../../src/chat.zig#L10092) trims whitespace without
+stepping before the start of an empty message.
+
+Independent file checks reproduced data loss in both clients. Receiving
+500 bytes saved an empty file and receiving 1,000 saved only 500. The
+last block used the file size modulo 500, which is zero for a full block.
+The [receiver](../../src/chat.zig#L10631) now counts wire bytes remaining
+per peer and writes only the portion within the declared file size.
+The [sender](../../src/chat.zig#L10607) finishes on the last advertised
+block and zeroes unused padding. The tests include binary delimiters, NUL
+and a UTF-8 character crossing the 500-byte boundary.
+
+Thirteen additional Zig regressions check these boundaries, a block
+delivered in five reads, cancellation during a partial block, invalid
+sizes, competing and declined offers, and the frame terminator on an
+overlong handshake refusal. Pinned C cannot supply reliable expectations
+for those cases. The differential tests keep their strict comparisons.
+
+Linux x86_64 comparisons used Python 3.14.10 and pinned C at `f640973`,
+with strict checks and two repetitions per side.
+
+| Comparison | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C vs Zig 0.16.0 Debug | 521 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 Debug | 521 | 0 | 0 |
+| Nightly, Zig 0.17.1 Debug self | 668 | 0 | 0 |
+| Nightly, C vs Zig 0.17.1 Debug | 661 | 5 | 2 |
+| Chat, ASan/UBSan C vs Zig 0.17.1 Debug | 47 | 0 | 0 |
+| Chat, C vs Zig 0.17.1 ReleaseSafe | 47 | 0 | 0 |
+
+The nightly differences match the [seven known upstream cases](#triage).
+All 67 maintained regressions passed on both Debug builds and on Zig
+0.17.1 ReleaseSafe. The 52 runner tests, 28 Zig tests on each version,
+13 saved chat replays and Zig 0.17.1 migration checks passed.
 
 ## Port server coverage
 
 The [port suite](../../tests/parity/README.md#compare-the-port-server)
 adds 47 gate and nightly cases. They cover 72 previously untested inventory
-entries. Of 1,038 entries, 908 now have partial coverage and 130 remain
+entries. At that point, 908 of 1,038 entries had partial coverage and 130 remained
 untested. All 15 port commands, 19 served Telnet handlers and 25 MSDP
 table entries have direct observations. For configurable MSDP variables
 the check covers discovery by name. Multiple simultaneous peers, updates
 during a session and further compression transitions still need cases.
-The largest gaps are 49 events, 26 chat operations and 19 commands.
+The largest gaps then were 49 events, 26 chat operations and 19 commands.
 
 The tests run each server and its peer in a fresh Linux network namespace.
 They compare the complete byte streams in both directions and verify

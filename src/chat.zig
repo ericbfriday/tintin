@@ -7847,8 +7847,7 @@ pub export fn chat_cancelfile(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     if (@as(?*anyopaque, @ptrCast(@alignCast(buddy.*.file_pt))) == @as(?*anyopaque, null)) {
         return;
     }
-    _ = fclose(buddy.*.file_pt);
-    buddy.*.file_pt = null;
+    file_cleanup(buddy);
     chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Okay, file transfer canceled"))))))), .{});
     chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c"))))))), .{CHAT_FILE_CANCEL, CHAT_END_OF_COMMAND});
 }
@@ -7885,7 +7884,8 @@ pub export fn chat_decline(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("You are not connected to anyone named '%s'."))))))), .{arg1});
         return;
     }
-    if (@as(?*anyopaque, @ptrCast(@alignCast(buddy.*.file_pt))) == @as(?*anyopaque, null)) {
+    // Pending offers have a name, but the file opens only on acceptance.
+    if (buddy.*.file_name == null) {
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("You don't have a file transfer in progress with %s."))))))), .{buddy.*.name});
         return;
     }
@@ -7893,7 +7893,8 @@ pub export fn chat_decline(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("You already have a file transfer in progress with %s."))))))), .{buddy.*.name});
         return;
     }
-    deny_file(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\nYour file transfer was rejected.\n"))))))));
+    deny_file(buddy, @constCast("\nYour file transfer was rejected.\n"));
+    file_cleanup(buddy);
 }
 pub export fn chat_dnd(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
     var arg1 = arg_arg1;
@@ -8576,7 +8577,7 @@ pub export fn chat_sendfile(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("You are not connected to anyone named '%s'."))))))), .{arg1});
         return;
     }
-    if (buddy.*.file_pt != null) {
+    if (buddy.*.file_name != null) {
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("ERROR: You already have a file transfer in progress with that person."))))))), .{});
         return;
     }
@@ -8592,11 +8593,13 @@ pub export fn chat_sendfile(arg_arg1: [*c]u8, arg_arg2: [*c]u8) void {
         file_cleanup(buddy);
         return;
     }
-    if ((blk: {
-        const tmp = @as(c_longlong, get_file_size(arg2));
-        buddy.*.file_size = tmp;
-        break :blk tmp;
-    }) == @as(c_longlong, 0)) {
+    buddy.*.file_size = get_file_size(arg2);
+    if (buddy.*.file_size < 0) {
+        chat_printf(@constCast("Cannot determine file size."), .{});
+        file_cleanup(buddy);
+        return;
+    }
+    if (buddy.*.file_size == 0) {
         chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Cannot send an empty file."))))))), .{});
         file_cleanup(buddy);
         return;
@@ -9980,6 +9983,11 @@ pub export fn process_chat_input(arg_buddy: [*c]struct_chat_data) c_int {
     temp = str_alloc_stack(0);
     ip = str_alloc_stack(0);
     buf[@bitCast(@as(isize, @intCast(size)))] = 0;
+    if (buddy.*.file_block_patch != 0) {
+        get_chat_commands(buddy, buf, size);
+        pop_call();
+        return 0;
+    }
     if (!(strncmp(buf, "CHAT:", 5) != 0)) {
         if (@as(?*anyopaque, @ptrCast(@alignCast(blk: {
             const tmp = strchr(buf, '\n');
@@ -10001,7 +10009,7 @@ pub export fn process_chat_input(arg_buddy: [*c]struct_chat_data) c_int {
             }
             buddy.*.timeout = 0;
             if (strlen(buddy.*.name) > @as(usize, 20)) {
-                chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c\n%s has refused your connection because your name is too long.\n%c"))))))), .{CHAT_MESSAGE, gtd.*.chat.*.name, name, CHAT_END_OF_COMMAND});
+                chat_socket_printf(buddy, @constCast("%c\n%s has refused your connection because your name is too long.\n%c"), .{ CHAT_MESSAGE, gtd.*.chat.*.name, CHAT_END_OF_COMMAND });
                 chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Refusing connection from %.21s:%d, name too long. (%d characters)"))))))), .{buddy.*.ip, buddy.*.port, strlen(buddy.*.name)});
                 pop_call();
                 return -@as(c_int, 1);
@@ -10096,30 +10104,18 @@ pub export fn get_chat_commands(arg_buddy: [*c]struct_chat_data, arg_buf: [*c]u8
     _ = &pti;
     var ptc: u8 = undefined;
     _ = &ptc;
-    var size: c_int = undefined;
-    _ = &size;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("get_chat_commands(%s,%d,%s)"))))))), .{buddy.*.name, len, buf});
     txt = str_alloc_stack(0);
     pti = @ptrCast(@alignCast(buf));
-    pto = @ptrCast(@alignCast(txt));
-    while ((@as(c_int, pti.*) == CHAT_FILE_BLOCK) or (gtd.*.chat.*.file_block_patch != 0)) {
-        if (gtd.*.chat.*.file_block_patch != 0) {
-            size = receive_block(pti, buddy, len);
-            len -= size;
-            pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
-        } else {
-            len -= 1;
-            pti += 1;
-            size = receive_block(pti, buddy, len);
-            len -= size;
-            pti += @as(usize, @bitCast(@as(isize, @intCast(size))));
-            if (len <= @as(c_int, 0)) {
-                pop_call();
-                return;
-            }
+    const end = buf + @as(usize, @intCast(len));
+    while (buddy != null and pti < end) {
+        if (buddy.*.file_block_patch != 0 or pti.* == CHAT_FILE_BLOCK) {
+            if (buddy.*.file_block_patch == 0) pti += 1;
+            const consumed = receive_block(pti, buddy, @intCast(end - pti));
+            pti += @as(usize, @intCast(consumed));
+            continue;
         }
-    }
-    while ((@as(c_int, pti.*) != 0) and (buddy != null)) {
+        if (pti.* == 0) break;
         ptc = (blk: {
             const ref = &pti;
             const tmp = ref.*;
@@ -10148,20 +10144,11 @@ pub export fn get_chat_commands(arg_buddy: [*c]struct_chat_data, arg_buf: [*c]u8
                 break :blk tmp;
             }).*;
         }
-        (blk: {
-            const ref = &pto;
-            const tmp = ref.*;
-            ref.* -= 1;
-            break :blk tmp;
-        }).* = 0;
-        while (@as(c_int, is_space(@truncate(pto.*))) != 0) {
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* -= 1;
-                break :blk tmp;
-            }).* = 0;
+        // Empty commands and whitespace-only messages have no previous byte.
+        while (pto != txt and is_space((pto - 1).*) != 0) {
+            pto -= 1;
         }
+        pto.* = 0;
         while (true) {
             switch (@as(c_int, ptc)) {
                 CHAT_NAME_CHANGE => {
@@ -10557,7 +10544,7 @@ pub export fn chat_receive_file(arg_arg: [*c]u8, arg_buddy: [*c]struct_chat_data
     var comma: [*c]u8 = undefined;
     _ = &comma;
     push_call(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("chat_receive_file(%p,%p)"))))))), .{arg, buddy});
-    if (buddy.*.file_pt != null) {
+    if (buddy.*.file_name != null) {
         deny_file(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\nThere is a transfer already in progress.\n"))))))));
         pop_call();
         return;
@@ -10583,15 +10570,15 @@ pub export fn chat_receive_file(arg_arg: [*c]u8, arg_buddy: [*c]struct_chat_data
         pop_call();
         return;
     }
-    if (buddy.*.file_size == @as(c_longlong, 0)) {
+    if (buddy.*.file_size <= 0 or buddy.*.file_size > @as(i64, std.math.maxInt(c_int)) * BLOCK_SIZE) {
         deny_file(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\nFile protocol error. (no file size was transmitted)\n"))))))));
         file_cleanup(buddy);
         pop_call();
         return;
     }
-    buddy.*.file_block_tot = @truncate(@divTrunc(buddy.*.file_size, @as(c_longlong, BLOCK_SIZE)) + @as(c_longlong, if (__helpers.signedRemainder(buddy.*.file_size, @as(c_longlong, BLOCK_SIZE)) != 0) @as(c_int, 1) else @as(c_int, 0)));
+    buddy.*.file_block_tot = @intCast(@divTrunc(buddy.*.file_size + BLOCK_SIZE - 1, BLOCK_SIZE));
     _ = sprintf(@ptrCast(@alignCast(&path)), "%s%s", gtd.*.chat.*.download, buddy.*.file_name);
-    chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("File transfer from %s, file: %s, size: %d."))))))), .{buddy.*.name, buddy.*.file_name, buddy.*.file_size});
+    chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("File transfer from %s, file: %s, size: %lld."))))))), .{buddy.*.name, buddy.*.file_name, buddy.*.file_size});
     chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Use %cchat <accept|decline> %s [boost] to proceed."))))))), .{gtd.*.tintin_char, buddy.*.name});
     if (@as(?*anyopaque, @ptrCast(@alignCast(blk: {
         const tmp = fopen(@ptrCast(@alignCast(&path)), "r");
@@ -10606,102 +10593,68 @@ pub export fn chat_receive_file(arg_arg: [*c]u8, arg_buddy: [*c]struct_chat_data
     pop_call();
     return;
 }
-pub export fn send_block(arg_buddy: [*c]struct_chat_data) void {
-    var buddy = arg_buddy;
-    _ = &buddy;
-    var block: [BUFFER_SIZE]u8 = undefined;
-    _ = &block;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var i: c_int = undefined;
-    _ = &i;
-    var c: c_int = undefined;
-    _ = &c;
-    if (@as(?*anyopaque, @ptrCast(@alignCast(buddy.*.file_pt))) == @as(?*anyopaque, null)) {
-        return;
-    }
-    if (buddy.*.file_block_cnt == @as(c_int, 0)) {
+fn transferRate(buddy: [*c]struct_chat_data) u64 {
+    const elapsed = @max(utime() -| buddy.*.file_start_time, 1);
+    return @as(u64, @intCast(buddy.*.file_size)) * 10000 / elapsed;
+}
+
+fn cancelTransfer(buddy: [*c]struct_chat_data) void {
+    file_cleanup(buddy);
+    chat_socket_printf(buddy, @constCast("%c%c"), .{ CHAT_FILE_CANCEL, CHAT_END_OF_COMMAND });
+    chat_printf(@constCast("File transfer with %s failed."), .{buddy.*.name});
+}
+
+pub export fn send_block(buddy: [*c]struct_chat_data) void {
+    if (buddy.*.file_pt == null) return;
+    if (buddy.*.file_block_cnt == 0) {
         buddy.*.file_start_time = utime();
-        chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%s started a file transfer, file: %s, size: %lld"))))))), .{buddy.*.name, buddy.*.file_name, buddy.*.file_size});
+        chat_printf(@constCast("%s started a file transfer, file: %s, size: %lld"), .{ buddy.*.name, buddy.*.file_name, buddy.*.file_size });
     }
-    pto = @ptrCast(@alignCast(&block));
-    (blk: {
-        const ref = &pto;
-        const tmp = ref.*;
-        ref.* += 1;
-        break :blk tmp;
-    }).* = CHAT_FILE_BLOCK;
-    {
-        i = 0;
-        while (i < BLOCK_SIZE) : (i += 1) {
-            c = fgetc(buddy.*.file_pt);
-            if (c == -@as(c_int, 1)) {
-                break;
-            }
-            (blk: {
-                const ref = &pto;
-                const tmp = ref.*;
-                ref.* += 1;
-                break :blk tmp;
-            }).* = @bitCast(@as(i8, @truncate(c)));
-        }
-    }
-    if (write(buddy.*.fd, @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&block))))), 501) == @as(isize, -@as(c_int, 1))) {
-        syserr_printf(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("send_block: write"))))))), .{});
+
+    // The wire format always includes 500 bytes, even on the final block.
+    var block = std.mem.zeroes([BLOCK_SIZE + 1]u8);
+    block[0] = CHAT_FILE_BLOCK;
+    const left = buddy.*.file_size - @as(i64, buddy.*.file_block_cnt) * BLOCK_SIZE;
+    const size: usize = @intCast(@min(left, BLOCK_SIZE));
+    if (fread(&block[1], 1, size, buddy.*.file_pt) != size or write(buddy.*.fd, &block, block.len) != block.len) {
+        return cancelTransfer(buddy);
     }
     buddy.*.file_block_cnt += 1;
-    if (i < BLOCK_SIZE) {
-        chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("File transfer: %s, to %s completed at %lld.%lld KB/s."))))))), .{buddy.*.file_name, buddy.*.name, @as(c_ulonglong, @bitCast(@as(c_longlong, @as(c_longlong, 1000) * buddy.*.file_size))) / (utime() -% buddy.*.file_start_time), (@as(c_ulonglong, @bitCast(@as(c_longlong, @as(c_longlong, 10000) * buddy.*.file_size))) / (utime() -% buddy.*.file_start_time)) % @as(c_ulonglong, 10)});
-        chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c"))))))), .{CHAT_FILE_END, CHAT_END_OF_COMMAND});
+    if (buddy.*.file_block_cnt == buddy.*.file_block_tot) {
+        const rate = transferRate(buddy);
+        chat_printf(@constCast("File transfer: %s, to %s completed at %lld.%lld KB/s."), .{ buddy.*.file_name, buddy.*.name, rate / 10, rate % 10 });
+        chat_socket_printf(buddy, @constCast("%c%c"), .{ CHAT_FILE_END, CHAT_END_OF_COMMAND });
         file_cleanup(buddy);
     }
 }
-pub export fn receive_block(arg_str: [*c]u8, arg_buddy: [*c]struct_chat_data, arg_len: c_int) c_int {
-    var str = arg_str;
-    _ = &str;
-    var buddy = arg_buddy;
-    _ = &buddy;
-    var len = arg_len;
-    _ = &len;
-    const static_local_file_block_buf = struct {
-        var file_block_buf: [1000]u8 = @import("std").mem.zeroes([1000]u8);
-    };
-    _ = &static_local_file_block_buf;
-    var size: c_int = undefined;
-    _ = &size;
-    if (@as(?*anyopaque, @ptrCast(@alignCast(buddy.*.file_pt))) == @as(?*anyopaque, null)) {
-        return if (len < BLOCK_SIZE) len else BLOCK_SIZE;
+
+pub export fn receive_block(data: [*c]u8, buddy: [*c]struct_chat_data, len: c_int) c_int {
+    if (buddy.*.file_pt == null) return @min(len, BLOCK_SIZE);
+
+    // Track wire bytes remaining per peer. A read may end immediately after
+    // the block marker, inside the file data, or in the trailing padding.
+    const remaining = if (buddy.*.file_block_patch == 0) BLOCK_SIZE else buddy.*.file_block_patch;
+    const consumed = @min(len, remaining);
+    const offset = @as(i64, buddy.*.file_block_cnt) * BLOCK_SIZE + (BLOCK_SIZE - remaining);
+    const size: usize = @intCast(@min(consumed, @max(0, buddy.*.file_size - offset)));
+    if (size > 0 and fwrite(data, 1, size, buddy.*.file_pt) != size) {
+        cancelTransfer(buddy);
+        return consumed;
     }
-    if ((gtd.*.chat.*.file_block_patch == @as(c_int, 0)) and (len < BLOCK_SIZE)) {
-        chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("receive_block %04d: packet length %03d: fragmentation detected."))))))), .{buddy.*.file_block_cnt, len});
-        gtd.*.chat.*.file_block_patch = len;
-        _ = memcpy(@ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&static_local_file_block_buf.file_block_buf))))), @ptrCast(@alignCast(str)), @bitCast(@as(c_long, len)));
-        return len;
+    buddy.*.file_block_patch = remaining - consumed;
+    if (buddy.*.file_block_patch != 0) {
+        chat_printf(@constCast("receive_block %04d: packet length %03d: fragmentation detected."), .{ buddy.*.file_block_cnt, len });
+        return consumed;
     }
     buddy.*.file_block_cnt += 1;
-    if (gtd.*.chat.*.file_block_patch != 0) {
-        len = BLOCK_SIZE - gtd.*.chat.*.file_block_patch;
-        _ = memcpy(@ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&static_local_file_block_buf.file_block_buf))) + @as(usize, @bitCast(@as(isize, @intCast(gtd.*.chat.*.file_block_patch)))))), @ptrCast(@alignCast(str)), @bitCast(@as(c_long, len)));
-        str = @ptrCast(@alignCast(&static_local_file_block_buf.file_block_buf));
-        gtd.*.chat.*.file_block_patch = 0;
-        size = BLOCK_SIZE;
-    } else {
-        len = blk: {
-            const tmp = BLOCK_SIZE;
-            size = tmp;
-            break :blk tmp;
-        };
-    }
     if (buddy.*.file_block_cnt == buddy.*.file_block_tot) {
-        size = @truncate(__helpers.signedRemainder(buddy.*.file_size, @as(c_longlong, BLOCK_SIZE)));
-        _ = fwrite(@ptrCast(@alignCast(str)), 1, @bitCast(@as(c_long, size)), buddy.*.file_pt);
-        chat_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("Transfer of %s completed, size: %lld, speed: %lld.%lld KB/s."))))))), .{buddy.*.file_name, buddy.*.file_size, @as(c_ulonglong, @bitCast(@as(c_longlong, @as(c_longlong, 1000) * buddy.*.file_size))) / (utime() -% buddy.*.file_start_time), (@as(c_ulonglong, @bitCast(@as(c_longlong, @as(c_longlong, 10000) * buddy.*.file_size))) / (utime() -% buddy.*.file_start_time)) % @as(c_ulonglong, 10)});
+        const rate = transferRate(buddy);
+        chat_printf(@constCast("Transfer of %s completed, size: %lld, speed: %lld.%lld KB/s."), .{ buddy.*.file_name, buddy.*.file_size, rate / 10, rate % 10 });
         file_cleanup(buddy);
     } else {
-        _ = fwrite(@ptrCast(@alignCast(str)), 1, @bitCast(@as(c_long, size)), buddy.*.file_pt);
-        chat_socket_printf(buddy, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%c%c"))))))), .{CHAT_FILE_BLOCK_REQUEST, CHAT_END_OF_COMMAND});
+        chat_socket_printf(buddy, @constCast("%c%c"), .{ CHAT_FILE_BLOCK_REQUEST, CHAT_END_OF_COMMAND });
     }
-    return len;
+    return consumed;
 }
 pub export fn deny_file(arg_ch: [*c]struct_chat_data, arg_arg: [*c]u8) void {
     var ch = arg_ch;
@@ -10721,6 +10674,7 @@ pub export fn file_denied(arg_buddy: [*c]struct_chat_data, arg_txt: [*c]u8) void
 pub export fn file_cleanup(arg_buddy: [*c]struct_chat_data) void {
     var buddy = arg_buddy;
     _ = &buddy;
+    buddy.*.file_block_patch = 0;
     if (buddy.*.file_pt != null) {
         _ = fclose(buddy.*.file_pt);
         buddy.*.file_pt = null;
@@ -10735,7 +10689,7 @@ pub export fn get_file_size(pathname: [*c]u8) c_int {
     if (native.stat(pathname, &statbuf) == -1) {
         return 0;
     }
-    return @truncate(statbuf.st_size);
+    return std.math.cast(c_int, statbuf.st_size) orelse -1;
 }
 pub extern fn chat_puts(arg: [*c]u8) void;
 pub export fn fix_file_name(arg_name: [*c]u8) [*c]u8 {

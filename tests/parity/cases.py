@@ -6,6 +6,7 @@ import re
 import zlib
 
 from case_helpers import DONE, fixture, script_fixture, steps_for_ready
+from chat_cases import chat_peer_fixtures
 from command_cases import command_fixtures
 from display_cases import display_fixtures
 from mapper_cases import mapper_fixtures
@@ -1349,4 +1350,5 @@ def all_cases(nightly=False):
     yield from network_fixtures(nightly)
     yield from pty_fixtures()
     yield from chat_fixtures()
+    yield from chat_peer_fixtures()
     yield from generated_fixtures(nightly)

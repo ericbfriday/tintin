@@ -406,6 +406,8 @@ def execute(case, binary, *, sanitized=False):
                     str(child.fileno()), *argv]
             env["PATH"] = os.defpath + ":/usr/sbin:/sbin"
         out.ids = {"argv": argv, "environment": env, "host": host}
+        if case.get("chat_ping"):
+            out.ids["start_us"] = time.time_ns() // 1000
         if case.get("mssp"):
             out.ids["start_second"] = int(time.time())
         process = subprocess.Popen(argv, cwd=work, env=env, **io,
@@ -456,6 +458,8 @@ def execute(case, binary, *, sanitized=False):
                         driver.pump(0)
                 except (DriverError, OSError, TimeoutError):
                     pass
+        if case.get("chat_ping"):
+            out.ids["end_us"] = time.time_ns() // 1000
         if case.get("mssp"):
             out.ids["end_second"] = int(time.time())
         if tty_before is not None:
