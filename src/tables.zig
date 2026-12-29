@@ -10225,11 +10225,13 @@ pub export var port_table: [16]struct_port_type = [16]struct_port_type{
         .desc = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))),
     },
 };
-pub export var rank_table: [2]struct_rank_type = [2]struct_rank_type{
+// The port commands index this table by PORT_RANK_* (SCOUT is 2).
+pub export var rank_table: [3]struct_rank_type = [3]struct_rank_type{
     struct_rank_type{
         .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SPY"))))))),
         .flags = 0,
     },
+    struct_rank_type{ .name = @constCast("DIPLOMAT"), .flags = 0 },
     struct_rank_type{
         .name = @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("SCOUT"))))))),
         .flags = @as(c_int, 1) << @intCast(@as(c_int, 0)),

@@ -8612,86 +8612,31 @@ pub export fn process_sb_ttype_is(arg_ses: [*c]struct_session, arg_buddy: [*c]st
     }
     return i + @as(c_int, 1);
 }
-pub export fn process_sb_naws(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var buddy = arg_buddy;
-    _ = &buddy;
-    var src = arg_src;
-    _ = &src;
-    var srclen = arg_srclen;
-    _ = &srclen;
-    var i: c_int = undefined;
-    _ = &i;
-    var j: c_int = undefined;
-    _ = &j;
-    buddy.*.cols = blk: {
-        const tmp = @as(c_int, 0);
-        buddy.*.rows = tmp;
-        break :blk tmp;
-    };
-    if (scan_sb(ses, buddy, src, srclen) > srclen) {
-        return srclen + @as(c_int, 1);
-    }
-    {
-        i = 3;
-        j = 0;
-        i += 1;
-        while ((i < srclen) and (j < @as(c_int, 4))) : (j += 1) {
-            while (true) {
-                switch (j) {
-                    @as(c_int, 0) => {
-                        buddy.*.cols += if (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == IAC) @as(c_int, src[
-                            @bitCast(@as(isize, @intCast(blk: {
-                                const ref = &i;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            })))
-                        ]) * @as(c_int, 256) else @as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) * @as(c_int, 256);
-                        break;
-                    },
-                    @as(c_int, 1) => {
-                        buddy.*.cols += if (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == IAC) @as(c_int, src[
-                            @bitCast(@as(isize, @intCast(blk: {
-                                const ref = &i;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            })))
-                        ]) else @as(c_int, src[@bitCast(@as(isize, @intCast(i)))]);
-                        break;
-                    },
-                    @as(c_int, 2) => {
-                        buddy.*.rows += if (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == IAC) @as(c_int, src[
-                            @bitCast(@as(isize, @intCast(blk: {
-                                const ref = &i;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            })))
-                        ]) * @as(c_int, 256) else @as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) * @as(c_int, 256);
-                        break;
-                    },
-                    @as(c_int, 3) => {
-                        buddy.*.rows += if (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == IAC) @as(c_int, src[
-                            @bitCast(@as(isize, @intCast(blk: {
-                                const ref = &i;
-                                const tmp = ref.*;
-                                ref.* += 1;
-                                break :blk tmp;
-                            })))
-                        ]) else @as(c_int, src[@bitCast(@as(isize, @intCast(i)))]);
-                        break;
-                    },
-                    else => {},
+pub export fn process_sb_naws(ses: [*c]struct_session, buddy: [*c]struct_port_data, src: [*c]u8, srclen: c_int) c_int {
+    // Count decoded octets, not wire bytes. An escaped IAC followed by
+    // a dimension byte of 0xf0 is data, not the end of the subnegotiation.
+    var dimensions: [4]u8 = undefined;
+    var count: usize = 0;
+    var i: usize = 3;
+    while (i < srclen) : (i += 1) {
+        if (src[i] == IAC) {
+            i += 1;
+            if (i >= srclen) break;
+            if (src[i] == SE) {
+                if (count == dimensions.len) {
+                    buddy.*.cols = @as(c_int, dimensions[0]) * 256 + dimensions[1];
+                    buddy.*.rows = @as(c_int, dimensions[2]) * 256 + dimensions[3];
+                    server_telopt_debug(ses, @constCast("INFO IAC SB NAWS RCVD ROWS %d COLS %d"), buddy.*.rows, buddy.*.cols);
                 }
-                break;
+                return @intCast(i + 1);
             }
+            if (src[i] != IAC) count = dimensions.len + 1;
         }
+        if (count < dimensions.len) dimensions[count] = src[i];
+        count += 1;
     }
-    server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO IAC SB NAWS RCVD ROWS %d COLS %d"))))))), buddy.*.rows, buddy.*.cols);
-    return skip_sb(ses, buddy, src, srclen);
+    // The caller retains incomplete frames for the next socket read.
+    return srclen + 1;
 }
 pub export fn process_will_new_environ(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
     var ses = arg_ses;

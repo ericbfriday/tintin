@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from cases import all_cases, fixture, generated_case, negotiation_cases, script_fixture, steps_for_ready
 from driver import DriverError, Observation, execute, fixture_bytes, safe_path, snapshot
-from run import Binary, classify, normalized, read_binary, shrink, violations
+from run import Binary, capability, classify, normalized, read_binary, shrink, violations
 
 
 class RunnerTests(unittest.TestCase):
@@ -179,6 +179,62 @@ print('PARITY_DONE')
         self.assertIn("terminal input differs from PTY schedule", errors)
         self.assertIn("incomplete PTY schedule", errors)
         self.assertIn("incorrect file bytes: work/events", errors)
+
+    def test_port_cases_are_gated_and_replayable(self):
+        cases = [case for case in all_cases() if case["suite"] == "port"]
+        self.assertEqual(len({case["id"] for case in cases}), 47)
+        self.assertEqual(cases, json.loads(json.dumps(cases)))
+        self.assertEqual(cases, [case for case in all_cases(True) if case["suite"] == "port"])
+        for case in cases:
+            with self.subTest(case=case["id"]):
+                self.assertNotIn("audit_only", case)
+                self.assertEqual(case["driver"], "port")
+                self.assertTrue(case["covers"])
+                self.assertTrue(case["steps"])
+                self.assertIn("server-to-client", case)
+                self.assertTrue(case["exact_files"])
+        # No fallback to a host listener if network isolation is unavailable.
+        with patch("run.sys.platform", "darwin"):
+            self.assertIn("network namespaces", capability(cases[0]))
+        with patch("run.sys.platform", "linux"), patch("run.subprocess.run", side_effect=FileNotFoundError()):
+            self.assertIn("isolated loopback unavailable", capability(cases[0]))
+
+    def test_port_rejects_shared_wire_and_schedule_errors(self):
+        case = next(case for case in all_cases() if case["id"] == "port-split-utf8")
+        run = Observation(returncode=0, trace=case["steps"].copy(), files={"work/case.tin": case["script"].encode()})
+        run.streams["stdout"] = "\n".join(case["expect"]).encode()
+        run.streams["server-to-client"] = fixture_bytes(case["server-to-client"])
+        run.streams["client-to-server"] = "a猫!\n".encode()
+        self.assertEqual(violations(case, run), [])
+        run.streams["client-to-server"] = "a�!\n".encode()
+        run.streams["server-to-client"] = run.streams["server-to-client"][:-4]
+        run.trace.pop()
+        errors = violations(case, run)
+        self.assertIn("peer bytes differ from port schedule", errors)
+        self.assertIn("incomplete port schedule", errors)
+        self.assertTrue(any("port reply differs" in error for error in errors))
+        result = classify(case, {side: [run] for side in ("reference", "candidate")},
+                          {side: [errors] for side in ("reference", "candidate")})
+        self.assertEqual(result["status"], "mismatch")
+        self.assertEqual(result["differences"], [])
+
+    def test_mssp_normalizes_only_valid_creation_time(self):
+        case = next(case for case in all_cases() if case["id"] == "port-mssp")
+        run = Observation(returncode=0, trace=case["steps"], files={"work/case.tin": case["script"].encode()},
+                          ids={"start_second": 1000, "end_second": 1001})
+        run.streams["stdout"] = "\n".join(case["expect"]).encode()
+        run.streams["client-to-server"] = b"\xff\xfdF"
+        expected = fixture_bytes(case["server-to-client"])
+        for stamp in (b"1000", b"1001", b"999", b"1002", b"@UPTIME@", b"0", b""):
+            with self.subTest(stamp=stamp):
+                wire = expected.replace(b"@UPTIME@", stamp)
+                run.streams["server-to-client"] = wire
+                valid = stamp in (b"1000", b"1001")
+                self.assertEqual(normalized(case, run)["server-to-client"], expected if valid else wire)
+                self.assertEqual(violations(case, run) == [], valid)
+                self.assertEqual(run.streams["server-to-client"], wire)
+        run.streams["server-to-client"] = expected.replace(b"@UPTIME@", b"1000").replace(b"4050", b"4051")
+        self.assertTrue(violations(case, run))
 
     def test_help_topic_selection_and_wrong_article(self):
         cases = [case for case in all_cases() if case["suite"] == "help"]

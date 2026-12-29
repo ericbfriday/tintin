@@ -15,6 +15,7 @@ import socket
 import stat
 import struct
 import subprocess
+import sys
 import tempfile
 import termios
 import time
@@ -309,7 +310,8 @@ def run_steps(case, driver, process, tty, peer):
             stream, token = operand
             consumed[stream] = driver.until(stream, bytes.fromhex(token), process, consumed.get(stream, 0))
         elif action == "send":
-            driver.write(peer.fileno(), "server-to-client", bytes.fromhex(operand))
+            stream = "client-to-server" if case["driver"] == "port" else "server-to-client"
+            driver.write(peer.fileno(), stream, bytes.fromhex(operand))
         elif action == "eof":
             peer.shutdown(socket.SHUT_WR)
         elif action == "type":
@@ -397,7 +399,15 @@ def execute(case, binary, *, sanitized=False):
         if kind == "chat":
             argv = ["unshare", "-Urn", "sh", str(Path(__file__).with_name("chat_pair.sh")), str(binary)]
             env["PATH"] = os.defpath + ":/usr/sbin:/sbin"
+        if kind == "port":
+            channel, child = map(stack.enter_context, socket.socketpair())
+            io["pass_fds"] = (child.fileno(),)
+            argv = ["unshare", "-Urn", sys.executable, "-I", str(Path(__file__).with_name("port_client.py")),
+                    str(child.fileno()), *argv]
+            env["PATH"] = os.defpath + ":/usr/sbin:/sbin"
         out.ids = {"argv": argv, "environment": env, "host": host}
+        if case.get("mssp"):
+            out.ids["start_second"] = int(time.time())
         process = subprocess.Popen(argv, cwd=work, env=env, **io,
                                    preexec_fn=lambda: child_setup(slave, sanitized))
         try:
@@ -411,6 +421,19 @@ def execute(case, binary, *, sanitized=False):
                 if case.get("second_session"):
                     out.streams["second-to-server"] = bytearray()
                     stack.enter_context(driver.accept(listener, process, "second-to-server"))
+            if kind == "port":
+                child.close()
+                channel.settimeout(driver.remaining())
+                _, fds, _, _ = socket.recv_fds(channel, 1, 1)
+                if not fds:
+                    raise DriverError("isolated peer socket unavailable")
+                peer = stack.enter_context(socket.socket(fileno=fds[0]))
+                driver.until("stdout", b"PORT_READY", process, 0)
+                peer.settimeout(driver.remaining())
+                peer.connect(("127.0.0.1", 4050))
+                peer.setblocking(False)
+                peer.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                selector.register(peer, selectors.EVENT_READ, "server-to-client")
             run_steps(case, driver, process, tty, peer)
             driver.drain(process)
         except TimeoutError as exc:
@@ -433,6 +456,8 @@ def execute(case, binary, *, sanitized=False):
                         driver.pump(0)
                 except (DriverError, OSError, TimeoutError):
                     pass
+        if case.get("mssp"):
+            out.ids["end_second"] = int(time.time())
         if tty_before is not None:
             out.checkpoints["termios_restored"] = tty_before == termios.tcgetattr(slave)
         if kind == "tcp":

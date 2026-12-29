@@ -7869,11 +7869,8 @@ pub export fn msdp_command_reset(arg_ses: [*c]struct_session, arg_buddy: [*c]str
     if (!((msdp_table[@bitCast(@as(isize, @intCast(index_1)))].flags & (@as(c_int, 1) << @intCast(@as(c_int, 1)))) != 0)) {
         return;
     }
-    flag = blk: {
-        const ref = &msdp_table[@bitCast(@as(isize, @intCast(index_1)))].flags;
-        ref.* &= ~(@as(c_int, 1) << @intCast(@as(c_int, 1)));
-        break :blk ref.*;
-    };
+    // RESET affects this peer's subscriptions. Keep the shared list definition.
+    flag = msdp_table[@intCast(index_1)].flags & ~MSDP_FLAG_LIST;
     {
         index_1 = 0;
         while (index_1 < gtd.*.msdp_table_size) : (index_1 += 1) {
@@ -8294,6 +8291,10 @@ pub export fn msdp2gmcp(arg_src: [*c]u8, arg_srclen: c_int, arg_out: [*c]u8) c_i
             break;
         }
         i += 1;
+    }
+    if (last == MSDP_VAL or last == MSDP_VAR) {
+        pto[0] = '"';
+        pto += 1;
     }
     pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(pto, "}%c%c", IAC, SE)))));
     return @truncate(@divExact(@as(c_long, @bitCast(@intFromPtr(pto) -% @intFromPtr(out))), @sizeOf(u8)));

@@ -8178,7 +8178,7 @@ pub export fn port_rank(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: 
             break :blk tmp;
         }))) != @as(?*anyopaque, null)) {
             buddy.*.rank = rank;
-            port_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("YOU SET %s'S RANK TO '%s'"))))))), .{buddy.*.name, rank_table[@bitCast(@as(isize, @intCast(buddy.*.rank)))]});
+            port_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("YOU SET %s'S RANK TO '%s'"))))))), .{buddy.*.name, rank_table[@intCast(buddy.*.rank)].name});
         } else {
             port_printf(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("YOU ARE NOT CONNECTED TO ANYONE NAMED '%s'."))))))), .{arg1});
         }

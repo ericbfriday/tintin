@@ -1,16 +1,74 @@
 # Behavioral parity execution report
 
-**2026-12-27 · Linux x86_64 · All 429 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-28 · Linux x86_64 · All 476 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Port server coverage
+
+The [port suite](../../tests/parity/README.md#compare-the-port-server)
+adds 47 gate and nightly cases. They cover 72 previously untested inventory
+entries. Of 1,038 entries, 908 now have partial coverage and 130 remain
+untested. All 15 port commands, 19 served Telnet handlers and 25 MSDP
+table entries have direct observations. For configurable MSDP variables
+the check covers discovery by name. Multiple simultaneous peers, updates
+during a session and further compression transitions still need cases.
+The largest gaps are 49 events, 26 chat operations and 19 commands.
+
+The tests run each server and its peer in a fresh Linux network namespace.
+They compare the complete byte streams in both directions and verify
+event arguments, ordering and shutdown. Receipt acknowledgments separate
+UTF-8 and Telnet fragments across reads. Cases with malformed UTF-8
+require the original bytes and the next valid message to survive.
+The MSSP start timestamp is checked against the local process lifetime
+before normalization.
+
+Two differences surfaced against pinned C. The [window-size parser](../../src/telopt_server.zig#L8615)
+read the wrong octets and failed to advance across both dimensions.
+It now decodes four octets, recognizes doubled IAC bytes and waits for a
+complete frame before updating the peer. [Port output](../../src/variadics.zig#L367)
+also preserves the prefix and event for an empty line.
+
+Five additional Linux cases use independent checks in the maintained
+suite. They exercise paths where the pinned C behavior is unreliable.
+
+- The [rank table](../../src/tables.zig#L10228) now has a slot for each
+  rank ID, including SCOUT at index 2. Named rank changes print the
+  rank's name instead of passing a structure to the formatter.
+- [GMCP encoding](../../src/msdp.zig#L8090) closes the last scalar string
+  before closing the JSON object. [MSDP RESET](../../src/msdp.zig#L7860)
+  keeps shared list definitions intact so subscriptions can be listed again.
+- Two window-size cases check recovery after a short frame and an escaped
+  IAC followed by a data byte equal to the Telnet end marker.
+
+Local Linux x86_64 Debug comparisons used C at `f640973` and Python
+3.14.10 with two strict repetitions per side.
+
+| Comparison | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| Port, C self | 47 | 0 | 0 |
+| Port, Zig 0.16.0 self | 47 | 0 | 0 |
+| Port, C vs Zig 0.16.0 | 47 | 0 | 0 |
+| Port, C vs Zig 0.17.1 | 47 | 0 | 0 |
+| Port, ASan/UBSan C vs Zig 0.17.1 | 47 | 0 | 0 |
+| PR gate, C vs Zig 0.16.0 | 476 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 | 476 | 0 | 0 |
+| Nightly, Zig 0.17.1 self | 623 | 0 | 0 |
+| Nightly, C vs Zig 0.17.1 | 616 | 5 | 2 |
+
+The seven nightly failures match the [known upstream cases](#triage).
+All 54 maintained regressions passed on each Zig version. The 49 Python
+runner tests and the Zig 0.17.1 migration checks passed. Replaying saved
+cases for MSSP, split UTF-8, escaped window dimensions, MSDP subscriptions,
+a UTF-8 surrogate, MCCP3 and disconnect also passed.
 
 ## Mapper and display coverage
 
 The [mapper and display suites](../../tests/parity/README.md#compare-mapper-and-display-behavior)
 add 50 cases to the gate and nightly runs. They cover 115 previously
-untested inventory entries. Of 1,038 entries, 836 now have partial coverage
-and 202 remain untested. All mapper, screen and buffer operations have at
-least one direct observation. The largest remaining gaps are 58 events,
+untested inventory entries. At that point, 836 of 1,038 entries had partial coverage
+and 202 remained untested. All mapper, screen and buffer operations have at
+least one direct observation. The largest gaps then were 58 events,
 26 chat operations and 25 MSDP entries.
 
 The comparisons exposed a Zig 0.16.0 rendering difference. A color reset

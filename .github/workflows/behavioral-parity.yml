@@ -33,7 +33,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libpcre2-dev zlib1g-dev libzstd-dev libgnutls28-dev
+          sudo apt-get install -y libpcre2-dev zlib1g-dev libzstd-dev libgnutls28-dev iproute2
           python3 -m pip install pyte==0.8.2
       - name: Build and test maintained client
         run: |
@@ -43,7 +43,7 @@ jobs:
           zig build -j4
           zig build test -j4
           python3 -m unittest discover -s tests/parity -v
-          for suite in encoding scripts commands help telnet mapper display; do
+          for suite in encoding scripts commands help telnet mapper display port; do
             python3 tests/parity/run.py --suite "$suite" --strict --repeat 2 --zig-optimization Debug \
               --reference zig-out/bin/tt++ --candidate zig-out/bin/tt++ --artifacts "evidence/$suite"
           done

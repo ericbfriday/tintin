@@ -13,6 +13,7 @@ import zlib
 from cases import (DONE, TESTS, all_cases, fixture, negotiation_cases, script_fixture,
                    steps_for_ready, wire_fixture)
 from display_cases import terminal_report
+from port_cases import port_regressions
 from run import read_binary, run_case
 
 SEVEN = {
@@ -54,6 +55,7 @@ def encoding_regressions():
 
 def regressions():
     yield from encoding_regressions()
+    yield from port_regressions()
     # An unavailable dimension must not replace a valid cell size. Follow it
     # with a valid change to check that subsequent reports still take effect.
     yield terminal_report("invalid-cell-size",

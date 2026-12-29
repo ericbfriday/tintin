@@ -18,7 +18,7 @@ from cases import all_cases, generated_case, simpler
 from driver import MARKER, execute, fixture_bytes, json_bytes, safe_path
 
 SUITES = ("all", "core", "commands", "scripts", "files", "network", "chat", "terminal", "generated",
-          "encoding", "help", "telnet", "mapper", "display")
+          "encoding", "help", "telnet", "mapper", "display", "port")
 PASS = ("pass", "approved divergence")
 RESULT_VERSION = 1
 
@@ -29,9 +29,9 @@ def capability(case):
             from compression import zstd
         except ImportError:
             return "MCCP4 decoding requires Python 3.14 with compression.zstd"
-    if case["driver"] == "chat":
+    if case["driver"] in ("chat", "port"):
         if sys.platform != "linux":
-            return "chat scenarios require Linux user and network namespaces"
+            return f"{case['driver']} scenarios require Linux user and network namespaces"
         try:
             probe = subprocess.run(["unshare", "-Urn", "ip", "link", "set", "lo", "up"],
                                    capture_output=True, timeout=3)
@@ -50,8 +50,21 @@ def capability(case):
     return None
 
 
+def port_output(case, outcome):
+    data = bytes(outcome.streams["server-to-client"])
+    if case.get("mssp"):
+        # The server publishes its actual start second. Mask only that value,
+        # and only when it falls within this process's recorded lifetime.
+        match = re.search(rb"\x01UPTIME\x02([1-9][0-9]{0,10})\x01PORT\x02", data)
+        if match and outcome.ids.get("start_second", 0) <= int(match[1]) <= outcome.ids.get("end_second", 0):
+            data = data[:match.start(1)] + b"@UPTIME@" + data[match.end(1):]
+    return data
+
+
 def normalized(case, outcome):
     views = outcome.views()
+    if case["driver"] == "port":
+        views["server-to-client"] = port_output(case, outcome)
     if case["driver"] == "chat":
         # Keep raw per-client logs. Only these two rate fields vary with elapsed time.
         for key in ("stdout", "tree/work/sender/stdout", "tree/work/receiver/stdout"):
@@ -154,6 +167,19 @@ def violations(case, outcome):
                  else "truncated" if "decoded" in sent else "absent")
         if state != case.get("stream_state", "complete"):
             errors.append(f"unexpected compression fixture state: {state}")
+    if case["driver"] == "port":
+        sent = b"".join(bytes.fromhex(data) for action, data in case["steps"] if action == "send")
+        if outcome.streams["client-to-server"] != sent:
+            errors.append("peer bytes differ from port schedule")
+        if outcome.trace != case["steps"]:
+            errors.append("incomplete port schedule")
+        expected = fixture_bytes(case["server-to-client"])
+        observed = port_output(case, outcome)
+        if case.get("mssp") and observed == outcome.streams["server-to-client"]:
+            errors.append("missing or invalid MSSP start second")
+        for delta in differences({"reply": expected}, {"reply": observed}):
+            errors.append(f"port reply differs at byte {delta['offset']}: "
+                          f"expected {delta['reference_context_hex']}, got {delta['candidate_context_hex']}")
     if case["driver"] == "tcp":
         for name in ("client-to-server", "second-to-server"):
             if name in outcome.streams and not outcome.streams[name]:

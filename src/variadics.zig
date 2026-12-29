@@ -373,7 +373,8 @@ pub fn port_printf(arg0: anytype, format: [*c]const u8, args: anytype) void {
     var buf: [missing.BUFFER_SIZE / 2]u8 = undefined;
     const max_len: usize = buf.len - h.strlen(ses.*.port.*.prefix) - 5;
     const len = @call(.auto, snprintf, .{ &buf[0], max_len, format } ++ promoteTuple(args));
-    if (len <= 0) {
+    // An empty line still emits the port prefix and PORT MESSAGE event.
+    if (len < 0) {
         return;
     }
 

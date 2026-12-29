@@ -9,6 +9,7 @@ from case_helpers import DONE, fixture, script_fixture, steps_for_ready
 from command_cases import command_fixtures
 from display_cases import display_fixtures
 from mapper_cases import mapper_fixtures
+from port_cases import port_fixtures
 
 TESTS = Path(__file__).resolve().parents[1]
 MODEL_VERSION = 2
@@ -1313,6 +1314,7 @@ def all_cases(nightly=False):
     yield from command_fixtures()
     yield from display_fixtures()
     yield from mapper_fixtures()
+    yield from port_fixtures()
     yield from legacy_fixtures()
     yield from script_fixtures()
     yield from script_edges()

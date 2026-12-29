@@ -61,7 +61,7 @@ Each program declares its exact stdout, including diagnostics, control bytes, li
 
 ## Reproduce locally
 
-Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The two chat cases and the Linux interactive migration checks require iproute2, util-linux and working unprivileged user and network namespaces. The interactive checks also use pidfds. The parity commands below use Zig 0.16 optimization names. The migration runner accepts both 0.16.x and 0.17.x.
+Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The chat and port suites and the Linux interactive migration checks require iproute2, util-linux and working unprivileged user and network namespaces. The interactive checks also use pidfds. The parity commands below use Zig 0.16 optimization names. The migration runner accepts both 0.16.x and 0.17.x.
 
 From the repository root, with a fresh output directory and the correct Zig on PATH, run
 
@@ -122,6 +122,38 @@ The inventory rejects unknown keys. A link indicates partial coverage of the
 named behavior. To isolate a failure, add `--case scan-csv-invalid`,
 `--case line-msdp` or another case ID. All command cases run in the gate
 and nightly selections.
+
+## Compare the port server
+
+On Linux, run the 47 port cases after the local setup. They are part of
+the PR gate, the nightly corpus and the maintained client push checks.
+
+```bash
+python3 tests/parity/run.py --suite port --strict --repeat 2 --require-pin \
+  --reference "$ref" --candidate "$zig" --artifacts "$out/port"
+```
+
+Each attempt starts TinTin++ in a fresh user and network namespace with
+only loopback enabled. The launcher passes a socket from that namespace
+to the driver. After a readiness marker, the driver connects to the
+isolated listener on port 4050. Port 4051 is unused for the refused-call
+case. The driver records both directions and checks the scheduled input,
+complete server reply, event order, disconnect and shutdown.
+
+- 21 peer cases cover port commands, lifecycle events, line endings,
+  ANSI stripping and byte preservation. The malformed UTF-8 cases require
+  the original bytes, a following wide character and the next line.
+  Four cases wait for a receipt acknowledgment before sending each next
+  fragment of a character, negotiation or subnegotiation.
+- 13 Telnet cases check terminal type, environment, window dimensions,
+  charset, control commands, compression and server status. The MSSP
+  start second must fall within the recorded process lifetime. Only that
+  value is normalized. The raw reply remains available in the artifacts.
+- 13 MSDP and GMCP cases check capability lists, requested values,
+  subscriptions, resets, duplicate or unknown fields and array encoding.
+  The driver waits for each full subscription reply before sending the
+  next command. Configurable variable names are checked through discovery.
+  Their side effects need separate tests.
 
 ## Compare mapper and display behavior
 
@@ -196,14 +228,14 @@ in stream order. Screen snapshots end at the last matched terminal checkpoint.
 
 The [maintained-client suite](#maintained-client-recovery-regressions) separately
 checks corrected encoding behavior where the C client is an unreliable oracle.
-Push CI runs the default encoding, scripts, commands, mapper, display, help
-and telnet suites against the maintained binary on each supported Zig version. PR and nightly jobs compare
-those cases against C.
+Push CI runs the default encoding, scripts, commands, mapper, display, port,
+help and telnet suites against the maintained binary on each supported Zig
+version. PR and nightly jobs compare those cases against C.
 
 ## Selection and evidence
 
-- The default runs the fixed corpus including audit cases. The Linux PR gate includes PTY editing and resize, chat transfer and chat cancellation. `--gate` excludes the seven upstream failures listed in the run manifest and summary. PR CI runs their Zig regression properties separately. Scheduled and manual workflows run the full strict corpus, which currently fails release qualification.
-- Select `--suite encoding`, `scripts`, `commands`, `mapper`, `display`, `help`, `telnet`, `core`, `files`, `network`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
+- The default runs the fixed corpus including audit cases. The Linux PR gate includes PTY editing and resize, chat transfer, chat cancellation and port server sessions. `--gate` excludes the seven upstream failures listed in the run manifest and summary. PR CI runs their Zig regression properties separately. Scheduled and manual workflows run the full strict corpus, which currently fails release qualification.
+- Select `--suite encoding`, `scripts`, `commands`, `mapper`, `display`, `help`, `telnet`, `core`, `files`, `network`, `port`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
 - `run.json` identifies binaries, dependencies, host, checkout inputs and harness hashes. C provenance is checked against its binary hash and `--require-pin` requires the pinned source identity. The Zig optimization label is supplied by the caller. The checkout hashes describe local sources at run time and cannot authenticate an arbitrary external executable.
 - Each case contains the materialized `fixture.json`, a shell-quoted `replay.txt`, `result.json` with assertions, raw and normalized first differences and self-differences, and separate per-side attempts. Inspect `execution.json` for the actual environment, steps, paths, port and elapsed time. Each attempt keeps raw and normalized streams, file contents and modes, process status, protocol and screen observations. PTYs merge stdout and stderr. Chat records each client's separate logs and statuses plus the received file. Its combined output is in receiver then sender order, independent of scheduling.
 - Replay a trusted local artifact with `bash "$out/differential/CASE/replay.txt"` once. Output goes to a new nested directory. For another destination or a downloaded artifact, pass `--replay /path/to/fixture.json` with local binary paths and a fresh `--artifacts`. Replays use the saved script, model and schedule. The original binary hashes are in the parent manifest. Use the same revisions. Inputs are executable TinTin programs. Never run untrusted fixtures or replay commands.
@@ -211,9 +243,9 @@ those cases against C.
 
 ## Boundaries and interpretation
 
-Each attempt gets a fresh HOME and working tree, C locale, UTC, xterm and 24 × 80 initial dimensions. Startup uses `-G -T` to suppress the random advertisement and title. Bytes, order, diagnostics, CR and ANSI are significant. Normalization covers assigned ports in specific connection messages, an unchanged materialized input script and the numeric rate fields in chat completion messages. Compressed input is a fixed fixture. The decoder also retains negotiation, decoded content, end state and trailing bytes. TCP writes can coalesce. A write partition is not a claim about exact parser reads.
+Each attempt gets a fresh HOME and working tree, C locale, UTC, xterm and 24 × 80 initial dimensions. Startup uses `-G -T` to suppress the random advertisement and title. Bytes, order, diagnostics, CR and ANSI are significant. Normalization covers assigned ports in specific connection messages, an unchanged materialized input script, the numeric rate fields in chat completion messages and the validated MSSP start second. Compressed input is a fixed fixture. The decoder also retains negotiation, decoded content, end state and trailing bytes. TCP writes can coalesce. A write partition is not a claim about exact parser reads.
 
-The runner uses a process group, six-second default deadline with a 15-second ceiling, eight CPU seconds, 4 MiB combined streams, 4 MiB file snapshot, 128 entries, 4 MiB decoded payload and 4,096 Telnet transitions. Linux ordinary builds have a 1 GiB address-space limit. ASan reserves a large virtual region and Darwin has no equivalent enforced cap here. The chat driver uses a network namespace because the clients bind wildcard addresses. On macOS and on Linux hosts without working unprivileged namespaces, the runner reports both chat cases as unsupported and strict runs fail. Other network cases use local loopback listeners. Temporary directories and limits are not a sandbox for arbitrary programs.
+The runner uses a process group, six-second default deadline with a 15-second ceiling, eight CPU seconds, 4 MiB combined streams, 4 MiB file snapshot, 128 entries, 4 MiB decoded payload and 4,096 Telnet transitions. Linux ordinary builds have a 1 GiB address-space limit. ASan reserves a large virtual region and Darwin has no equivalent enforced cap here. The chat and port drivers use a network namespace because the clients bind wildcard addresses. On macOS and on Linux hosts without working unprivileged namespaces, the runner reports chat and port cases as unsupported and strict runs fail. Other network cases use local loopback listeners. Temporary directories and limits are not a sandbox for arbitrary programs.
 
 Use `TT_BIN=/absolute/path/to/tt++` to run the existing shell and Python regressions separately. Those tests assert Zig-specific fixes, so C can fail. The aggregate migration validation should run with TT_BIN unset to validate its own build.
 
@@ -234,6 +266,13 @@ Two more cases exercise WILL and DO for options 31, 63, 95, 127, 159, 191,
 The PTY case `terminal-invalid-cell-size` requires pyte. A report with
 zero height or width must preserve the last valid pair. A later valid
 report must update the conversion from pixels to rows and columns.
+
+Five port regressions require the same Linux isolation as the port suite.
+They check the SCOUT rank and its displayed name, a scalar GMCP reply,
+listing subscriptions after RESET, a short window-size frame followed by
+a valid one, and an escaped IAC adjacent to a byte equal to SE. These
+checks use independent expectations because the pinned client mishandles
+those inputs.
 
 The driver uses disposable files, limits each process to at most 15 seconds,
 and binds test-owned loopback listeners. Separate-tail schedules wait for a
