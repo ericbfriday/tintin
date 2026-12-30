@@ -74,8 +74,25 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libpcre2-dev zlib1g-dev libzstd-dev libgnutls28-dev iproute2
+          python3 -m pip install pyte==0.8.2
       - name: Validate migration with Zig 0.17
         run: tests/validate_migration.sh -j4
+      - name: Compare Zig 0.17 display and numeric output across optimization modes
+        run: |
+          zig build -j4 -Doptimize=ReleaseFast --prefix zig-out/fast
+          compare=(python3 tests/parity/run.py --strict --repeat 2 --zig-optimization ReleaseFast
+            --reference zig-out/bin/tt++ --candidate zig-out/fast/bin/tt++)
+          "${compare[@]}" --suite display --artifacts evidence/display-fast
+          "${compare[@]}" --case script-math-format --case config-connect-retry --case config-packet-patch \
+            --artifacts evidence/numbers-fast
+      - name: Retain optimization differences
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zig-compatibility-fast
+          path: evidence/
+          if-no-files-found: ignore
+          retention-days: 14
 
   compare:
     if: github.event_name != 'push'

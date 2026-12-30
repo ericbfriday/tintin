@@ -1,18 +1,75 @@
 # Behavioral parity execution report
 
-**2026-12-29 · Linux x86_64 · All 567 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-29 · Linux x86_64 · All 603 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Map input and drawing coverage
+
+The [display suite](../../tests/parity/README.md#compare-mapper-and-display-behavior)
+adds 36 cases, including 13 interactive VT map scenarios. All ten draw
+operations now have a direct check. The path walk case also verifies that
+`END OF PATH` fires on the last forward step before walking back.
+The inventory now lists 977 of 1,038 entries with partial coverage.
+The 61 gaps include 28 events and 18 commands. The pinned mouse handler
+dispatches `MAP MOUSE LOCATION`. The separately listed `MAP LOCATION`
+event remains untested.
+
+The tests exposed three differences.
+
+- The rain renderer indexed the address of the list pointer. Drawing even
+  one frame could terminate Zig. It now reads the live column list after
+  any insertion and advances by one complete UTF-8 symbol at a time.
+  Five additional maintained regressions check malformed legends.
+- Random colors depended on the order in which the C compiler evaluated
+  the three channel arguments. The Linux implementation follows the GCC
+  reference order. A separate comparison across 40 combinations of seeds,
+  dimensions, legends and settings matched both Debug clients, Zig 0.17.1
+  ReleaseFast and the sanitized and ordinary C builds.
+- On Linux x86_64, Zig 0.17.1 ReleaseFast could format nonzero coordinates
+  and direction codes as zero. The same bug turned decimal values into
+  zero or `nan` with `#format`. The LLVM backend passed a pointer for a
+  variadic long double. The formatting helper now places the value in
+  the stack slot required by the platform ABI. The Zig 0.17 compatibility
+  job compares Debug and ReleaseFast screen, map, script and configuration
+  output.
+
+The comparisons used C at `f640973`, Python 3.14.10 and pyte 0.8.2
+on Linux x86_64. Strict parity runs each side twice.
+
+| Comparison | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C vs Zig 0.16.0 Debug | 603 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 Debug | 603 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 ReleaseFast | 603 | 0 | 0 |
+| Nightly, Zig 0.17.1 Debug self | 750 | 0 | 0 |
+| Nightly, C vs Zig 0.17.1 Debug | 743 | 5 | 2 |
+| Display, ASan/UBSan C vs Zig 0.17.1 Debug | 65 | 0 | 0 |
+| Display, C vs Zig 0.17.1 ReleaseSafe | 65 | 0 | 0 |
+| Display, C vs Zig 0.16.0 ReleaseFast | 65 | 0 | 0 |
+| Display, Zig 0.17.1 Debug vs ReleaseFast | 65 | 0 | 0 |
+
+Zig passed the independent assertions in both runs of all 750 cases.
+The five mismatches and two crashes were the [known C failures](#triage).
+In one earlier run the reference timed out waiting for a signal callback.
+All 20 additional runs of `terminal-sigusr` passed on each side.
+
+All 89 maintained regressions passed on both Debug builds and on Zig
+0.17.1 ReleaseSafe. The 59 Python runner tests, 28 Zig tests per version,
+17 saved replays and Zig 0.17.1 migration checks passed. A separate
+comparison covered 192 decimal expressions with varying precision,
+field widths and metric suffixes. These results cover Linux PTYs.
+The Clang color order and macOS behavior still need verification.
 
 ## Keyboard and terminal coverage
 
 The [terminal suite](../../tests/parity/README.md#compare-terminal-editing)
 adds 46 comparisons. All 41 cursor operations now have at least one
 observation. Seven previously untested events cover editor completion,
-user signals, orientation changes and display updates. The inventory
-now lists 958 of 1,038 entries with partial coverage. The 80 remaining
-gaps include 42 events and 19 commands. Wrapped editing, combinations of
-input modes and testing on physical terminals still need more work.
+user signals, orientation changes and display updates. At that point, 958 of
+1,038 entries had partial coverage and 80 lacked a case. Wrapped editing,
+combinations of input modes and testing on physical terminals still need
+more work.
 
 The new tests reproduced three problems on the previous Zig build.
 

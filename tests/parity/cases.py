@@ -558,17 +558,21 @@ check
 #showme {left[$f]}""",
                          ["pos[1]", "pos[1]", "pos[2]", "pos[3]", "pos[4]", "pos[3]", "left[n;e]"])
     yield script_fixture("script-path-walk", """#event {END OF RUN} {#showme {RUN_DONE}}
+#event {END OF PATH} {#showme {PATH_DONE}}
 #path insert {#showme {F1}} {#showme {B1}}
 #path insert {#showme {F2}} {#showme {B2}}
 #path goto start
 #path walk forwards
+#path walk forwards
+#path walk backwards
 #path walk backwards
 #path run
 #path start
 #path undo
 #path get length n
 #showme {remaining[$n]}""",
-                         ["F1", "B1", "F1", "F2", "RUN_DONE", "B2", "remaining[1]"])
+                         ["F1", "F2", "PATH_DONE", "B2", "B1", "F1", "F2", "RUN_DONE", "B2", "remaining[1]"],
+                         covers=["event:END OF PATH"])
     yield script_fixture("script-path-display", """#path load {n;n;e}
 #path goto 2
 #path map
@@ -727,7 +731,10 @@ later $x
 #math g {11%4}
 #showme {math=$a,$b,$c,$d,$e,$f,$g}
 #format line {%04d|%-6s|%.2f|%%} {$a} {x y} {$e}
-#showme {line=[$line]}""", ["math=14,20,3,2,2.50,8,3", "line=[0014|x y   |2.50|%]"])
+#showme {line=[$line]}
+#format line {%M|%M|%M|%M|%.3f|%9.4f} {15750} {-0.00035} {123} {-2368} {-5.125} {7/8.000}
+#showme {values=[$line]}""", ["math=14,20,3,2,2.50,8,3", "line=[0014|x y   |2.50|%]",
+                              "values=[15.7K|-0.35m| 123 |-2.36K|-5.125|   0.8750]"])
     yield script_fixture("script-log-order", """#alias logit {#line log {state.txt} {%1=$i};#showme {%1=$i}}
 #loop 3 1 i {logit step}""", ["step=3", "step=2", "step=1"],
                          file_bytes={"work/state.txt": "step=3\nstep=2\nstep=1\n"})

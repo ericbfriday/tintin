@@ -8436,7 +8436,8 @@ pub export fn config_connectretry(arg_ses: [*c]struct_session, arg_arg1: [*c]u8,
         }
         gts.*.connect_retry = @bitCast(@as(c_longlong, strtoll(arg2, null, 10) * @as(c_longlong, 1000000)));
     }
-    _ = snprintf(arg2, BUFFER_SIZE, "%.1Lf", @as(c_longdouble, @floatFromInt(gts.*.connect_retry)) / @as(c_longdouble, @floatFromInt(@as(c_int, 1000000))));
+    const seconds = @as(c_longdouble, @floatFromInt(gts.*.connect_retry)) / 1_000_000;
+    _ = @import("variadics.zig").snprintfLongDouble(arg2, BUFFER_SIZE, "%.1Lf", seconds);
     return ses;
 }
 pub export fn config_childlock(arg_ses: [*c]struct_session, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_index_1: c_int) [*c]struct_session {
@@ -8744,7 +8745,8 @@ pub export fn config_packetpatch(arg_ses: [*c]struct_session, arg_arg1: [*c]u8, 
             _ = strcpy(arg2, "AUTO OFF");
         }
     } else {
-        _ = snprintf(arg2, BUFFER_SIZE, "%4.2Lf", @as(c_longdouble, @floatFromInt(ses.*.packet_patch)) / @as(c_longdouble, @floatFromInt(@as(c_int, 1000000))));
+        const seconds = @as(c_longdouble, @floatFromInt(ses.*.packet_patch)) / 1_000_000;
+        _ = @import("variadics.zig").snprintfLongDouble(arg2, BUFFER_SIZE, "%4.2Lf", seconds);
     }
     return ses;
 }

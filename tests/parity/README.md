@@ -212,8 +212,8 @@ both the route and its reverse. The run and travel cases capture the
 actual commands and line endings. The separate `mapper-save-reload` file
 case checks that the world was destroyed before reading the saved rooms.
 
-The 29 display cases check emitted control bytes, drawing, split regions,
-scrollback navigation, search and raw and plain file output. Seven run in
+The 65 display cases check control bytes, drawing, split regions,
+scrollback navigation, search and raw and plain file output. Twenty run in
 a PTY. They deliver terminal reports, mouse gestures and UTF-8 keystrokes
 after a readiness marker and compare the callback logs byte for byte.
 `terminal-combining-keys` checks that a combining mark consumes two UTF-8
@@ -221,8 +221,27 @@ bytes and zero columns, then an emoji consumes four bytes and two columns.
 The runner also checks the input bytes, completed steps and restored
 terminal settings for every PTY case.
 
-Both suites run in the PR gate and nightly comparisons. The inventory
-links each mapper, screen and buffer operation to at least one case.
+The [VT map cases](map_mouse_cases.py) wait for `MAP UPDATED VTMAP` before
+taking a screen snapshot or sending mouse input. They check ASCII, Unicode,
+block, mudfont and plain rendering, all 18 parts of an ASCII room tile,
+empty cells, modifier keys, scrolling and repeated clicks. The held-click
+case starts a timer in the press callback before sending the release.
+The recenter case waits for a second map update and checks that the same
+screen location now reports a different room.
+
+The [drawing cases](display_cases.py) check the control sequences for
+corners, sides, buffer contents and digital rain. A fixed random seed
+makes the rain frames reproducible. Tests compare the emitted glyphs and
+the stored values for each column, including previews, fading, reuse,
+the 400-symbol limit and screen reader mode. The colored rain case
+compares raw ANSI bytes. C leaves function argument evaluation order
+unspecified. Linux follows the GCC reference's right-to-left channel
+order. A Linux reference built with Clang may select different colors.
+
+Both suites run in the PR gate and nightly comparisons. The Zig 0.17
+compatibility job also compares Debug and ReleaseFast display output,
+decimal formatting, metric suffixes, connection retry and packet timing.
+The inventory links each mapper, screen, draw and buffer operation to at least one case.
 These links represent partial coverage of the operation and its arguments.
 
 ## Compare terminal editing
@@ -333,6 +352,11 @@ Two more cases exercise WILL and DO for options 31, 63, 95, 127, 159, 191,
 The PTY case `terminal-invalid-cell-size` requires pyte. A report with
 zero height or width must preserve the last valid pair. A later valid
 report must update the conversion from pixels to rows and columns.
+
+Five digital rain regressions read binary scripts containing a stray
+continuation byte, overlong sequence, surrogate, out-of-range scalar or
+interrupted prefix followed by a valid glyph. Each checks the original
+bytes in both the rendered output and the saved variable after each frame.
 
 Seventeen more PTY regressions exercise the keyboard decoder. Malformed UTF-8
 must preserve each original byte and its character event, then accept a

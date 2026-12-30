@@ -74,6 +74,30 @@ fn FieldCount(comptime T: type) usize {
     return @typeInfo(T).@"struct".field_types.len;
 }
 
+// Zig 0.17 LLVM passes an unnamed f80 as a pointer on Linux x86_64.
+// Naming the final argument makes LLVM emit byval(x86_fp80), placing
+// its 16-byte slot on the stack as required by SysV. Keep the variadic
+// calling convention, including the vector register count in AL.
+const builtin = @import("builtin");
+const named_long_double = builtin.cpu.arch == .x86_64 and builtin.os.tag == .linux and
+    builtin.zig_backend == .stage2_llvm and builtin.zig_version.minor == 17;
+extern "c" fn sprintf(buf: [*c]u8, format: [*c]const u8, ...) c_int;
+
+pub const sprintfLongDouble = if (named_long_double)
+    @as(*const fn ([*c]u8, [*c]const u8, c_longdouble, ...) callconv(.c) c_int, @ptrCast(&sprintf))
+else
+    &sprintf;
+
+pub const sprintfPreciseLongDouble = if (named_long_double)
+    @as(*const fn ([*c]u8, [*c]const u8, c_int, c_longdouble, ...) callconv(.c) c_int, @ptrCast(&sprintf))
+else
+    &sprintf;
+
+pub const snprintfLongDouble = if (named_long_double)
+    @as(*const fn ([*c]u8, usize, [*c]const u8, c_longdouble, ...) callconv(.c) c_int, @ptrCast(&snprintf))
+else
+    &snprintf;
+
 fn PromoteTuple(comptime T: type) type {
     const fields_len = comptime FieldCount(T);
     comptime var new_types: [fields_len]type = undefined;

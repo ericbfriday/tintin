@@ -705,6 +705,11 @@ pub const struct_telopt_type = tintin_c.struct_telopt_type;
 pub const struct_timer_type = tintin_c.struct_timer_type;
 pub const struct_tintin_data = tintin_c.struct_tintin_data;
 pub const time_t = tintin_c.time_t;
+
+fn formatNumberString(result: [*c]u8, value: c_longdouble) void {
+    _ = @import("variadics.zig").sprintfPreciseLongDouble(result, "%.*Lf", @as(c_int, precision), value);
+}
+
 pub export fn mathexp(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_result: [*c]u8, arg_seed: c_int) callconv(.c) c_longdouble {
     const ses = arg_ses;
     const str = arg_str;
@@ -730,7 +735,7 @@ pub export fn mathexp(arg_ses: [*c]struct_session, arg_str: [*c]u8, arg_result: 
     }
 
     if (node.*.type != EXP_STRING) {
-        _ = sprintf(result, "%.*Lf", @as(c_int, precision), node.*.val);
+        formatNumberString(result, node.*.val);
     }
     return node.*.val;
 }
@@ -812,7 +817,7 @@ pub export fn get_number_string(arg_ses: [*c]struct_session, arg_str: [*c]u8, ar
     const str = arg_str;
     const result = arg_result;
     const val = get_number(ses, str);
-    _ = sprintf(result, "%.*Lf", @as(c_int, precision), val);
+    formatNumberString(result, val);
 }
 // /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/secure/_stdio.h:87:2: warning: TODO implement function '__builtin___sprintf_chk' in std.zig.c_builtins
 
@@ -2768,15 +2773,15 @@ pub export fn do_math(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
     _ = &arg4;
     var node: [*c]struct_listnode = undefined;
     _ = &node;
-    var result: c_longdouble = undefined;
-    _ = &result;
     arg = sub_arg_in_braces(ses, arg, arg1, @as(c_int, 2), (@as(c_int, 1) << @intCast(4)) | (@as(c_int, 1) << @intCast(5)));
     arg = get_arg_in_braces(ses, arg, arg2, @as(c_int, 1));
     if ((@as(c_int, @bitCast(@as(c_uint, arg1.*))) == @as(c_int, 0)) or (@as(c_int, @bitCast(@as(c_uint, arg2.*))) == @as(c_int, 0))) {
         show_error(ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@constCast(@volatileCast("#SYNTAX: #MATH <VARIABLE> <EXPRESSION>")))), .{});
     } else {
-        result = get_number(ses, arg2);
-        node = set_nest_node_ses(ses, arg1, @as([*c]u8, @ptrCast(@constCast(@volatileCast("%.*Lf")))), .{precision, result});
+        // Finish evaluating the expression before reusing its command buffer.
+        const result = get_number(ses, arg2);
+        formatNumberString(arg2, result);
+        node = set_nest_node_ses(ses, arg1, "%s", .{arg2});
         show_message(ses, LIST_VARIABLE, @as([*c]u8, @ptrCast(@constCast(@volatileCast("#MATH: VARIABLE {%s} HAS BEEN SET TO {%s}.")))), .{arg1, node.*.arg2});
     }
     return ses;

@@ -1,6 +1,7 @@
 """Screen output bytes, scrollback state, and reports from a 24x80 PTY."""
 
 from case_helpers import DONE, fixture, script_fixture, steps_for_ready
+from map_mouse_cases import map_mouse_fixtures
 
 HIDE = "\x1b[?25l"
 RESTORE = "\r\x1b[24;1H\x1b[?25h"
@@ -18,6 +19,8 @@ def screen_fixtures():
          "\x1b[6t\x1b[5t\x1b[10;1t\x1b[10;0t\x1b[9;1t\x1b[9;3t\x1b[9;2t\x1b[9;0t\x1b[2t\x1b[1t"),
         ("geometry", ["move 30 50", "rescale 600 800", "resize 24 80", "scrollbar hide", "scrollbar show"],
          "\x1b[3;50;30t\x1b[4;600;800t\x1b[8;24;80t\x1b[?;30l\x1b[?;30h"),
+        ("expressions", ["move {12.125} {2+4}", "move {5.5} {7.125}", "move {3*4} {11-2}"],
+         "\x1b[3;6;12.125t\x1b[3;7.125;5.5t\x1b[3;9;12t"),
         ("titles", ["save both", "set title {café}", "set label {猫}", "load both"],
          "\x1b[22;0t\x1b]2;café\x07\x1b]1;猫\x07\x1b[23;0t"),
         ("queries", ["raise {screen desktop dimensions}", "raise {screen location}",
@@ -216,8 +219,136 @@ SWIPED[E][MOUSE BUTTON ONE][10][10]
                               covers=["event:" + event for event in callbacks])
 
 
+def drawing_fixtures():
+    yield script_fixture("bell-controls", """#bell
+#bell ring
+#bell flash on
+#bell flash off
+#bell focus on
+#bell focus off
+#bell margin on
+#bell margin off
+#bell volume {2+4}""", [], suite="display", covers=["command:bell"],
+                         controls="\a\a\x1b[?1042h\x1b[?1042l\x1b[?1043h\x1b[?1043l\x1b[?44h\x1b[?44l\x1b[ 6t")
+    yield script_fixture("bell-invalid", "#bell volume NO\n#bell flash no\n#bell unknown",
+                         ["#SYNTAX: #BELL VOLUME {1-8}", "#SYNTAX: #BELL FLASH {ON|OFF}",
+                          "#SYNTAX: #BELL {FLASH|FOCUS|MARGIN|RING|VOLUME} {ARGUMENT}"],
+                         suite="display", covers=["command:bell"])
+
+    for flags, glyph in (("top left", "┌"), ("top right", "┐"), ("bottom left", "└"),
+                         ("bottom right", "┘"), ("ascii top right", "+")):
+        yield script_fixture("draw-corner-" + flags.replace(" ", "-"), f"#draw {flags} corner 2 3 2 3",
+                             [], suite="display", covers=["draw:CORNER"],
+                             controls=HIDE + "\r\x1b[2;3H" + glyph + "\x1b[0m" + RESTORE)
+    for side, output in (("top", "\r\x1b[2;3H┌────┐"), ("bottom", "\r\x1b[4;3H└────┘"),
+                         ("left", "\r\x1b[2;3H│\r\x1b[3;3H│\r\x1b[4;3H│"),
+                         ("right", "\r\x1b[2;8H│\r\x1b[3;8H│\r\x1b[4;8H│")):
+        yield script_fixture("draw-side-" + side, f"#draw {side} side 2 3 4 8", [], suite="display",
+                             covers=["draw:SIDE"], controls=HIDE + output + "\x1b[0m" + RESTORE)
+
+    # Seven columns of scrollback. Each CJK character occupies two cells.
+    lines = ["\x1b[0m" + text + "\x1b[0m" for text in ("ONE", "猫", "三")]
+    output = "".join(line + "\n" for line in lines) + HIDE
+    output += "\x1b[0m[3] (3) ({}" + "".join("{" + line + "}" for line in lines) + ")\x1b[0m\n"
+    output += "\r\x1b[2;3H" + lines[0] + "    "
+    output += "\r\x1b[3;3H\x1b[0m" + lines[1] + "     "
+    output += "\r\x1b[4;3H\x1b[0m" + lines[2] + "     "
+    yield script_fixture("draw-buffer", "#showme ONE\n#showme 猫\n#showme 三\n#draw buffer 2 3 4 9",
+                         [], suite="display", covers=["draw:BUFFER"], controls=output + "\x1b[0m" + RESTORE)
+
+
+def rain_case(name, legend, second, third, setup=""):
+    # At seed 42 the four columns start at offsets 0, 0, 1, 0. Three
+    # briefly show a preview before recording their first character.
+    def frame(symbols):
+        rows = (2, 2, 3, 2)
+        body = b"".join(f"\r\x1b[{row};{col}H".encode() + glyph
+                        for col, (row, glyph) in enumerate(zip(rows, symbols), 3))
+        return HIDE.encode() + body + ("\x1b[0m" + RESTORE).encode()
+
+    source = (b"#loop 1 3 i {#draw rain 2 3 4 6 rain 100 100 {" + legend +
+              b"};#line log state {[$i][$rain[]]}}\n")
+    state = (b"[1][{}{}{ }{}]\n[2][{}{}{ " + second[2] + b"}{}]\n[3][{" + third[0] +
+             b"}{" + third[1] + b"}{ " + third[2] + b"}{" + third[3] + b"}]\n")
+    return script_fixture("draw-rain-" + name, "#config {random seed} 42\n" + setup + "\n#read rain.tin",
+                          [], suite="display", covers=["draw:RAIN"], files={"rain.tin": {"hex": source.hex()}},
+                          controls=frame([]) + frame(second) + frame(third), file_bytes={"work/state": {"hex": state.hex()}})
+
+
+def rain_fixtures():
+    for name, legend, preview, stored, setup in (
+        ("mixed", "Aλ猫😀", "😀😀猫λ", "A猫猫A", ""),
+        ("default", "", "ｼﾋ8ﾑ", "ﾛｹ8ﾅ", ""),
+        ("braille", "", "⢂⢊⡈⡎", "⠱⠃⡈⠊", "#config {screen reader} on"),
+        ("scalar", "猫", "猫猫猫猫", "猫猫猫猫", "#variable rain plain"),
+        # Only the first 400 symbols are eligible, independent of byte length.
+        ("limit", "".join(chr(0x4e00 + i) for i in range(401)), "亇亏伒乵", "乨亢伒仸", ""),
+    ):
+        yield rain_case(name, legend.encode(), [s.encode() for s in preview], [s.encode() for s in stored], setup)
+
+    # Drawing more columns than the initial variable list capacity forces
+    # the renderer to keep using the live list after it grows.
+    wide = "".join(f"\r\x1b[2;{col}H猫" for col in range(3, 23))
+    yield script_fixture("draw-rain-grow", """#config {random seed} 42
+#loop 1 2 i {#draw rain 2 3 2 22 rain 100 100 {猫};#line log state {$rain[]}}""",
+                         [], suite="display", covers=["draw:RAIN"],
+                         controls=HIDE + "\x1b[0m" + RESTORE + HIDE + wide + "\x1b[0m" + RESTORE,
+                         file_bytes={"work/state": "{}" * 20 + "\n" + "{猫}" * 20 + "\n"})
+
+    frames = ["", "\r\x1b[2;3Hλ\r\x1b[3;4Hλ", "\r\x1b[2;3Hλ\r\x1b[3;4H😀",
+              "\r\x1b[3;3H猫\r\x1b[4;4H猫", "\r\x1b[2;3H\r\x1b[3;3H猫\r\x1b[3;4H😀\r\x1b[4;4H猫",
+              "\r\x1b[4;3H猫\r\x1b[5;4H猫"]
+    yield script_fixture("draw-rain-falling", """#config {random seed} 42
+#loop 1 6 i {#draw rain 2 3 11 4 rain 100 1 {猫λ😀};#line log state {$rain[]}}""",
+                         [], suite="display", covers=["draw:RAIN"],
+                         controls="".join(HIDE + frame + "\x1b[0m" + RESTORE for frame in frames),
+                         file_bytes={"work/state": "{}{ }\n" * 2 + "{λ}{ 😀}\n" * 2 + "{λ猫}{ 😀猫}\n" * 2})
+
+    # The order in which C evaluates the random RGB channels varies by
+    # compiler. Compare the full stream on the same host and independently
+    # check the bright head, symmetric trail color and every stored frame.
+    yield fixture("draw-rain-color", """#config {random seed} 42
+#loop 1 7 i {#draw green rain 2 3 11 4 rain 100 1 {猫λ😀};#line log state {$rain[]}}
+""" + DONE, suite="display", covers=["draw:RAIN"], exact_files=True,
+                  expect=["\x1b[22;38;5;231mλ", "\x1b[22;38;5;77mλ", "\x1b[22;38;5;231m😀"],
+                  file_bytes={"work/state": "{}{ }\n" * 2 + "{λ}{ 😀}\n" * 2 + "{λ猫}{ 😀猫}\n" * 2 +
+                              "{λ猫😀}{ 😀猫猫}\n"})
+
+    # An exhausted one-cell trail clears the display twice, resets its
+    # stored value, and starts again on the next cycle.
+    controls = ""
+    state = ""
+    for i in range(1, 21):
+        glyph = "" if i in (1, 19) else " " if i in (17, 18) else "猫"
+        controls += HIDE + ("\r\x1b[2;3H" + glyph if glyph else "") + "\x1b[0m" + RESTORE
+        state += f"[{i}]" + ("[{}]\n" if i in (1, 18, 19) else "[{猫}]\n")
+    yield script_fixture("draw-rain-restart", """#config {random seed} 42
+#loop 1 20 i {#draw rain 2 3 2 3 rain 100 100 {猫};#line log state {[$i][$rain[]]}}""",
+                         [], suite="display", covers=["draw:RAIN"], controls=controls, file_bytes={"work/state": state})
+    error = "\x1b[0m#SYNTAX: #DRAW <COLOR> RAIN 2 3 4 6 <VARIABLE> [SPAWN] [FADE] [LEGEND]\x1b[0m\n"
+    yield script_fixture("draw-rain-invalid", "#draw rain 2 3 4 6", [], suite="display", covers=["draw:RAIN"],
+                         controls=HIDE + error + "\x1b[0m" + RESTORE)
+
+
+def rain_regressions():
+    # Each malformed byte is a single choice. A following valid character
+    # must stay intact, both on screen and in the persistent column list.
+    for name, symbols, indices in (
+        ("stray", [b"\x80"], "00000000"),
+        ("overlong", [b"\xc0", b"\xaf"], "11010000"),
+        ("surrogate", [b"\xed", b"\xa0", b"\x80"], "22000200"),
+        ("range", [b"\xf4", b"\x90", b"\x80", b"\x80"], "33210220"),
+        ("interrupted", [b"\xf0", b"\x9f", "猫".encode()], "22000200"),
+    ):
+        expected = [symbols[int(i)] for i in indices]
+        yield rain_case(name, b"".join(symbols), expected[:4], expected[4:])
+
+
 def display_fixtures():
+    yield from drawing_fixtures()
+    yield from rain_fixtures()
     yield from screen_fixtures()
     yield from region_fixtures()
     yield from buffer_fixtures()
     yield from report_fixtures()
+    yield from map_mouse_fixtures()

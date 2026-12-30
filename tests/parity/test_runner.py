@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from cases import all_cases, fixture, generated_case, negotiation_cases, script_fixture, steps_for_ready
+from display_cases import rain_regressions
 from driver import DriverError, Observation, execute, fixture_bytes, safe_path, snapshot
 from run import Binary, capability, classify, normalized, read_binary, shrink, violations
 from terminal_cases import terminal_regressions
@@ -136,7 +137,7 @@ print('PARITY_DONE')
                 self.assertEqual(result["differences"], [])
 
     def test_mapper_and_display_gate(self):
-        for suite, count in (("mapper", 21), ("display", 29)):
+        for suite, count in (("mapper", 21), ("display", 65)):
             cases = [case for case in all_cases() if case["suite"] == suite]
             self.assertEqual(len({case["id"] for case in cases}), count)
             self.assertEqual(cases, json.loads(json.dumps(cases)))
@@ -164,6 +165,46 @@ print('PARITY_DONE')
                 self.assertEqual(violations(case, run), [])
                 run.streams["stdout"] = raw.replace(original, wrong, 1)
                 self.assertIn("stdout differs", violations(case, run)[0])
+
+    def test_vtmap_rejects_wrong_room_or_missing_rendered_symbol(self):
+        case = next(c for c in all_cases() if c["id"] == "vtmap-recenter")
+        cells = [[{"data": " "} for _ in range(80)] for _ in range(24)]
+        cells[4][17]["data"] = "+"
+        cells[3][17]["data"] = "|"
+        grid = {"cells": cells, "size": [24, 80], "kernel_size": [24, 80],
+                "tty_echo": False, "tty_canonical": False}
+        run = Observation(returncode=0, trace=case["steps"],
+                          checkpoints={"termios_restored": True, "grid": grid},
+                          files={"work/case.tin": case["script"].encode()})
+        run.files.update({name: fixture_bytes(data) for name, data in case["file_bytes"].items()})
+        run.streams["terminal"] = b"PARITY_DONE\r\n"
+        run.streams["terminal-input"] = b"".join(bytes.fromhex(data) for action, data in case["steps"]
+                                                 if action == "type")
+        self.assertEqual(violations(case, run), [])
+        run.files["work/events"] = run.files["work/events"].replace(b"[2][RC]", b"[1][RC]")
+        cells[4][17]["data"] = " "
+        errors = violations(case, run)
+        self.assertIn("incorrect file bytes: work/events", errors)
+        self.assertIn("expected '+' at grid cell (4, 17)", errors)
+
+    def test_rain_replay_checks_output_and_saved_bytes(self):
+        cases = list(rain_regressions())
+        self.assertEqual(len({case["id"] for case in cases}), 5)
+        self.assertFalse({c["id"] for c in cases} & {c["id"] for c in all_cases(True)})
+        for case in json.loads(json.dumps(cases)):
+            with self.subTest(case=case["id"]):
+                run = Observation(returncode=0, files={"work/case.tin": case["script"].encode()})
+                run.files["work/rain.tin"] = fixture_bytes(case["files"]["rain.tin"])
+                saved = fixture_bytes(case["file_bytes"]["work/state"])
+                run.files["work/state"] = saved
+                raw = fixture_bytes(case["stdout"])
+                run.streams["stdout"] = raw
+                self.assertEqual(violations(case, run), [])
+                run.streams["stdout"] = raw.decode(errors="replace").encode()
+                self.assertIn("stdout differs", violations(case, run)[0])
+                run.streams["stdout"] = raw
+                run.files["work/state"] = saved.decode(errors="replace").encode()
+                self.assertEqual(violations(case, run), ["incorrect file bytes: work/state"])
 
     def test_pty_schedule_and_event_bytes(self):
         case = next(case for case in all_cases() if case["id"] == "terminal-combining-keys")

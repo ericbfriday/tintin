@@ -8476,230 +8476,118 @@ pub export fn draw_square(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_t
         draw_bot_side(ses, top_row, top_col, bot_row, bot_col, rows, cols, flags, box_color, txt_color, arg, arg1, arg2, arg3);
     }
 }
-pub export fn draw_rain(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top_col: c_int, arg_bot_row: c_int, arg_bot_col: c_int, arg_rows: c_int, arg_cols: c_int, arg_flags: c_longlong, arg_box_color: [*c]u8, arg_txt_color: [*c]u8, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8) void {
-    var ses = arg_ses;
-    _ = &ses;
-    var top_row = arg_top_row;
-    _ = &top_row;
-    var top_col = arg_top_col;
-    _ = &top_col;
-    var bot_row = arg_bot_row;
-    _ = &bot_row;
-    var bot_col = arg_bot_col;
-    _ = &bot_col;
-    var rows = arg_rows;
-    _ = &rows;
-    var cols = arg_cols;
-    _ = &cols;
-    var flags = arg_flags;
-    _ = &flags;
-    var box_color = arg_box_color;
-    _ = &box_color;
-    var txt_color = arg_txt_color;
-    _ = &txt_color;
-    var arg = arg_arg;
-    _ = &arg;
-    var arg1 = arg_arg1;
-    _ = &arg1;
-    var arg2 = arg_arg2;
-    _ = &arg2;
-    var arg3 = arg_arg3;
-    _ = &arg3;
+pub export fn draw_rain(ses: [*c]struct_session, top_row: c_int, top_col: c_int, bot_row: c_int, bot_col: c_int, rows: c_int, _: c_int, _: c_longlong, _: [*c]u8, _: [*c]u8, input: [*c]u8, arg1: [*c]u8, arg2: [*c]u8, arg3: [*c]u8) void {
     var code: [BUFFER_SIZE]u8 = undefined;
-    _ = &code;
-    var arg4: [BUFFER_SIZE]u8 = undefined;
-    _ = &arg4;
-    var rain: [400][*c]u8 = undefined;
-    _ = &rain;
-    var node: [*c]struct_listnode = undefined;
-    _ = &node;
-    var row: c_int = undefined;
-    _ = &row;
-    var col: c_int = undefined;
-    _ = &col;
-    var len: c_int = undefined;
-    _ = &len;
-    var rand_1: c_int = undefined;
-    _ = &rand_1;
-    var cnt: c_int = undefined;
-    _ = &cnt;
-    var size: c_int = undefined;
-    _ = &size;
-    var max: c_int = undefined;
-    _ = &max;
-    var utfs: [400]c_int = undefined;
-    _ = &utfs;
-    var density: c_longdouble = undefined;
-    _ = &density;
-    var fade: c_longdouble = undefined;
-    _ = &fade;
-    _ = strcpy(@ptrCast(@alignCast(&code)), arg2);
-    arg = get_arg_in_braces(ses, arg, arg1, GET_ONE);
-    if (!(valid_variable(ses, arg1) != 0)) {
-        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#SYNTAX: #DRAW <COLOR> RAIN %d %d %d %d <VARIABLE> [SPAWN] [FADE] [LEGEND]"))))))), .{top_row, top_col, bot_row, bot_col});
+    _ = strcpy(&code, arg2);
+    var arg = get_arg_in_braces(ses, input, arg1, GET_ONE);
+    if (valid_variable(ses, arg1) == 0) {
+        show_error(ses, LIST_COMMAND, @constCast("#SYNTAX: #DRAW <COLOR> RAIN %d %d %d %d <VARIABLE> [SPAWN] [FADE] [LEGEND]"), .{ top_row, top_col, bot_row, bot_col });
         return;
     }
-    node = search_nest_node_ses(ses, arg1);
-    if ((@as(?*anyopaque, @ptrCast(@alignCast(node))) == @as(?*anyopaque, null)) or (@as(?*anyopaque, @ptrCast(@alignCast(node.*.root))) == @as(?*anyopaque, null))) {
-        node = set_nest_node(@as([*c][*c]struct_listroot, @ptrCast(&ses.*.list))[LIST_VARIABLE], arg1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("{0}{}"))))))));
+    var node = search_nest_node_ses(ses, arg1);
+    if (node == null or node.*.root == null) {
+        node = set_nest_node_ses(ses, arg1, "{0}{}", .{});
     }
+    if (node == null or node.*.root == null or rows <= 0) return;
+    const root = node.*.root;
+
     arg = get_arg_in_braces(ses, arg, arg1, GET_ONE);
-    if (@as(c_int, arg1.*) == @as(c_int, 0)) {
-        density = @floatFromInt(@as(c_int, 1));
-    } else {
-        density = if (get_number(ses, arg1) < @as(c_longdouble, @floatCast(@as(f64, 0.01)))) @as(c_longdouble, @floatCast(@as(f64, 0.01))) else if (get_number(ses, arg1) > @as(c_longdouble, @floatFromInt(@as(c_int, 100)))) @as(c_longdouble, @floatFromInt(@as(c_int, 100))) else get_number(ses, arg1);
-    }
+    const density: c_longdouble = if (arg1[0] == 0) 1 else @min(100, @max(0.01, get_number(ses, arg1)));
     arg = get_arg_in_braces(ses, arg, arg1, GET_ONE);
-    if (@as(c_int, arg1.*) == @as(c_int, 0)) {
-        fade = @floatFromInt(@as(c_int, 10));
-    } else {
-        fade = if (get_number(ses, arg1) < @as(c_longdouble, @floatFromInt(@as(c_int, 1)))) @as(c_longdouble, @floatFromInt(@as(c_int, 1))) else if (get_number(ses, arg1) > @as(c_longdouble, @floatFromInt(@as(c_int, 100)))) @as(c_longdouble, @floatFromInt(@as(c_int, 100))) else get_number(ses, arg1);
+    const fade: c_longdouble = if (arg1[0] == 0) 10 else @min(100, @max(1, get_number(ses, arg1)));
+
+    var legend: [BUFFER_SIZE]u8 = undefined;
+    _ = get_arg_in_braces(ses, arg, &legend, GET_ONE);
+    var symbols: [*c]u8 = if (legend[0] != 0) &legend else if (ses.*.config_flags & CONFIG_FLAG_SCREENREADER != 0) braille_symbols else rain_symbols;
+    var glyphs: [400]struct { start: [*c]u8, size: c_int } = undefined;
+    var count: usize = 0;
+    while (symbols[0] != 0 and count < glyphs.len) : (count += 1) {
+        const size = get_utf8_size(symbols);
+        glyphs[count] = .{ .start = symbols, .size = size };
+        symbols += @intCast(size);
     }
-    arg = get_arg_in_braces(ses, arg, @ptrCast(@alignCast(&arg4)), GET_ONE);
-    if (@as(c_int, @as([*c]u8, @ptrCast(@alignCast(&arg4))).*) == @as(c_int, 0)) {
-        if ((ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 12)))) != 0) {
-            {
-                max = blk: {
-                    const tmp = @as(c_int, 0);
-                    len = tmp;
-                    break :blk tmp;
-                };
-                while (@as(c_int, braille_symbols[@bitCast(@as(isize, @intCast(len)))]) != 0) : (max += 1) {
-                    rain[@bitCast(@as(isize, @intCast(max)))] = &braille_symbols[@bitCast(@as(isize, @intCast(len)))];
-                    utfs[@bitCast(@as(isize, @intCast(max)))] = get_utf8_size(&braille_symbols[@bitCast(@as(isize, @intCast(len)))]);
-                    len += utfs[@bitCast(@as(isize, @intCast(max)))];
+    if (count == 0) return;
+
+    var col: c_int = 0;
+    while (col <= bot_col - top_col) : (col += 1) {
+        if (root.*.used <= col) {
+            _ = set_nest_node(root, ntos(col), @constCast(""));
+            if (root.*.used <= col) return;
+        }
+        // Inserting a column can reallocate the list. Read its entry afterwards.
+        const column = root.*.list[@intCast(col)];
+        const state = &column[0].unnamed_0.val16;
+        const phase = &state[0]; // 0 idle, 1 falling, 2+ fading
+        const depth = &state[1];
+        if (phase.* == 0) {
+            if (rainChance(ses, density)) {
+                const start: c_int = @intCast(generate_rand(ses) % @as(c_ulonglong, @intCast(rows)));
+                state.* = .{ 1, @intCast(start), if (start < @divTrunc(rows, 2)) 2 else 0, 0 };
+                _ = str_cpy_printf(&column.*.arg2, @constCast("%*s"), start, @as([*c]const u8, ""));
+            }
+            continue;
+        }
+        if (phase.* == 1) {
+            if (state[2] != 0) {
+                state[3] +%= 1;
+                if (state[3] & 1 != 0) {
+                    const glyph = glyphs[generate_rand(ses) % count];
+                    _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", lit_color_code(ses, &code, 10), glyph.size, glyph.start);
+                    _ = substitute(ses, arg2, arg3, SUB_COL);
+                    goto_pos(ses, top_row + depth.*, top_col + col);
+                    puts_stdout(0, 0, arg3, TRUE);
+                    continue;
                 }
+            }
+            const glyph = glyphs[generate_rand(ses) % count];
+            _ = str_cat_printf(&column.*.arg2, @constCast("%.*s"), glyph.size, glyph.start);
+            depth.* += 1;
+            // Keep the reference's unsigned comparison for short rectangles.
+            if (rainChance(ses, fade) or @as(c_ulonglong, @intCast(depth.*)) > @as(c_ulonglong, @intCast(rows)) -% (generate_rand(ses) % 8)) {
+                phase.* = 2;
             }
         } else {
-            {
-                max = blk: {
-                    const tmp = @as(c_int, 0);
-                    len = tmp;
-                    break :blk tmp;
-                };
-                while (@as(c_int, rain_symbols[@bitCast(@as(isize, @intCast(len)))]) != 0) : (max += 1) {
-                    rain[@bitCast(@as(isize, @intCast(max)))] = &rain_symbols[@bitCast(@as(isize, @intCast(len)))];
-                    utfs[@bitCast(@as(isize, @intCast(max)))] = get_utf8_size(&rain_symbols[@bitCast(@as(isize, @intCast(len)))]);
-                    len += utfs[@bitCast(@as(isize, @intCast(max)))];
-                }
-            }
+            phase.* += 1;
         }
-    } else {
-        {
-            max = blk: {
-                const tmp = @as(c_int, 0);
-                len = tmp;
-                break :blk tmp;
-            };
-            while ((@as(c_int, arg4[@bitCast(@as(isize, @intCast(len)))]) != 0) and (max < @as(c_int, 400))) : (max += 1) {
-                rain[@bitCast(@as(isize, @intCast(max)))] = &arg4[@bitCast(@as(isize, @intCast(len)))];
-                utfs[@bitCast(@as(isize, @intCast(max)))] = get_utf8_size(&arg4[@bitCast(@as(isize, @intCast(len)))]);
-                len += utfs[@bitCast(@as(isize, @intCast(max)))];
+
+        // Advance the byte offset by a whole glyph and the row by one.
+        var text = column.*.arg2;
+        var line: c_int = 0;
+        while (text[0] != 0) : (line += 1) {
+            const size = get_utf8_size(text);
+            const glyph = text;
+            text += @intCast(size);
+            if (glyph[0] == ' ') continue;
+            goto_pos(ses, top_row + line, top_col + col);
+            const age = phase.* - (line + 1);
+            if (phase.* == 1 and line + 1 != depth.* and depth.* & 1 == 0) continue;
+            const color = if (phase.* == 1 and line + 1 == depth.*)
+                lit_color_code(ses, &code, 5)
+            else if (phase.* == 1 or age < 0)
+                fuzzy_color_code(ses, &code)
+            else
+                dim_color_code(ses, &code, age);
+            if (age > 15) {
+                _ = snprintf(arg2, BUFFER_SIZE, "%s ", color);
+            } else {
+                _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", color, size, glyph);
             }
+            _ = substitute(ses, arg2, arg3, SUB_COL);
+            puts_stdout(0, 0, arg3, TRUE);
+        }
+        if (phase.* > 1 and phase.* - line > 16) {
+            phase.* = 0;
+            depth.* = 0;
+            _ = str_cpy(&column.*.arg2, @constCast(""));
         }
     }
-    {
-        col = 0;
-        while (col < ((@as(c_int, 1) + bot_col) - top_col)) : (col += 1) {
-            if (node.*.root.*.used <= col) {
-                _ = set_nest_node(node.*.root, ntos(col), @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
-            }
-            if (@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) == @as(c_int, 0)) {
-                if ((@as(c_longdouble, @floatFromInt(generate_rand(ses) % @as(c_ulonglong, 10000))) / @as(c_longdouble, @floatFromInt(@as(c_int, 100)))) < density) {
-                    rand_1 = @bitCast(@as(c_uint, @truncate(generate_rand(ses) % @as(c_ulonglong, @bitCast(@as(c_longlong, rows))))));
-                    @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)] = 1;
-                    @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 1)] = @truncate(rand_1);
-                    @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 2)] = @truncate(if (rand_1 < @divTrunc(rows, @as(c_int, 2))) @as(c_int, 2) else @as(c_int, 0));
-                    @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 3)] = 0;
-                    _ = str_cpy_printf(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%*s"))))))), rand_1, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
-                }
-                continue;
-            } else if (@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) == @as(c_int, 1)) {
-                if (@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 2)]) != 0) {
-                    @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 3)] += 1;
-                    if (__helpers.signedRemainder(@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 3)]), @as(c_int, 2)) != 0) {
-                        rand_1 = @bitCast(@as(c_uint, @truncate(generate_rand(ses) % @as(c_ulonglong, @bitCast(@as(c_longlong, max))))));
-                        _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", lit_color_code(ses, @ptrCast(@alignCast(&code)), 10), utfs[@bitCast(@as(isize, @intCast(rand_1)))], rain[@bitCast(@as(isize, @intCast(rand_1)))]);
-                        _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
-                        goto_pos(ses, top_row + @as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 1)]), top_col + col);
-                        puts_stdout(0, 0, arg3, TRUE);
-                        continue;
-                    }
-                }
-                rand_1 = @bitCast(@as(c_uint, @truncate(generate_rand(ses) % @as(c_ulonglong, @bitCast(@as(c_longlong, max))))));
-                _ = str_cat_printf(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%.*s"))))))), utfs[@bitCast(@as(isize, @intCast(rand_1)))], rain[@bitCast(@as(isize, @intCast(rand_1)))]);
-                @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 1)] += 1;
-                if ((@as(c_longdouble, @floatFromInt(generate_rand(ses) % @as(c_ulonglong, 10000))) / @as(c_longdouble, @floatFromInt(@as(c_int, 100)))) < fade) {
-                    @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)] = 2;
-                } else if (@as(c_ulonglong, @bitCast(@as(c_longlong, @as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 1)])))) > (@as(c_ulonglong, @bitCast(@as(c_longlong, rows))) -% (generate_rand(ses) % @as(c_ulonglong, 8)))) {
-                    @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)] = 2;
-                }
-            } else {
-                @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)] += 1;
-            }
-            len = str_len(@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2);
-            row = 0;
-            cnt = 0;
-            if (@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) == @as(c_int, 1)) {
-                while (row < len) {
-                    if (@as(c_int, @as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]) == @as(c_int, ' ')) {
-                        cnt += 1;
-                        row += 1;
-                        continue;
-                    }
-                    goto_pos(ses, top_row + cnt, top_col + col);
-                    cnt += 1;
-                    size = get_utf8_size(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]);
-                    if (cnt == @as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 1)])) {
-                        _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", lit_color_code(ses, @ptrCast(@alignCast(&code)), 5), size, &@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]);
-                    } else {
-                        if (__helpers.signedRemainder(@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 1)]), @as(c_int, 2)) == @as(c_int, 0)) {
-                            row += size;
-                            continue;
-                        }
-                        _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", fuzzy_color_code(ses, @ptrCast(@alignCast(&code))), size, &@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]);
-                    }
-                    _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
-                    puts_stdout(0, 0, arg3, TRUE);
-                    row += size;
-                }
-            } else if (@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) > @as(c_int, 1)) {
-                while (row < len) {
-                    if (@as(c_int, @as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]) == @as(c_int, ' ')) {
-                        cnt += 1;
-                        row += 1;
-                        continue;
-                    }
-                    goto_pos(ses, top_row + cnt, top_col + col);
-                    cnt += 1;
-                    size = get_utf8_size(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]);
-                    if ((@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) - cnt) > @as(c_int, 15)) {
-                        _ = sprintf(arg2, "%s ", dim_color_code(ses, @ptrCast(@alignCast(&code)), @as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) - cnt));
-                        _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
-                        puts_stdout(0, 0, arg3, TRUE);
-                        puts_stdout(0, 0, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(" "))))))), TRUE);
-                    } else if ((@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) - cnt) < @as(c_int, 0)) {
-                        _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", fuzzy_color_code(ses, @ptrCast(@alignCast(&code))), size, &@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]);
-                        _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
-                        puts_stdout(0, 0, arg3, TRUE);
-                    } else {
-                        _ = snprintf(arg2, BUFFER_SIZE, "%s%.*s", dim_color_code(ses, @ptrCast(@alignCast(&code)), @as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) - cnt), size, &@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2[@bitCast(@as(isize, @intCast(row)))]);
-                        _ = substitute(ses, arg2, arg3, @as(c_int, 1) << @intCast(@as(c_int, 6)));
-                        puts_stdout(0, 0, arg3, TRUE);
-                    }
-                    row += size;
-                }
-                if ((@as(c_int, @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)]) - cnt) > @as(c_int, 16)) {
-                    @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 0)] = 0;
-                    @as([*c]c_short, @ptrCast(@constCast(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.unnamed_0.val16)))[@as(c_int, 1)] = 0;
-                    _ = str_cpy(&@as([*c][*c]struct_listnode, @ptrCast(&node.*.root.*.list))[@bitCast(@as(isize, @intCast(col)))].*.arg2, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
-                }
-            } else {
-                tintin_printf2(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("debug: problemo"))))))), .{});
-            }
-        }
-    }
-} // src/draw.c:1810:2: warning: TODO goto
+}
+
+fn rainChance(ses: [*c]struct_session, percent: c_longdouble) bool {
+    return @as(c_longdouble, @floatFromInt(generate_rand(ses) % 10000)) / 100 < percent;
+}
+
+// src/draw.c:1810:2: warning: TODO goto
 // src/draw.c:1785:9: warning: unable to translate function, demoted to extern
 pub extern fn draw_hbar(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top_col: c_int, arg_bot_row: c_int, arg_bot_col: c_int, arg_rows: c_int, arg_cols: c_int, arg_flags: c_longlong, arg_box_color: [*c]u8, arg_txt_color: [*c]u8, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8) void;
 pub export fn draw_table_grid(arg_ses: [*c]struct_session, arg_top_row: c_int, arg_top_col: c_int, arg_bot_row: c_int, arg_bot_col: c_int, arg_rows: c_int, arg_cols: c_int, arg_flags: c_longlong, arg_box_color: [*c]u8, arg_txt_color: [*c]u8, arg_arg: [*c]u8, arg_arg1: [*c]u8, arg_arg2: [*c]u8, arg_arg3: [*c]u8) void {

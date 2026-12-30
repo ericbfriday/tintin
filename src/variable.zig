@@ -8652,7 +8652,8 @@ pub export fn format_string(arg_ses: [*c]struct_session, arg_format: [*c]u8, arg
                         },
                         @as(c_int, 'f') => {
                             _ = strcat(argformat, "Lf");
-                            _ = sprintf(arglist[@bitCast(@as(isize, @intCast(i)))], argformat, get_double(ses, arglist[@bitCast(@as(isize, @intCast(i)))]));
+                            const item = arglist[@intCast(i)];
+                            _ = @import("variadics.zig").sprintfLongDouble(item, argformat, get_double(ses, item));
                             break;
                         },
                         @as(c_int, 'g') => {
@@ -9408,6 +9409,7 @@ pub export fn metricgroupingstring(arg_ses: [*c]struct_session, arg_str: [*c]u8)
         '?',
     };
     _ = &small;
+    const printNumber = @import("variadics.zig").snprintfLongDouble;
     var tmp: [100]u8 = undefined;
     _ = &tmp;
     var val: c_longdouble = get_number(ses, str);
@@ -9420,9 +9422,9 @@ pub export fn metricgroupingstring(arg_ses: [*c]struct_session, arg_str: [*c]u8)
             index_1 += 1;
         }
         if (val >= @as(c_longdouble, @floatFromInt(@as(c_int, 100)))) {
-            _ = snprintf(@ptrCast(@alignCast(&tmp)), NUMBER_SIZE, " %Lf", val);
+            _ = printNumber(&tmp, NUMBER_SIZE, " %Lf", val);
         } else {
-            _ = snprintf(@ptrCast(@alignCast(&tmp)), NUMBER_SIZE, "%Lf", val);
+            _ = printNumber(&tmp, NUMBER_SIZE, "%Lf", val);
         }
         _ = sprintf(str, "%.4s%c", @as([*c]u8, @ptrCast(@alignCast(&tmp))), big[@bitCast(@as(isize, @intCast(index_1)))]);
     } else if ((val > @as(c_longdouble, @floatFromInt(@as(c_int, 0)))) and (val < @as(c_longdouble, @floatCast(@as(f64, 0.01))))) {
@@ -9430,20 +9432,20 @@ pub export fn metricgroupingstring(arg_ses: [*c]struct_session, arg_str: [*c]u8)
             val = val * @as(c_longdouble, @floatFromInt(@as(c_int, 1000)));
             index_1 += 1;
         }
-        _ = snprintf(@ptrCast(@alignCast(&tmp)), NUMBER_SIZE, "%Lf", val);
+        _ = printNumber(&tmp, NUMBER_SIZE, "%Lf", val);
         _ = sprintf(str, "%.4s%c", @as([*c]u8, @ptrCast(@alignCast(&tmp))), small[@bitCast(@as(isize, @intCast(index_1)))]);
     } else if (val >= @as(c_longdouble, @floatFromInt(@as(c_int, 0)))) {
         if (val >= @as(c_longdouble, @floatFromInt(@as(c_int, 100)))) {
-            _ = snprintf(@ptrCast(@alignCast(&tmp)), NUMBER_SIZE, " %Lf", val);
+            _ = printNumber(&tmp, NUMBER_SIZE, " %Lf", val);
         } else {
-            _ = snprintf(@ptrCast(@alignCast(&tmp)), NUMBER_SIZE, "%Lf", val);
+            _ = printNumber(&tmp, NUMBER_SIZE, "%Lf", val);
         }
         _ = sprintf(str, "%.4s%c", @as([*c]u8, @ptrCast(@alignCast(&tmp))), big[@bitCast(@as(isize, @intCast(index_1)))]);
     } else if ((val <= @as(c_longdouble, @floatCast(-@as(f64, 0.01)))) and (val > @as(c_longdouble, @floatFromInt(-@as(c_int, 1000))))) {
         if (val <= @as(c_longdouble, @floatFromInt(-@as(c_int, 100)))) {
-            _ = snprintf(@ptrCast(@alignCast(&tmp)), NUMBER_SIZE, " %Lf", val);
+            _ = printNumber(&tmp, NUMBER_SIZE, " %Lf", val);
         } else {
-            _ = snprintf(@ptrCast(@alignCast(&tmp)), NUMBER_SIZE, "%Lf", val);
+            _ = printNumber(&tmp, NUMBER_SIZE, "%Lf", val);
         }
         _ = sprintf(str, "%.5s%c", @as([*c]u8, @ptrCast(@alignCast(&tmp))), small[@bitCast(@as(isize, @intCast(index_1)))]);
     } else if (val <= @as(c_longdouble, @floatFromInt(-@as(c_int, 1000)))) {
@@ -9454,14 +9456,14 @@ pub export fn metricgroupingstring(arg_ses: [*c]struct_session, arg_str: [*c]u8)
             val = val / @as(c_longdouble, @floatFromInt(@as(c_int, 1000)));
             index_1 += 1;
         }
-        _ = snprintf(@ptrCast(@alignCast(&tmp)), NUMBER_SIZE, "%Lf", val);
+        _ = printNumber(&tmp, NUMBER_SIZE, "%Lf", val);
         _ = sprintf(str, "%.5s%c", @as([*c]u8, @ptrCast(@alignCast(&tmp))), big[@bitCast(@as(isize, @intCast(index_1)))]);
     } else if (val < @as(c_longdouble, @floatFromInt(@as(c_int, 0)))) {
         while (val > @as(c_longdouble, @floatCast(-@as(f64, 0.01)))) {
             val = val * @as(c_longdouble, @floatFromInt(@as(c_int, 1000)));
             index_1 += 1;
         }
-        _ = snprintf(@ptrCast(@alignCast(&tmp)), NUMBER_SIZE, "%Lf", val);
+        _ = printNumber(&tmp, NUMBER_SIZE, "%Lf", val);
         _ = sprintf(str, "%.5s%c", @as([*c]u8, @ptrCast(@alignCast(&tmp))), small[@bitCast(@as(isize, @intCast(index_1)))]);
     }
 }

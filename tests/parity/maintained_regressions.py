@@ -13,7 +13,7 @@ import zlib
 from cases import (DONE, TESTS, all_cases, fixture, negotiation_cases, script_fixture,
                    steps_for_ready, wire_fixture)
 from chat_cases import chat_regressions
-from display_cases import terminal_report
+from display_cases import rain_regressions, terminal_report
 from port_cases import port_regressions
 from terminal_cases import terminal_regressions
 from run import read_binary, run_case
@@ -60,6 +60,7 @@ def regressions():
     yield from port_regressions()
     yield from chat_regressions()
     yield from terminal_regressions()
+    yield from rain_regressions()
     # An unavailable dimension must not replace a valid cell size. Follow it
     # with a valid change to check that subsequent reports still take effect.
     yield terminal_report("invalid-cell-size",

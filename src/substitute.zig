@@ -7852,6 +7852,17 @@ pub export fn valid_escape(arg_ses: [*c]struct_session, arg_str: [*c]u8) c_int {
     }
     return FALSE;
 }
+fn fuzzyChannels(ses: [*c]struct_session, out: [*c]u8, fmt: [*c]const u8, mode: c_int, channels: [3][2]u8) usize {
+    // Each channel consumes one random number. The pinned Linux build
+    // (GCC) evaluates the three sprintf arguments from right to left.
+    var values: [3][*c]u8 = undefined;
+    for (0..3) |step| {
+        const i = if (@import("builtin").os.tag == .linux) 2 - step else step;
+        values[i] = fuzzy_char(ses, channels[i][0], channels[i][1], mode);
+    }
+    return @intCast(sprintf(out, fmt, values[0], values[1], values[2]));
+}
+
 pub export fn fuzzy_color_code(arg_ses: [*c]struct_session, arg_in: [*c]u8) [*c]u8 {
     var ses = arg_ses;
     _ = &ses;
@@ -7891,9 +7902,9 @@ pub export fn fuzzy_color_code(arg_ses: [*c]struct_session, arg_in: [*c]u8) [*c]
                 if (((@as(c_int, is_digit(pti[@as(c_int, 1)])) != 0) and (@as(c_int, is_digit(pti[@as(c_int, 2)])) != 0)) and (@as(c_int, is_digit(pti[@as(c_int, 3)])) != 0)) {
                     static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<%c%c%c>", pti[@as(c_int, 1)], pti[@as(c_int, 2)], pti[@as(c_int, 3)])))));
                 } else if ((((((@as(c_int, pti[@as(c_int, 1)]) >= @as(c_int, 'a')) and (@as(c_int, pti[@as(c_int, 1)]) <= @as(c_int, 'f'))) and (@as(c_int, pti[@as(c_int, 2)]) >= @as(c_int, 'a'))) and (@as(c_int, pti[@as(c_int, 2)]) <= @as(c_int, 'f'))) and (@as(c_int, pti[@as(c_int, 3)]) >= @as(c_int, 'a'))) and (@as(c_int, pti[@as(c_int, 3)]) <= @as(c_int, 'f'))) {
-                    static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<%s%s%s>", fuzzy_char(ses, 0, pti[@as(c_int, 1)], 8), fuzzy_char(ses, 0, pti[@as(c_int, 2)], 8), fuzzy_char(ses, 0, pti[@as(c_int, 3)], 8))))));
+                    static_local_pto.pto += fuzzyChannels(ses, static_local_pto.pto, "<%s%s%s>", 8, .{ .{ 0, pti[1] }, .{ 0, pti[2] }, .{ 0, pti[3] } });
                 } else if ((((((@as(c_int, pti[@as(c_int, 1)]) >= @as(c_int, 'A')) and (@as(c_int, pti[@as(c_int, 1)]) <= @as(c_int, 'F'))) and (@as(c_int, pti[@as(c_int, 2)]) >= @as(c_int, 'A'))) and (@as(c_int, pti[@as(c_int, 2)]) <= @as(c_int, 'F'))) and (@as(c_int, pti[@as(c_int, 3)]) >= @as(c_int, 'A'))) and (@as(c_int, pti[@as(c_int, 3)]) <= @as(c_int, 'F'))) {
-                    static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<%s%s%s>", fuzzy_char(ses, 0, pti[@as(c_int, 1)], 8), fuzzy_char(ses, 0, pti[@as(c_int, 2)], 8), fuzzy_char(ses, 0, pti[@as(c_int, 3)], 8))))));
+                    static_local_pto.pto += fuzzyChannels(ses, static_local_pto.pto, "<%s%s%s>", 8, .{ .{ 0, pti[1] }, .{ 0, pti[2] }, .{ 0, pti[3] } });
                 } else if ((((@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, 'g')) or (@as(c_int, pti[@as(c_int, 1)]) == @as(c_int, 'G'))) and (@as(c_int, is_digit(pti[@as(c_int, 2)])) != 0)) and (@as(c_int, is_digit(pti[@as(c_int, 3)])) != 0)) {
                     tmp = @bitCast(@as(c_uint, @truncate(@as(c_ulonglong, @bitCast(@as(c_longlong, (((@as(c_int, pti[@as(c_int, 2)]) - @as(c_int, '0')) * @as(c_int, 10)) + (@as(c_int, pti[@as(c_int, 3)]) - @as(c_int, '0'))) - @as(c_int, 3)))) +% (generate_rand(ses) % @as(c_ulonglong, 7)))));
                     static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<%c%02d>", pti[@as(c_int, 1)], if (tmp < @as(c_int, 0)) @as(c_int, 0) else if (tmp > @as(c_int, 23)) @as(c_int, 23) else tmp)))));
@@ -7903,28 +7914,28 @@ pub export fn fuzzy_color_code(arg_ses: [*c]struct_session, arg_in: [*c]u8) [*c]
                 pti += @as(usize, @bitCast(@as(isize, @intCast(5))));
             } else if (toupper(pti[@as(c_int, 1)]) == @as(c_int, 'F')) {
                 if ((((@as(c_int, is_hex(pti[@as(c_int, 2)])) != 0) and (@as(c_int, is_hex(pti[@as(c_int, 3)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 4)])) != 0)) and (@as(c_int, pti[@as(c_int, 5)]) == @as(c_int, '>'))) {
-                    static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<F%s%s%s>", fuzzy_char(ses, 0, pti[@as(c_int, 2)], 12), fuzzy_char(ses, 0, pti[@as(c_int, 3)], 12), fuzzy_char(ses, 0, pti[@as(c_int, 4)], 12))))));
+                    static_local_pto.pto += fuzzyChannels(ses, static_local_pto.pto, "<F%s%s%s>", 12, .{ .{ 0, pti[2] }, .{ 0, pti[3] }, .{ 0, pti[4] } });
                     pti += @as(usize, @bitCast(@as(isize, @intCast(6))));
                 } else if ((((@as(c_int, pti[@as(c_int, 2)]) == @as(c_int, '?')) or (@as(c_int, pti[@as(c_int, 3)]) == @as(c_int, '?'))) or (@as(c_int, pti[@as(c_int, 4)]) == @as(c_int, '?'))) and (@as(c_int, pti[@as(c_int, 5)]) == @as(c_int, '>'))) {
                     c4096_rnd(ses, &pti[@as(c_int, 2)]);
                     static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<F%c%c%c>", pti[@as(c_int, 2)], pti[@as(c_int, 3)], pti[@as(c_int, 4)])))));
                     pti += @as(usize, @bitCast(@as(isize, @intCast(6))));
                 } else if (((((((@as(c_int, is_hex(pti[@as(c_int, 2)])) != 0) and (@as(c_int, is_hex(pti[@as(c_int, 3)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 4)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 5)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 6)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 7)])) != 0)) and (@as(c_int, pti[@as(c_int, 8)]) == @as(c_int, '>'))) {
-                    static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<F%s%s%s>", fuzzy_char(ses, pti[@as(c_int, 3)], pti[@as(c_int, 4)], 24), fuzzy_char(ses, pti[@as(c_int, 4)], pti[@as(c_int, 5)], 24), fuzzy_char(ses, pti[@as(c_int, 7)], pti[@as(c_int, 7)], 24))))));
+                    static_local_pto.pto += fuzzyChannels(ses, static_local_pto.pto, "<F%s%s%s>", 24, .{ .{ pti[3], pti[4] }, .{ pti[4], pti[5] }, .{ pti[7], pti[7] } });
                     pti += @as(usize, @bitCast(@as(isize, @intCast(9))));
                 } else {
                     return @ptrCast(@alignCast(&static_local_out.out[@bitCast(@as(isize, @intCast(static_local_cnt.cnt)))]));
                 }
             } else if (toupper(pti[@as(c_int, 1)]) == @as(c_int, 'B')) {
                 if ((((@as(c_int, is_hex(pti[@as(c_int, 2)])) != 0) and (@as(c_int, is_hex(pti[@as(c_int, 3)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 4)])) != 0)) and (@as(c_int, pti[@as(c_int, 5)]) == @as(c_int, '>'))) {
-                    static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<B%s%s%s>", fuzzy_char(ses, 0, pti[@as(c_int, 2)], 12), fuzzy_char(ses, 0, pti[@as(c_int, 3)], 12), fuzzy_char(ses, 0, pti[@as(c_int, 4)], 12))))));
+                    static_local_pto.pto += fuzzyChannels(ses, static_local_pto.pto, "<B%s%s%s>", 12, .{ .{ 0, pti[2] }, .{ 0, pti[3] }, .{ 0, pti[4] } });
                     pti += @as(usize, @bitCast(@as(isize, @intCast(6))));
                 } else if ((((@as(c_int, pti[@as(c_int, 2)]) == @as(c_int, '?')) or (@as(c_int, pti[@as(c_int, 3)]) == @as(c_int, '?'))) or (@as(c_int, pti[@as(c_int, 4)]) == @as(c_int, '?'))) and (@as(c_int, pti[@as(c_int, 5)]) == @as(c_int, '>'))) {
                     c4096_rnd(ses, &pti[@as(c_int, 2)]);
                     static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<B%c%c%c>", pti[@as(c_int, 2)], pti[@as(c_int, 3)], pti[@as(c_int, 4)])))));
                     pti += @as(usize, @bitCast(@as(isize, @intCast(6))));
                 } else if (((((((@as(c_int, is_hex(pti[@as(c_int, 2)])) != 0) and (@as(c_int, is_hex(pti[@as(c_int, 3)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 4)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 5)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 6)])) != 0)) and (@as(c_int, is_hex(pti[@as(c_int, 7)])) != 0)) and (@as(c_int, pti[@as(c_int, 8)]) == @as(c_int, '>'))) {
-                    static_local_pto.pto += @as(usize, @bitCast(@as(isize, @intCast(sprintf(static_local_pto.pto, "<B%s%s%s>", fuzzy_char(ses, pti[@as(c_int, 2)], pti[@as(c_int, 3)], 24), fuzzy_char(ses, pti[@as(c_int, 4)], pti[@as(c_int, 5)], 24), fuzzy_char(ses, pti[@as(c_int, 6)], pti[@as(c_int, 7)], 24))))));
+                    static_local_pto.pto += fuzzyChannels(ses, static_local_pto.pto, "<B%s%s%s>", 24, .{ .{ pti[2], pti[3] }, .{ pti[4], pti[5] }, .{ pti[6], pti[7] } });
                     pti += @as(usize, @bitCast(@as(isize, @intCast(9))));
                 } else {
                     return @ptrCast(@alignCast(&static_local_out.out[@bitCast(@as(isize, @intCast(static_local_cnt.cnt)))]));
