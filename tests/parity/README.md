@@ -225,6 +225,36 @@ Both suites run in the PR gate and nightly comparisons. The inventory
 links each mapper, screen and buffer operation to at least one case.
 These links represent partial coverage of the operation and its arguments.
 
+## Compare terminal editing
+
+After setup, install `pyte==0.8.2` in the active Python environment and run
+
+```bash
+python3 tests/parity/run.py --suite terminal --strict --repeat 2 --require-pin \
+    --reference "$ref" --candidate "$zig" --artifacts "$out/terminal"
+```
+
+The 47 terminal cases include the original history and resize scenario
+and [46 additional cases](terminal_cases.py). All run in the gate. They
+exercise every cursor operation that previously lacked a case.
+
+- Tab and Shift-Tab select, cycle and exhaust matches across the tab list,
+  scrollback and input history. The tests include unrelated words, punctuation,
+  reversed searches and a missing prefix.
+- Keyboard cases compare the submitted line before command parsing. They
+  check the exact bytes for UTF-8, Big5, CP949 and GBK-1, including insert,
+  overwrite, deletion, combining marks and wide characters. In
+  `terminal-wide-position` the cursor starts at column 5 after typing
+  `a猫😀` and moves to column 3 before inserting `!` (zero-based columns).
+- History search, overlapping macros, Ctrl-V, echo, page navigation and
+  three forms of Enter have independent expectations. The multiline editor
+  must report its name, line count, byte count and complete text.
+- The driver waits for the child process to stop on SIGSTOP after Ctrl-Z.
+  It compares terminal settings with the initial state before sending
+  SIGCONT, then finishes the interrupted command. Other cases check child
+  lock, both SIGUSR callbacks, portrait and landscape resizes, and the
+  order of buffer, display and scrollbar updates.
+
 ## Compare help and Telnet
 
 After the local setup, run either suite by name or select a case such as
@@ -266,7 +296,7 @@ in stream order. Screen snapshots end at the last matched terminal checkpoint.
 The [maintained-client suite](#maintained-client-recovery-regressions) separately
 checks corrected encoding behavior where the C client is an unreliable oracle.
 Push CI runs the default encoding, scripts, commands, mapper, display, port,
-chat, help and telnet suites against the maintained binary on each supported Zig
+chat, terminal, help and telnet suites against the maintained binary on each supported Zig
 version. PR and nightly jobs compare those cases against C.
 
 ## Selection and evidence
@@ -303,6 +333,16 @@ Two more cases exercise WILL and DO for options 31, 63, 95, 127, 159, 191,
 The PTY case `terminal-invalid-cell-size` requires pyte. A report with
 zero height or width must preserve the last valid pair. A later valid
 report must update the conversion from pixels to rows and columns.
+
+Seventeen more PTY regressions exercise the keyboard decoder. Malformed UTF-8
+must preserve each original byte and its character event, then accept a
+valid character. Backspace, Left, Home, Ctrl-U and Enter must still work
+after incomplete input. One case interrupts 16 prefixes at the UTF-8 range
+boundaries on the same line. A macro reset in a character callback must discard
+the pending bytes without emitting NUL events. Legacy cases include
+interrupted Big5, CP949 and GBK-1 and editing a four-byte GB18030 character
+as a single unit. The C reference can stall on incomplete input or split
+the GB18030 character, so these cases use explicit byte expectations.
 
 Thirteen chat regressions require Linux network namespaces. They check
 overlong handshake refusal, negative and unrepresentable file sizes,

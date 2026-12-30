@@ -143,6 +143,9 @@ def violations(case, outcome):
             errors.append(f"missing screen or unexpected kernel size at {checkpoint}")
         if screen.get("tty_echo") is not False or screen.get("tty_canonical") is not False:
             errors.append(f"expected noncanonical input with kernel echo disabled at {checkpoint}")
+    for checkpoint, expected in case.get("screen_cursor", {}).items():
+        if outcome.checkpoints.get(checkpoint, {}).get("cursor", [])[:2] != expected:
+            errors.append(f"expected cursor at {expected} in {checkpoint}")
     for checkpoint, expected in case.get("screen_cells", {}).items():
         cells = outcome.checkpoints.get(checkpoint, {}).get("cells", [])
         for row, col, value in expected:
@@ -209,6 +212,8 @@ def violations(case, outcome):
             errors.append("terminal input differs from PTY schedule")
         if outcome.trace != steps:
             errors.append("incomplete PTY schedule")
+        if any(action == "resume" for action, _ in steps) and not outcome.checkpoints.get("suspended"):
+            errors.append("PTY settings were not restored during suspension")
         if not outcome.checkpoints.get("termios_restored"):
             errors.append("PTY termios settings were not restored")
     for name in case.get("present", []):

@@ -43,7 +43,7 @@ jobs:
           zig build -j4
           zig build test -j4
           python3 -m unittest discover -s tests/parity -v
-          for suite in encoding scripts commands help telnet mapper display port chat; do
+          for suite in encoding scripts commands help telnet mapper display port chat terminal; do
             python3 tests/parity/run.py --suite "$suite" --strict --repeat 2 --zig-optimization Debug \
               --reference zig-out/bin/tt++ --candidate zig-out/bin/tt++ --artifacts "evidence/$suite"
           done

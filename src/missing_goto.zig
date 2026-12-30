@@ -9,7 +9,7 @@
 //   - show_buffer: `goto eof` skips ahead to the prompt -> labeled block around
 //     the middle/full-row printing.
 //   - cursor_*_tab_add: `end:` sits at the bottom of the `while (*ptb)` body,
-//     so `goto end` is simply `continue` of that loop.
+//     so the loop continuation must advance past a nonmatching word.
 //   - get_link_screen: `start:` sits at the top of the `while (*pts)` body, so
 //     `goto start` is `continue` of the scan loop.
 //
@@ -310,7 +310,9 @@ fn tab_add_word(flag: c_int, root: [*c]missing.struct_listroot, scroll_cnt: c_in
     var tab: [BUFFER_SIZE]u8 = undefined;
     var ptb = ptb_in;
 
-    word: while (ptb.* != 0) {
+    word: while (ptb.* != 0) : ({
+        while (ptb.* != 0 and is_space(ptb.*) == 0) ptb += 1;
+    }) {
         skip: while (ptb.* != 0) {
             switch (ptb.*) {
                 ' ', '[', ']', '"', ':', '\t', '\n', '\r', 0x0b, 0x0c => {
@@ -371,12 +373,6 @@ fn tab_add_word(flag: c_int, root: [*c]missing.struct_listroot, scroll_cnt: c_in
 
         if (root.*.used > 100) {
             return FALSE;
-        }
-
-        // end:
-
-        while (ptb.* != 0 and is_space(ptb.*) == 0) {
-            ptb += 1;
         }
     }
     return null;

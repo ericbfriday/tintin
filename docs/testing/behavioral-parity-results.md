@@ -1,18 +1,69 @@
 # Behavioral parity execution report
 
-**2026-12-29 · Linux x86_64 · All 521 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-29 · Linux x86_64 · All 567 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Keyboard and terminal coverage
+
+The [terminal suite](../../tests/parity/README.md#compare-terminal-editing)
+adds 46 comparisons. All 41 cursor operations now have at least one
+observation. Seven previously untested events cover editor completion,
+user signals, orientation changes and display updates. The inventory
+now lists 958 of 1,038 entries with partial coverage. The 80 remaining
+gaps include 42 events and 19 commands. Wrapped editing, combinations of
+input modes and testing on physical terminals still need more work.
+
+The new tests reproduced three problems on the previous Zig build.
+
+- Tab and Shift-Tab could hang on an unrelated word in history or
+  scrollback. The completion loop now advances past a rejected word
+  before trying again.
+- The client used Darwin signal numbers on Linux. Ctrl-Z failed to stop
+  the process and SIGUSR1 terminated it. The client now uses the target
+  platform's signal definitions. The driver verifies the actual stop
+  and restored terminal settings before resuming the client.
+- After an incomplete character, editing keys could become literal input.
+  The keyboard decoder now delivers the pending bytes individually before
+  dispatching the key. A callback can reset the pending input without
+  producing extra NUL events.
+
+Seventeen additional Zig regressions check malformed and interrupted UTF-8,
+Big5, CP949 and GBK-1 input, including byte values, character widths and
+the line submitted after editing. Pinned C can wait indefinitely for a
+continuation or split a four-byte GB18030 character when moving left.
+These cases use independent expectations in the maintained suite.
+
+The comparisons used pinned C at `f640973`, Python 3.14.10 and pyte 0.8.2
+on Linux x86_64, with strict checks and two runs per side.
+
+| Comparison | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C vs Zig 0.16.0 Debug | 567 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 Debug | 567 | 0 | 0 |
+| Nightly, Zig 0.17.1 Debug self | 714 | 0 | 0 |
+| Nightly, C vs Zig 0.17.1 Debug | 707 | 5 | 2 |
+| Terminal, Zig 0.16.0 Debug self | 47 | 0 | 0 |
+| Terminal, ASan/UBSan C vs Zig 0.17.1 Debug | 47 | 0 | 0 |
+| Terminal, C vs Zig 0.17.1 ReleaseSafe | 47 | 0 | 0 |
+| Terminal, C vs Zig 0.17.1 ReleaseFast | 47 | 0 | 0 |
+
+The nightly differences were the [seven known upstream cases](#triage).
+Zig passed the independent assertions in both runs of all 714 cases.
+All 84 maintained regressions passed on both Debug builds and on Zig
+0.17.1 ReleaseSafe. The 57 Python runner tests, 28 Zig tests on each
+version, 13 saved terminal replays and Zig 0.17.1 migration checks passed.
+The signal and resize results come from Linux PTYs. They do not establish
+macOS or physical terminal behavior.
 
 ## Chat and file transfer coverage
 
 The [chat suite](../../tests/parity/README.md#compare-chat-behavior) adds
 45 scripted peer cases to the two existing paired-client tests. All 32
-chat operations now have at least one direct observation. Of 1,038
-inventory entries, 934 have partial coverage and 104 remain untested.
-The largest remaining gaps are 49 events, 19 commands and 17 cursor
-operations. Chat still needs more tests with simultaneous peers, retries
-and text frames split between socket reads.
+chat operations now have at least one direct observation. At that point, 934 of
+1,038 inventory entries had partial coverage and 104 remained untested.
+Chat still needs more tests with simultaneous peers, retries and text
+frames split between socket reads.
 
 The peer runs in a private Linux network namespace. Checks cover the
 handshake, chat commands, event ordering, both byte streams, file contents

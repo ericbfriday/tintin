@@ -11,6 +11,7 @@ from unittest.mock import patch
 from cases import all_cases, fixture, generated_case, negotiation_cases, script_fixture, steps_for_ready
 from driver import DriverError, Observation, execute, fixture_bytes, safe_path, snapshot
 from run import Binary, capability, classify, normalized, read_binary, shrink, violations
+from terminal_cases import terminal_regressions
 
 
 class RunnerTests(unittest.TestCase):
@@ -179,6 +180,61 @@ print('PARITY_DONE')
         self.assertIn("terminal input differs from PTY schedule", errors)
         self.assertIn("incomplete PTY schedule", errors)
         self.assertIn("incorrect file bytes: work/events", errors)
+
+    def test_terminal_cases_are_gated_and_replayable(self):
+        cases = [c for c in all_cases() if c["suite"] == "terminal"]
+        self.assertEqual(len({c["id"] for c in cases}), 47)
+        self.assertFalse(any("audit_only" in c for c in cases))
+        self.assertEqual(json.loads(json.dumps(cases)), [c for c in all_cases(True) if c["suite"] == "terminal"])
+        recovery = list(terminal_regressions())
+        self.assertEqual(len({c["id"] for c in recovery}), 17)
+        self.assertEqual(json.loads(json.dumps(recovery)), recovery)
+        self.assertFalse({c["id"] for c in recovery} & {c["id"] for c in all_cases(True)})
+
+    def test_malformed_keyboard_bytes_are_distinct_from_replacement_text(self):
+        case = next(c for c in terminal_regressions() if c["id"] == "terminal-malformed-incomplete")
+        run = Observation(returncode=0, trace=case["steps"], checkpoints={"termios_restored": True},
+                          files={"work/case.tin": case["script"].encode()})
+        run.streams["terminal"] = b"PARITY_DONE\r\n"
+        run.streams["terminal-input"] = b"\xf0\x9f" + "猫!\r".encode()
+        run.files.update({name: fixture_bytes(data) for name, data in case["file_bytes"].items()})
+        self.assertEqual(violations(case, run), [])
+        for name in ("work/out", "work/chars"):
+            with self.subTest(file=name):
+                original = run.files[name]
+                run.files[name] = original.decode(errors="replace").encode()
+                self.assertEqual(violations(case, run), ["incorrect file bytes: " + name])
+                run.files[name] = original
+
+    def test_resume_requires_a_stopped_client(self):
+        client = self.client("print('#RETURNING BACK TO TINTIN++.'); print('PARITY_DONE')")
+        case = fixture("no-stop", driver="pty", steps=[["resume", None]])
+        outcome = execute(case, client)
+        self.assertEqual(outcome.error, "client exited before suspension")
+        self.assertEqual(outcome.returncode, 0)
+        self.assertFalse(outcome.timed_out)
+
+    def test_suspend_requires_restored_terminal_before_resume(self):
+        case = next(c for c in all_cases() if c["id"] == "terminal-suspend")
+        run = Observation(returncode=0, trace=case["steps"], checkpoints={"termios_restored": True},
+                          files={"work/case.tin": case["script"].encode(), "work/out": b"[abc]\n"})
+        run.streams["terminal"] = b"PARITY_DONE\r\n"
+        run.streams["terminal-input"] = b"ab\x1ac\r"
+        self.assertEqual(violations(case, run), ["PTY settings were not restored during suspension"])
+        run.checkpoints["suspended"] = False
+        self.assertEqual(violations(case, run), ["PTY settings were not restored during suspension"])
+        run.checkpoints["suspended"] = True
+        self.assertEqual(violations(case, run), [])
+
+    def test_cursor_position_requires_cell_coordinates(self):
+        case = fixture("cursor", driver="pty", screen_cursor={"typed": [23, 5]})
+        run = Observation(returncode=0, checkpoints={"termios_restored": True})
+        run.streams["terminal"] = b"PARITY_DONE\r\n"
+        for cursor in ([], [23, 3, False], [23, 8, False]):
+            run.checkpoints["typed"] = {"cursor": cursor}
+            self.assertIn("expected cursor at [23, 5] in typed", violations(case, run))
+        run.checkpoints["typed"] = {"cursor": [23, 5, False]}
+        self.assertEqual(violations(case, run), [])
 
     def test_chat_peer_cases_are_replayable_and_isolated(self):
         def peers(nightly):

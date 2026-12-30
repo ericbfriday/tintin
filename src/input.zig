@@ -7472,6 +7472,29 @@ fn pendingCharacter() bool {
     return charset & CHARSET_FLAG_EUC != 0 and encoding.legacyIncomplete(bytes, charset & CHARSET_FLAG_GBK1 != 0);
 }
 
+fn insertBufferedCharacter(size: c_int, width: c_int, codepoint: c_int) void {
+    const bytes: [*c]u8 = @ptrCast(&gtd.*.macro_buf);
+    const count: usize = @intCast(size);
+    var text: [5]u8 = undefined;
+    @memcpy(text[0..count], bytes[0..count]);
+    text[count] = 0;
+    _ = memmove(bytes, bytes + count, strlen(bytes + count) + 1);
+
+    inputline_insert(&text, -1);
+    if (gtd.*.ses.*.event_flags & EVENT_FLAG_INPUT != 0) {
+        _ = check_all_events(gtd.*.ses, SUB_BRA | EVENT_FLAG_INPUT, 0, 4, @constCast("RECEIVED INPUT CHARACTER"), .{ @as([*c]u8, &text), ntos(codepoint), ntos(size), ntos(width) });
+    }
+    if (width != 0 and gtd.*.ses.*.input.*.raw_len != gtd.*.ses.*.input.*.raw_pos) {
+        cursor_redraw_line(gtd.*.ses, @constCast(""));
+    } else {
+        input_printf(@constCast("%.*s"), .{ size, @as([*c]u8, &text) });
+    }
+    cursor_check_line_modified(gtd.*.ses, @constCast(""));
+    gtd.*.ses.*.input.*.flags &= ~INPUT_FLAG_HISTORYBROWSE;
+    kill_list(gtd.*.ses[0].list[LIST_COMMAND]);
+    cursor_history_find(gtd.*.ses, @constCast(""));
+}
+
 pub export fn read_line(arg_input: [*c]u8, arg_len: c_int) void {
     var input = arg_input;
     _ = &input;
@@ -7487,6 +7510,14 @@ pub export fn read_line(arg_input: [*c]u8, arg_len: c_int) void {
     _ = &index_1;
     if (((gtd.*.ses.*.log.*.mode & (@as(c_int, 1) << @intCast(@as(c_int, 4)))) != 0) and (gtd.*.ses.*.log.*.file != null)) {
         _ = fwrite(@ptrCast(@alignCast(input)), 1, @bitCast(@as(c_long, len)), gtd.*.ses.*.log.*.file);
+    }
+    // A control key cannot continue a UTF-8 or legacy character. Commit
+    // the incomplete bytes individually before matching the key or escape
+    // sequence, otherwise Backspace or an arrow becomes literal input.
+    if ((input[0] < 32 or input[0] == 127) and pendingCharacter()) {
+        const bytes: [*c]u8 = @ptrCast(&gtd.*.macro_buf);
+        // A character event can clear the remaining bytes with #cursor macro reset.
+        while (bytes[0] != 0) insertBufferedCharacter(1, 1, bytes[0]);
     }
     if ((@as(c_uint, @bitCast(@as(c_int, gtd.*.ses.*.config_flags & (@as(c_int, 1) << @intCast(@as(c_int, 4)))))) != 0) or (gtd.*.level.*.convert != 0)) {
         convert_meta(input, &gtd.*.macro_buf[strlen(@ptrCast(@alignCast(&gtd.*.macro_buf)))], FALSE);
@@ -7546,21 +7577,7 @@ pub export fn read_line(arg_input: [*c]u8, arg_len: c_int) void {
                         size = get_ascii_width(@ptrCast(@alignCast(&gtd.*.macro_buf)), &width);
                         index_1 = @as([*c]u8, @ptrCast(&gtd.*.macro_buf))[0];
                     }
-                    _ = snprintf(@ptrCast(@alignCast(&buf)), BUFFER_SIZE, "%.*s", size, @as([*c]u8, @ptrCast(@alignCast(&gtd.*.macro_buf))));
-                    inputline_insert(@ptrCast(@alignCast(&buf)), -@as(c_int, 1));
-                    if ((gtd.*.ses.*.event_flags & (@as(c_int, 1) << @intCast(@as(c_int, 6)))) != 0) {
-                        _ = check_all_events(gtd.*.ses, (@as(c_int, 1) << @intCast(@as(c_int, 2))) | (@as(c_int, 1) << @intCast(@as(c_int, 6))), 0, 4, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("RECEIVED INPUT CHARACTER"))))))), .{@as([*c]u8, @ptrCast(@alignCast(&buf))), ntos(index_1), ntos(size), ntos(width)});
-                    }
-                    if ((width != 0) and (gtd.*.ses.*.input.*.raw_len != gtd.*.ses.*.input.*.raw_pos)) {
-                        cursor_redraw_line(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
-                    } else {
-                        input_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("%.*s"))))))), .{size, @as([*c]u8, @ptrCast(@alignCast(&gtd.*.macro_buf)))});
-                    }
-                    _ = memmove(@ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&gtd.*.macro_buf))))), @ptrCast(@alignCast(&@as([*c]u8, @ptrCast(&gtd.*.macro_buf))[@bitCast(@as(usize, @intCast(size)))])), @as(usize, 1) +% strlen(&@as([*c]u8, @ptrCast(&gtd.*.macro_buf))[@bitCast(@as(usize, @intCast(size)))]));
-                    cursor_check_line_modified(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
-                    gtd.*.ses.*.input.*.flags &= ~(@as(c_int, 1) << @intCast(@as(c_int, 1)));
-                    kill_list(@as([*c][*c]struct_listroot, @ptrCast(&gtd.*.ses.*.list))[LIST_COMMAND]);
-                    cursor_history_find(gtd.*.ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast(""))))))));
+                    insertBufferedCharacter(size, width, index_1);
                     break;
                 },
             }

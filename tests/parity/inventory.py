@@ -30,7 +30,7 @@ TABLES = {
     "chat": ("tables.c", "chat_table", "Multiple peers, partial frames and file transfer retries need cases."),
     "daemon": ("tables.c", "daemon_table", "Daemon attach and detach are deferred."),
     "port": ("tables.c", "port_table", "Multiple peers, reconnects and outbound connections need cases."),
-    "cursor": ("tables.c", "cursor_table", "Input editing and terminal sequences need cases."),
+    "cursor": ("tables.c", "cursor_table", "Wrapped input and interactions between modes need more cases."),
     "edit": ("tables.c", "edit_table", "Editor lifecycle and persistence need cases."),
     "history": ("tables.c", "history_table", "History persistence and special keys need cases."),
     "draw": ("draw.c", "draw_table", "Rendering and screen-cell cases are incomplete."),
@@ -185,12 +185,12 @@ MANIFEST = {
     5: (["ignore-flush-test", "log-failed-open-recovery"], "Log mode and timing combinations need cases."),
     6: (["parse-test", "parser-malformed", "script-unknown", "script-read-multiline", "script-alias-recursion"],
         "Deeper recursion, substitution limits and prompt timing need cases."),
-    7: (["vt102-test", "pty-edit-history-resize", "encoding-pty-wide"],
+    7: (["vt102-test", "pty-edit-history-resize", "encoding-pty-wide", "terminal-wide-position", "terminal-updates"],
         "Screen modes, additional Unicode rendering, mouse, and OSC need cases."),
     8: (["mapper-save-reload"], "Lifecycle repetition, sanitizers, and malformed inputs need broader cases."),
     9: (["banner-suppressed", "help-greeting", "help-index"], "Help examples, banner variants, and validator parity need more evidence."),
     10: (["chat-transfer", "chat-cancel", "nest-queries", "class-destroy-event", "event-chunk10-test", "list-variable-test"],
-         "Chat transfer is blocked on Linux Zig initialization. Keepalive and misc fixes need cases."),
+         "Simultaneous chat peers, TCP keepalive timing and TLS cleanup need more cases."),
 }
 
 TOKEN = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[{}]', re.S)

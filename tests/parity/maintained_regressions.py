@@ -15,6 +15,7 @@ from cases import (DONE, TESTS, all_cases, fixture, negotiation_cases, script_fi
 from chat_cases import chat_regressions
 from display_cases import terminal_report
 from port_cases import port_regressions
+from terminal_cases import terminal_regressions
 from run import read_binary, run_case
 
 SEVEN = {
@@ -58,6 +59,7 @@ def regressions():
     yield from encoding_regressions()
     yield from port_regressions()
     yield from chat_regressions()
+    yield from terminal_regressions()
     # An unavailable dimension must not replace a valid cell size. Follow it
     # with a valid change to check that subsequent reports still take effect.
     yield terminal_report("invalid-cell-size",

@@ -300,7 +300,7 @@ def terminal_view(data, dimensions):
     }
 
 
-def run_steps(case, driver, process, tty, peer):
+def run_steps(case, driver, process, tty, peer, tty_before):
     dimensions = []
     consumed = {}
     for step in case.get("steps", []):
@@ -316,6 +316,23 @@ def run_steps(case, driver, process, tty, peer):
             peer.shutdown(socket.SHUT_WR)
         elif action == "type":
             driver.write(tty, "terminal-input", bytes.fromhex(operand))
+        elif action == "sigusr":
+            process.send_signal({1: signal.SIGUSR1, 2: signal.SIGUSR2}[operand])
+        elif action == "resume":
+            # Wait for this client to stop. A printed message alone cannot
+            # distinguish suspension from a no-op or a wrong signal number.
+            while True:
+                pid, status = os.waitpid(process.pid, os.WNOHANG | os.WUNTRACED)
+                if pid:
+                    if not os.WIFSTOPPED(status):
+                        process.returncode = os.waitstatus_to_exitcode(status)
+                        raise DriverError("client exited before suspension")
+                    if os.WSTOPSIG(status) != signal.SIGSTOP:
+                        raise DriverError("unexpected stop signal")
+                    break
+                driver.pump(0.01)
+            driver.out.checkpoints["suspended"] = termios.tcgetattr(tty) == tty_before
+            process.send_signal(signal.SIGCONT)
         elif action == "resize":
             rows, columns = operand
             driver.pump(0)
@@ -436,7 +453,7 @@ def execute(case, binary, *, sanitized=False):
                 peer.setblocking(False)
                 peer.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 selector.register(peer, selectors.EVENT_READ, "server-to-client")
-            run_steps(case, driver, process, tty, peer)
+            run_steps(case, driver, process, tty, peer, tty_before)
             driver.drain(process)
         except TimeoutError as exc:
             out.timed_out = True
