@@ -175,6 +175,9 @@ def forward_fixtures():
 
 
 def command_fixtures():
+    yield from list_control_fixtures()
+    yield from external_text_fixtures()
+    yield from session_fixtures()
     yield from config_fixtures()
     yield from scan_fixtures()
     yield from state_fixtures()
@@ -414,3 +417,129 @@ def editor_fixtures():
 #var source {{café}{aaa}{猫}{bbb}{abc}{ccc}}
 #edit load source
 #edit write out""", {"work/out": "abc\ncafé\n猫\n"}, ["edit:CREATE", "edit:LOAD", "edit:WRITE"])
+
+
+def list_control_fixtures():
+    flags = ["command:" + name for name in ("debug", "message", "info", "ignore")]
+    changes = ("debug aliases on", "message aliases on", "info aliases on", "ignore aliases on",
+               "ignore aliases off", "message aliases", "debug aliases", "info aliases")
+    yield command("list-control", "#line verbose {#" + ";#".join(changes) + "}",
+                  [f"#OK: #{item.split()[0].upper()} STATUS FOR ALIASES HAS BEEN SET TO: "
+                   + ("ON." if i < 4 else "OFF.") for i, item in enumerate(changes)], flags)
+    yield command("ignore-multiple", """#alias test {#showme active}
+#line verbose {#ignore {actions aliases} on}
+test
+#ignore aliases off
+test""", ["#OK: #IGNORE STATUS FOR ACTIONS HAS BEEN SET TO: ON.",
+          "#OK: #IGNORE STATUS FOR ALIASES HAS BEEN SET TO: ON.",
+          "#NO SESSION ACTIVE. USE: #session {name} {host} {port} TO START ONE.", "active"],
+                  ["command:ignore", "command:alias"])
+
+    errors = ["#SYNTAX: #DEBUG {aliases} [ON|OFF|LOG]", "#SYNTAX: #IGNORE {aliases} [ON|OFF]",
+              "#SYNTAX: #MESSAGE {aliases} [ON|OFF]", "#SYNTAX: #INFO {aliases} [ON|OFF|LIST|SAVE]",
+              "#ERROR: #KILL {unknown} {item}: UNKNOWN LIST."]
+    yield command("list-control-invalid", """#event {RECEIVED ERROR} {#line log errors {[%0]}}
+#debug aliases NO
+#ignore aliases NO
+#message aliases NO
+#info aliases NO
+#kill unknown item
+#line verbose {#kill alias missing}""", errors + ["#KILL: NO MATCHES FOUND FOR ALIAS {missing}."],
+                  flags + ["command:kill", "event:RECEIVED ERROR"],
+                  file_bytes={"work/errors": "".join(f"[{message}]\n" for message in errors)})
+
+    yield command("kill-pattern", """#alias alfa one
+#alias bravo two
+#alias apple three
+#variable keep café
+#kill alias {a%*}
+#info aliases save
+#showme {left[&info[ALIASES][]][$info[ALIASES][1][arg1]][$info[ALIASES][1][arg2]]}
+#line verbose {#kill aliases all}
+#info aliases save
+#showme {cleared[&info[ALIASES][]][$keep]}""",
+                  ["left[1][bravo][two]", "#OK: #ALIAS LIST CLEARED.", "cleared[0][café]"],
+                  ["command:info", "command:kill"])
+    for name, cmd, lines in (("kill", "#kill all", []),
+                             ("killall", "#killall", ["\x1b[1;31m#NOTICE: PLEASE CHANGE #KILLALL TO #KILL ALL."])):
+        yield command(name + "-lists", "#variable key 1\n#alias foo test\n" + cmd +
+                      "\n#info aliases save\n#showme {[$key][&info[ALIASES][]]}",
+                      lines + ["[$key][0]"], ["command:" + name, "command:info"])
+
+
+def external_text_fixtures():
+    # All shell commands are fixed. The fixture bytes are only read as data
+    # except for the explicit, trusted TinTin commands in script-execute.
+    yield command("script-execute", "#script {cat in}\n#showme {[$ok]}", ["hello", "[猫]"],
+                  ["command:script"], files={"in": "#variable ok 猫\n#showme {hello}"})
+    for name, data, rows in (
+        ("lines", b"\xef\xbb\xbfa\r\nA;B\n\ncaf\xc3\xa9\n9\x00Q\ntail",
+         [b"\xef\xbb\xbfa\r", b"A;B", b"", b"caf\xc3\xa9", b"9", b"tail"]),
+        ("invalid", b"a\xc3x\n\xed\xa0\x80\n\xe7\x8c\xab\n", [b"a\xc3x", b"\xed\xa0\x80", "猫".encode()]),
+        ("literal", b"#showme {hello}\n#end\n", [b"#showme {hello}", b"#end"]),
+    ):
+        log = b"[" + b"".join(b"{" + row + b"}" for row in rows) + b"]\n"
+        yield command("script-capture-" + name,
+                      "#variable rows stale\n#script rows {cat in}\n#line log ev {[$rows[]]}", [],
+                      ["command:script"], files={"in": {"hex": data.hex()}}, file_bytes={"work/ev": {"hex": log.hex()}})
+    data = {"hex": b"\xef\xbb\xbfA\r\n\x00\xc3x\nlast".hex()}
+    yield command("system-redirect", "#system {cat in > out}\n#showme complete", ["complete"],
+                  ["command:system"], files={"in": data}, file_bytes={"work/out": data})
+    yield command("external-errors", "#script\n#system\n#textin missing",
+                  ["#SYNTAX: #SCRIPT <VARIABLE> <SHELL COMMAND>", "#SYNTAX: #SYSTEM <COMMAND>",
+                   "#ERROR: #TEXTIN {missing}: FILE NOT FOUND."],
+                  ["command:script", "command:system", "command:textin"])
+
+    # Label every byte so a dropped or repeated row is unambiguous. NUL
+    # truncates one row and LF splits one row into two. Keep CR intact.
+    sweep = [f"{i:02X}=".encode() + bytes([i]) + b"!" for i in range(256)]
+    expected = sweep.copy()
+    expected[0] = b"00="
+    expected[10:11] = [b"0A=", b"!"]
+    for name, data, rows in (
+        ("all-bytes", b"\n".join(sweep), expected),
+        ("empty", b"", []),
+        ("endings", b"aa\nbb\r\n\nend", [b"aa", b"bb\r", b"", b"end"]),
+        ("nul", b"before\x00after\n\x00hidden\nnext\n", [b"before", b"", b"next"]),
+        ("unicode", "\ufeffcafé\n猫😀\ne\u0301".encode(), ["\ufeffcafé".encode(), "猫😀".encode(), "e\u0301".encode()]),
+        ("literal", b"#showme {hi};$x%1\n#end", [b"#showme {hi};$x%1", b"#end"]),
+        ("invalid", b"\x80\xed\xa0\x80\n\xe7\x8c\xab\n\xf0\x9f", [b"\x80\xed\xa0\x80", "猫".encode(), b"\xf0\x9f"]),
+    ):
+        script = """#event {SESSION DISCONNECTED} {#gts #delay {0.05} {""" + DONE + """}}
+#session {probe} {@HOST@} {@PORT@}
+#config charset UTF-8
+#event {SENT OUTPUT} {#line log ev {sent[%0][%1]}}
+#textin in
+#send READY"""
+        writes = [row + b"\r\n" for row in [*rows, b"READY"]]
+        log = b"".join(b"sent[" + row + b"][%d]\n" % len(row) for row in writes)
+        yield fixture("textin-" + name, script, suite="commands", driver="tcp", stderr="", exact_files=True,
+                      steps=[steps_for_ready("client-to-server", writes[-1]), ["eof", None]],
+                      covers=["command:textin", "event:SENT OUTPUT"], files={"in": {"hex": data.hex()}},
+                      file_bytes={"work/ev": {"hex": log.hex()}}, **{"client-to-server": {"hex": b"".join(writes).hex()}})
+
+
+def session_fixtures():
+    yield command("session-absent", "#all {hi}\n#snoop absent\n#zap absent",
+                  ["#ALL: THERE AREN'T ANY SESSIONS.", "#SNOOP: THERE'S NO SESSION NAMED {absent}.",
+                   "#ZAP: THERE'S NO SESSION NAMED {absent}"], ["command:all", "command:snoop", "command:zap"])
+    # Log both callbacks through gts so session buffer flush order cannot
+    # substitute for the order in which #all actually visits the sessions.
+    setup = """#session {probe} {@HOST@} {@PORT@}
+#alias emit {#send left;#gts #line log ev first}
+#session {other} {@HOST@} {@PORT@}
+#alias emit {#send right;#gts #line log ev second}
+#all emit
+"""
+    for name, body, counts, extra in (
+        ("snoop", "#snoop probe on\n#probe {#showme watched}\n#snoop probe off\n#probe {#showme hidden}",
+         {"[probe] \x1b[0mwatched": 1, "hidden": 0}, False),
+        ("zap", "#zap probe\n#all emit", {"#SESSION 'probe' DIED.": 1}, True),
+    ):
+        right = b"right\r\n" * (2 if extra else 1)
+        yield fixture("session-" + name, setup + body + "\n" + DONE, suite="commands", driver="tcp",
+                      second_session=True, exact_files=True, stderr="", counts=counts,
+                      steps=[steps_for_ready("client-to-server", b"left\r\n"), steps_for_ready("second-to-server", right)],
+                      file_bytes={"work/ev": "first\nsecond\n" + ("second\n" if extra else "")},
+                      covers=["command:all", "command:" + name],
+                      **{"client-to-server": "left\r\n", "second-to-server": right.decode()})

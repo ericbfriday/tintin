@@ -53,6 +53,13 @@ def fixture_bytes(value):
     raise ValueError("expected text or a single hex field")
 
 
+def script_text(case, port):
+    script = case["script"]
+    if port is None:
+        return script
+    return script.replace("@PORT@", str(port)).replace("@HOST@", case.get("host", "127.0.0.1"))
+
+
 def snapshot(root):
     """Record names, kinds, permission bits, and file data without following links."""
     manifest, files = {}, {}
@@ -383,11 +390,8 @@ def execute(case, binary, *, sanitized=False):
             listener.listen(2)
             listener.setblocking(False)
             out.port = listener.getsockname()[1]
-        script = case.get("script")
-        if script is not None:
-            if out.port is not None:
-                script = script.replace("@PORT@", str(out.port)).replace("@HOST@", host)
-            (work / "case.tin").write_text(script, encoding="utf-8")
+        if case.get("script") is not None:
+            (work / "case.tin").write_text(script_text(case, out.port), encoding="utf-8")
         before, _ = snapshot(root)
         env = {"HOME": str(home), "PATH": os.defpath, "LC_ALL": "C", "TERM": "xterm",
                "TZ": "UTC", "COLUMNS": str(COLS), "LINES": str(ROWS),
@@ -410,7 +414,7 @@ def execute(case, binary, *, sanitized=False):
             io = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
         args = ["-G", "-T"] if kind == "pty" else ["-H", "-G", "-T"]
         args += case.get("args", [])
-        if script is not None:
+        if case.get("script") is not None:
             args.append("case.tin")
         argv = [str(binary), *args]
         if kind == "chat":

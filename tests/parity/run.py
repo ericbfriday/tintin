@@ -15,7 +15,7 @@ import sys
 
 from build_reference import REFERENCE, ROOT, host, linkage, sha256, version
 from cases import all_cases, generated_case, simpler
-from driver import MARKER, execute, fixture_bytes, json_bytes, safe_path
+from driver import MARKER, execute, fixture_bytes, json_bytes, safe_path, script_text
 
 SUITES = ("all", "core", "commands", "scripts", "files", "network", "chat", "terminal", "generated",
           "encoding", "help", "telnet", "mapper", "display", "port")
@@ -119,10 +119,10 @@ def violations(case, outcome):
     # by the script and is never typed into a parity PTY.
     if output.count(MARKER) != 1:
         errors.append(f"expected exactly one completion marker in {stream}")
-    for name in ("stdout", "stderr", "client-to-server"):
+    for name in ("stdout", "stderr", "client-to-server", "second-to-server"):
         if name in case:
             expected = fixture_bytes(case[name])
-            for delta in differences({name: expected}, {name: bytes(outcome.streams[name])}):
+            for delta in differences({name: expected}, {name: bytes(outcome.streams.get(name, b""))}):
                 errors.append(f"{name} differs at byte {delta['offset']}: "
                               f"expected {delta['reference_context_hex']}, got {delta['candidate_context_hex']}")
     # Order is independent of equality across two implementations.
@@ -221,7 +221,7 @@ def violations(case, outcome):
             errors.append(f"missing file: {name}")
     expected_files = dict(case.get("file_bytes", {}))
     if case.get("exact_files"):
-        expected_files["work/case.tin"] = case["script"]
+        expected_files["work/case.tin"] = script_text(case, outcome.port)
         expected_files.update({"work/" + name: data for name, data in case.get("files", {}).items()})
         for name in sorted(outcome.files.keys() - expected_files.keys()):
             errors.append(f"unexpected file: {name}")

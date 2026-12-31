@@ -7499,7 +7499,7 @@ pub export fn do_kill(arg_ses: [*c]struct_session, arg_arg: [*c]u8, arg_arg1: [*
         }
     }
     if (index_1 == LIST_MAX) {
-        show_error(ses, LIST_COMMAND, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("#ERROR: #KILL {%s} {%s}: NO MATCH FOUND."))))))))))))), .{arg1, arg2});
+        show_error(ses, LIST_COMMAND, @constCast("#ERROR: #KILL {%s} {%s}: UNKNOWN LIST."), .{ arg1, arg2 });
     }
     return ses;
 }

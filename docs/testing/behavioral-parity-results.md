@@ -1,8 +1,63 @@
 # Behavioral parity execution report
 
-**2026-12-29 · Linux x86_64 · All 603 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-31 · Linux x86_64 · All 657 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Incoming text, command output and session coverage
+
+The [Telnet suite](../../tests/parity/README.md#compare-help-and-telnet)
+adds 31 output scenarios. The [command suite](../../tests/parity/README.md#compare-command-state-and-file-handling)
+adds 22 cases and the display suite adds a cursor position report.
+The inventory now lists 998 of 1,038 entries with partial coverage.
+The remaining 40 gaps include 19 events, six commands, five daemon
+operations, eight Telnet options, the NAWS handler and one ABI check.
+The eight options still have independent Zig tests.
+
+- The output scenarios check raw and stripped bytes at every processing
+  stage. They exercise split UTF-8, interrupted and malformed sequences,
+  prompt lengths, packet patch expiry, catch handlers and VT100 queries.
+  The callback acknowledgements force separate reads for split sequences.
+- The file cases distinguish executing a script from capturing its output.
+  They check every byte sent by `#textin`, including CR before CRLF and
+  truncation at an embedded NUL followed by recovery on the next row.
+  The byte sweep covers all 256 values, checking 1,798 wire bytes and
+  258 send callbacks including the final acknowledgement.
+- The session cases check both sockets independently and ensure a broadcast
+  visits the surviving session after `#zap`. The runner now checks the
+  materialized script and the complete second connection transcript.
+- The port reported a failed search when `#kill` was given an unknown
+  list. It now reports `UNKNOWN LIST` like the reference. An unmatched
+  pattern in an existing list still produces a separate message.
+
+Local comparisons used the pinned C client at `f640973` on Linux x86_64.
+The totals count each distinct fixture once. After adding the byte sweep,
+the full command suite ran again with the same binaries. The other
+fixtures were unchanged.
+
+| Strict comparison, two runs per side | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C vs Zig 0.16.0 Debug | 657 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 Debug | 657 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 ReleaseFast | 657 | 0 | 0 |
+| Nightly, Zig 0.17.1 Debug self | 804 | 0 | 0 |
+| Nightly, C vs Zig 0.17.1 Debug | 797 | 5 | 2 |
+| Commands, Telnet and two focused cases, ASan/UBSan C vs Zig 0.17.1 Debug | 161 | 0 | 0 |
+| Commands, Telnet and two focused cases, C vs Zig 0.17.1 ReleaseSafe | 161 | 0 | 0 |
+
+Zig passed both runs of the independent assertions for all 804 cases.
+The nightly differences were the [seven known C failures](#triage).
+The two focused cases were `tcp-session-isolation` and
+`terminal-cursor-position`. Both clients pass a zero column for the
+two-field cursor position report and print flag diagnostics for some
+VT100 catch handlers. The tests preserve those observations.
+
+All 55 saved replays passed, covering the 54 new cases and the stricter
+session isolation case. Twelve cases also passed five repetitions per
+side. The 89 maintained regressions passed on both Debug builds and
+Zig 0.17.1 ReleaseSafe. Both Zig versions passed 28 unit and ABI tests.
+All 61 Python tests, generator checks and Zig 0.17.1 migration checks
+passed. These local runs did not cover macOS or hosted CI.
 
 ## Map input and drawing coverage
 
@@ -10,8 +65,8 @@ The [display suite](../../tests/parity/README.md#compare-mapper-and-display-beha
 adds 36 cases, including 13 interactive VT map scenarios. All ten draw
 operations now have a direct check. The path walk case also verifies that
 `END OF PATH` fires on the last forward step before walking back.
-The inventory now lists 977 of 1,038 entries with partial coverage.
-The 61 gaps include 28 events and 18 commands. The pinned mouse handler
+At that point, 977 of 1,038 entries had partial coverage.
+The 61 gaps included 28 events and 18 commands. The pinned mouse handler
 dispatches `MAP MOUSE LOCATION`. The separately listed `MAP LOCATION`
 event remains untested.
 

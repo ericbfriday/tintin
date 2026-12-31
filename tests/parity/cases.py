@@ -8,6 +8,7 @@ import zlib
 from case_helpers import DONE, fixture, script_fixture, steps_for_ready
 from chat_cases import chat_peer_fixtures
 from command_cases import command_fixtures
+from output_cases import output_fixtures
 from display_cases import display_fixtures
 from mapper_cases import mapper_fixtures
 from port_cases import port_fixtures
@@ -227,7 +228,8 @@ def network_fixtures(nightly):
 #delay {0.2} {""" + DONE + "}", [
         steps_for_ready("client-to-server", b"FIRST_ONE"),
         steps_for_ready("second-to-server", b"SECOND_TWO"),
-    ], [], second_session=True)
+    ], [], second_session=True, exact_files=True, stderr="",
+        **{"client-to-server": "FIRST_ONE\r\n", "second-to-server": "SECOND_TWO\r\n"})
     yield tcp("tcp-nvt", setup, [ready, ["send", (b"CR\r\0NEXT\r\nIAC\xff\xffEND\n" + unsupported).hex()],
               steps_for_ready("client-to-server", refusal), eof],
               ["CR", "NEXT", "IAC", "END"], once=["NEXT", "IAC"], reply=refusal.hex())
@@ -1355,6 +1357,7 @@ def all_cases(nightly=False):
     yield from files_fixtures()
     yield from help_fixtures()
     yield from telnet_fixtures()
+    yield from output_fixtures()
     yield from network_fixtures(nightly)
     yield from pty_fixtures()
     yield from terminal_fixtures()

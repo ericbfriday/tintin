@@ -85,7 +85,7 @@ print('PARITY_DONE')
 
     def test_commands_are_required_and_replayable(self):
         cases = [case for case in all_cases() if case["suite"] == "commands"]
-        self.assertEqual(len({case["id"] for case in cases}), 80)
+        self.assertEqual(len({case["id"] for case in cases}), 102)
         self.assertEqual(cases, json.loads(json.dumps(cases)))
         self.assertEqual(cases, [case for case in all_cases(True) if case["suite"] == "commands"])
         for case in cases:
@@ -137,7 +137,7 @@ print('PARITY_DONE')
                 self.assertEqual(result["differences"], [])
 
     def test_mapper_and_display_gate(self):
-        for suite, count in (("mapper", 21), ("display", 65)):
+        for suite, count in (("mapper", 21), ("display", 66)):
             cases = [case for case in all_cases() if case["suite"] == suite]
             self.assertEqual(len({case["id"] for case in cases}), count)
             self.assertEqual(cases, json.loads(json.dumps(cases)))
@@ -403,9 +403,48 @@ print('PARITY_DONE')
         run.streams["stdout"] = (header + footer + "\nPARITY_DONE\n").encode()
         self.assertEqual(violations(case, run), [])
 
+    def test_two_session_transcripts_and_script_are_independently_checked(self):
+        case = next(c for c in all_cases() if c["id"] == "session-zap")
+        materialized = case["script"].replace("@HOST@", "127.0.0.1").replace("@PORT@", "43210").encode()
+        result = Observation(returncode=0, port=43210, trace=case["steps"],
+                             files={"work/case.tin": materialized, "work/ev": b"first\nsecond\nsecond\n"})
+        result.streams["stdout"] = b"#SESSION 'probe' DIED.\nPARITY_DONE\n"
+        result.streams["client-to-server"] = b"left\r\n"
+        result.streams["second-to-server"] = b"right\r\n" * 2
+        self.assertEqual(violations(case, result), [])
+        result.files["work/case.tin"] = materialized.replace(b"43210", b"43211")
+        result.streams["second-to-server"] = b"right\r\n"
+        errors = violations(case, result)
+        self.assertIn("incorrect file bytes: work/case.tin", errors)
+        self.assertTrue(any(e.startswith("second-to-server differs at byte 7") for e in errors))
+
+    def test_output_events_preserve_fragment_bytes_and_callback_order(self):
+        cases = {c["id"]: c for c in all_cases() if c["id"].startswith("output-")}
+        self.assertEqual(len(cases), 31)
+        self.assertEqual(cases, json.loads(json.dumps(cases)))
+        for name, old, wrong in (
+            ("patch-emoji", b"O[\xf0]", "O[�]".encode()),
+            ("prompt-unicode", b"[19][10]", b"[9][4]"),
+            ("catch-received-line", b"C[blocked][blocked]\n", b""),
+            ("rewrite", b"fired\nD[new][new]", b"D[old][old]\nfired"),
+        ):
+            with self.subTest(name=name):
+                case = cases["output-" + name]
+                log = fixture_bytes(case["file_bytes"]["work/ev"])
+                script = case["script"].replace("@HOST@", "127.0.0.1").replace("@PORT@", "43210")
+                result = Observation(returncode=0, port=43210, trace=case["steps"],
+                                     files={"work/case.tin": script.encode(), "work/ev": log})
+                result.streams["stdout"] = b"new\nPARITY_DONE\n"
+                result.streams["client-to-server"] = fixture_bytes(case["client-to-server"])
+                result.streams["server-to-client"] = b"".join(
+                    bytes.fromhex(data) for step, data in case["steps"] if step == "send")
+                self.assertEqual(violations(case, result), [])
+                result.files["work/ev"] = log.replace(old, wrong, 1)
+                self.assertEqual(violations(case, result), ["incorrect file bytes: work/ev"])
+
     def test_telnet_option_coverage_and_reset_sequence(self):
         gate = [case for case in all_cases() if case["suite"] == "telnet"]
-        self.assertEqual(len(gate), 26)
+        self.assertEqual(len(gate), 57)
         self.assertFalse(any("audit_only" in case for case in gate))
         for direction, verb in (("will", 251), ("do", 253)):
             seen = []

@@ -104,7 +104,7 @@ The runner fails on mismatches, crashes, timeouts, instability and missing capab
 
 ## Compare command state and file handling
 
-Run all 80 command cases against the pinned client after the local setup.
+Run all 102 command cases against the pinned client after the local setup.
 
 ```bash
 python3 tests/parity/run.py --suite commands --strict --repeat 2 --require-pin \
@@ -116,6 +116,21 @@ python3 tests/parity/run.py --suite commands --strict --repeat 2 --require-pin \
 - 10 cursor and editor cases check input after individual edits, including movement across wide characters, word deletion, cut and paste, history, multiline navigation and saved files. The editor load case expects the table keys in stored order, as in the pinned client.
 - 15 class, history, log, line and event cases check state transitions, saved data, command captures, raw MSDP bytes and callback order. The BENCHMARK check covers the missing argument diagnostic. It makes no timing assertion.
 - 11 removal cases create a named entry, remove it and check the diagnostic on a second removal.
+- Six list cases exercise `#debug`, `#message`, `#info`, `#ignore`, `#kill`
+  and `#killall`. They check saved list contents and distinguish an unknown
+  list from a missing entry. The error callback must exclude ordinary messages.
+- Thirteen file and shell cases check `#script` execution and capture,
+  `#system` redirection, diagnostics and `#textin` forwarding. The shell
+  commands use fixed filenames inside each temporary directory. The tests
+  compare literal command text, blank lines, byte-order marks, invalid UTF-8,
+  NULs and unterminated final rows. Each forwarded row has an exact byte
+  count and a corresponding `SENT OUTPUT` event. The `textin-all-bytes`
+  fixture sends every byte value with a two-digit hex label. It verifies
+  the truncated NUL row and both halves of the LF row independently.
+- Three session cases check missing sessions, broadcast order, snooping
+  and removing one of two sessions. The driver checks each connection's
+  full transcript and the script with its assigned loopback endpoint.
+  The two sessions share a log through `#gts` to record callback order.
 
 Each case declares the pinned inventory entries that it exercises in `covers`.
 The inventory rejects unknown keys. A link indicates partial coverage of the
@@ -212,14 +227,19 @@ both the route and its reverse. The run and travel cases capture the
 actual commands and line endings. The separate `mapper-save-reload` file
 case checks that the world was destroyed before reading the saved rooms.
 
-The 65 display cases check control bytes, drawing, split regions,
-scrollback navigation, search and raw and plain file output. Twenty run in
+The 66 display cases check control bytes, drawing, split regions,
+scrollback navigation, search and raw and plain file output. Twenty-one run in
 a PTY. They deliver terminal reports, mouse gestures and UTF-8 keystrokes
 after a readiness marker and compare the callback logs byte for byte.
 `terminal-combining-keys` checks that a combining mark consumes two UTF-8
 bytes and zero columns, then an emoji consumes four bytes and two columns.
 The runner also checks the input bytes, completed steps and restored
 terminal settings for every PTY case.
+
+The `terminal-cursor-position` case sends two cursor position reports.
+The pinned parser passes the row and a zero column to `CATCH VT100 CPR`
+because it commits parameters only at semicolons. The fixture records
+this behavior for comparison with the port.
 
 The [VT map cases](map_mouse_cases.py) wait for `MAP UPDATED VTMAP` before
 taking a screen snapshot or sending mouse input. They check ASCII, Unicode,
@@ -289,6 +309,21 @@ done
 - Each of the 104 help topics runs in isolation. The runner requires the expected command heading or a distinctive body fragment followed by the footer. It compares all output bytes, including colors and line breaks. It does not execute the examples.
 - Sixteen Telnet cases check both WILL and DO for 248 options. Each sends the offer twice, resets it with WONT or DONT, then repeats the offer. Expected replies account for duplicate suppression, silent MSSP and the special compression handlers with MCCP disabled. The remaining eight options run in the [maintained suite](#maintained-client-recovery-regressions) because the C client shifts a signed integer into bit 31.
 - Ten additional Telnet cases exercise inline controls, GA and EOR events, the legacy MCCP1 marker, terminal type and speed, rejected and accepted charset requests, and MSDP, MSSP, ZMP and GMCP events. Every case checks the exact client stream and requires an action to acknowledge text after the final command before EOF.
+
+The 57 Telnet cases include 31 [output scenarios](output_cases.py).
+They compare callback order, raw and stripped text, prompt byte lengths,
+actions, substitutions and cancellation at four stages. The tests also
+cover device queries, cursor moves, window titles and the exact reply
+to a device status request. The pinned client prints flag diagnostics
+for some VT100 catch handlers. Those remain in the compared streams.
+
+For example, `--case output-patch-emoji` sends one byte of a four-byte
+character at a time. Before sending each subsequent fragment, the driver
+waits for the client to acknowledge `PACKET PATCH`. This makes the split
+observable even if the network stack coalesces writes. The log checks
+the incomplete bytes at each step and the complete line after reassembly.
+Other fixtures cover patch expiry, a leading newline that completes a
+pending line and Telnet GA bypassing the delay.
 
 ## Compare text encodings
 

@@ -149,6 +149,12 @@ def terminal_report(name, reports, handlers, expected, *, setup="", covers=None)
 
 
 def report_fixtures():
+    # The pinned input parser commits parameters on semicolons. The last
+    # parameter before R is omitted, so a two-field report passes column 0.
+    yield terminal_report("cursor-position", b"\x1b[12;34R\x1b[1;2R", [("CATCH VT100 CPR", 2)],
+                          "CATCH VT100 CPR[12][0]\nCATCH VT100 CPR[1][0]\n",
+                          setup="#event {VT100 CPR} {#nop}", covers=["event:VT100 CPR"])
+
     yield terminal_report("focus", b"\x1b[O\x1b[2t\x1b[1t\x1b[I", [("SCREEN FOCUS", 1), ("SCREEN MINIMIZED", 1)],
                           "SCREEN FOCUS[0]\nSCREEN MINIMIZED[1]\nSCREEN MINIMIZED[0]\nSCREEN FOCUS[1]\n")
 
