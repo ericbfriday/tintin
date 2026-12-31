@@ -175,6 +175,8 @@ def forward_fixtures():
 
 
 def command_fixtures():
+    yield from catalog_fixtures()
+    yield from process_fixtures()
     yield from list_control_fixtures()
     yield from external_text_fixtures()
     yield from session_fixtures()
@@ -195,7 +197,8 @@ def state_fixtures():
 #class first close""",
                   ["create[first]", "on[first]", "create[second]", "off[first]", "on[second]",
                    "off[second]", "on[first]", "off[first]"],
-                  ["event:CLASS CREATED", "event:CLASS ACTIVATED", "event:CLASS DEACTIVATED"])
+                  ["command:class", "class:OPEN", "class:CLOSE", "event:CLASS CREATED",
+                   "event:CLASS ACTIVATED", "event:CLASS DEACTIVATED"])
     yield command("class-snapshot", """#class test assign {#alias abc {#showme {alpha}};#action {xyz} {#nop}}
 #class test size n
 #class test save
@@ -256,7 +259,8 @@ abc""", ["read[data.tin]", "#CLASS {test} IS NOW BEING DEBUGGED.",
 #log remove logs/temp""",
                   ["café", "中", "#LOG INFO: FILE  = ", "#LOG INFO: LEVEL = HIGH", "#LOG INFO: MODE  = PLAIN",
                    "#LOG INFO: LINE  = ", "#LOG INFO: NEXT  = ", "#LOG INFO: STAMP = STAMP"],
-                  ["log:" + op for op in ("MAKE", "TIMESTAMP", "OVERWRITE", "OFF", "APPEND", "INFO", "REMOVE")],
+                  ["command:log", "log:MAKE", "log:TIMESTAMP", "log:OVERWRITE", "log:OFF",
+                   "log:APPEND", "log:INFO", "log:REMOVE"],
                   file_bytes={"work/logs/out": "STAMPcafé\nSTAMP中\n"})
     yield command("line-logging", """#var x blue
 #line logmode plain {#line log out {<123>red<088>}}
@@ -543,3 +547,94 @@ def session_fixtures():
                       file_bytes={"work/ev": "first\nsecond\n" + ("second\n" if extra else "")},
                       covers=["command:all", "command:" + name],
                       **{"client-to-server": "left\r\n", "second-to-server": right.decode()})
+
+
+def catalog_fixtures():
+    # A filtered listing fills rows left to right, with a different colour
+    # for flow control statements. The screen reader keeps column padding.
+    for name, prefix, words, border in (
+        ("mixed", "S", "scan screen script send session showme snoop split ssl substitute switch system", "#"),
+        ("partial", "b", "banner bell break buffer button", "#"),
+        ("none", "bob", "", "#"),
+        ("reader", "z", "zap", " "),
+    ):
+        cells = [("\x1b[38;5;040m" if word in ("break", "switch") else "\x1b[38;5;044m") + word.ljust(20)
+                 for word in words.split()]
+        rows = ["".join(cells[i:i + 4]) for i in range(0, len(cells), 4)]
+        setup = "#config {screen reader} on\n" if name == "reader" else ""
+        yield command("commands-" + name, setup + "#commands " + prefix,
+                      [" COMMANDS ".center(80, border), *rows, border * 80], ["command:commands"])
+
+    banners = (
+        ("Carrion Fields", "carrionfields.net 4449"),
+        ("Kallisti MUD", "kallistimud.com 4000"),
+        ("Legends of Kallisti", "legendsofkallisti.com 4000"),
+        ("New Worlds Ateraan", "ateraan.com 4002"),
+        ("Northern Crossroads", "ncmud.org 9000"),
+        ("RetroMUD", "96.126.116.118 3000"),
+    )
+    yield command("banner-list", "#banner help\n#banner list",
+                  ["#SYNTAX: #BANNER {INIT|LIST|RANDOM|SAVE|TEST}", " BANNERS ".center(80, "#"),
+                   *(f"[{name:<30}]  {address}" for name, address in banners), "#" * 80], ["command:banner"])
+
+    for name, text, displayed, missing in (
+        ("case", "hello xyzzq WORLD cat a zoo tin zzz", "hello xyzzq WORLD cat a zoo tin zzz", {"xyzzq", "zzz"}),
+        ("mixed", "a cat! foo-bar café déjà 猫 naïve 123 😀 ZIG", "a cat! foo-bar café déjà naïve ZIG", set()),
+    ):
+        lines = [("\x1b[1;31m" if word in missing else "\x1b[1;32m") + word for word in displayed.split()]
+        yield command("dictionary-" + name, "#dictionary {" + text + "}", lines, ["command:dictionary"])
+
+    yield command("daemon-errors", "#daemon unknown\n#daemon input\n#daemon input café\n#daemon list",
+                  ["#ERROR: #DAEMON {unknown}: INVALID DAEMON OPTION.", "#SYNTAX: #DAEMON INPUT <TEXT>",
+                   "#DAEMON INPUT: YOU MUST BE ATTACHED TO A DAEMON TO SEND INPUT.",
+                   "#THESE DAEMONS HAVE BEEN DEFINED:"], ["command:daemon", "daemon:INPUT", "daemon:LIST"])
+    yield command("write-errors", """#event {WRITE ERROR} {#showme {bad[%0][%1]}}
+#write
+#write {café.map}
+#write {missing/猫.tin}""",
+                  ["bad[][INVALID FILE NAME]", "#SYNTAX: #WRITE <FILENAME> [FORCE]",
+                   "bad[café.map][INVALID FILE EXTENSION]", "#WRITE {café.map}: USE {FORCE} TO OVERWRITE .map FILES.",
+                   "bad[missing/猫.tin][FAILED TO OPEN]", "#ERROR: #WRITE: COULDN'T OPEN {missing/猫.tin} TO WRITE."],
+                  ["command:write", "event:WRITE ERROR"], files={"café.map": "untouched\n"})
+    yield command("reformat-missing", """#event {REFORMAT #ERROR: #TEXTIN {%s}: FILE NOT FOUND.} {#variable result {missing %s}}
+#textin café
+#unevent {REFORMAT #ERROR: #TEXTIN {%s}: FILE NOT FOUND.}
+#textin café""", ["missing café", "#ERROR: #TEXTIN {café}: FILE NOT FOUND."],
+                  ["command:textin", "command:unevent", "event:REFORMAT "])
+    yield command("reformat-syntax", """#run probe
+#ssl probe
+#event {REFORMAT #SYNTAX: #RUN <NAME> <SHELL COMMAND>} {#variable result {missing command}}
+#run
+#ssl""", ["#SYNTAX: #RUN <NAME> <SHELL COMMAND>", "#SYNTAX: #SSL <NAME> <HOST> <PORT>",
+          "missing command", "#SYNTAX: #SSL <NAME> <HOST> <PORT>"],
+                  ["command:run", "command:ssl", "event:REFORMAT "])
+
+
+def process_fixtures():
+    for command_name in ("session", "ssl"):
+        script = """#config {connect retry} 0
+#event {SESSION TIMED OUT} {#if {%3 == @PORT@} {#gts #line log ev {timeout[%0][%1][%2]}}}
+#event {SESSION DESTROYED} {#gts #line log ev {end[%0]}}
+#""" + command_name + " probe {@HOST@} {@PORT@}\n" + DONE
+        yield fixture(command_name + "-refused", script, suite="commands", driver="refused",
+                      covers=["command:" + command_name, "event:SESSION TIMED OUT", "event:SESSION DESTROYED"],
+                      stderr="", exact_files=True, file_bytes={"work/ev": "timeout[probe][127.0.0.1][]\nend[probe]\n"},
+                      expect=["Connection refused", "#SESSION 'probe' FAILED TO CONNECT.", "#SESSION 'probe' TIMED OUT."])
+
+    # #run reads a real child PTY. Check both callback arguments before
+    # session destruction, including the final line if it lacks a newline.
+    script = """#event {SESSION DESTROYED} {#gts #line log ev {end[%0]};#gts #delay {0.05} {#showme PARITY_DONE;#end}}
+#event {RECEIVED LINE} {#gts #line log ev {line[%0][%1]}}
+#run probe {cat in}"""
+    for name, data, rows in (
+        ("empty", b"", []),
+        ("utf8", "café\n猫😀\r\n".encode(), [("café".encode(),) * 2, ("猫😀".encode(),) * 2]),
+        ("ansi", b"\x1b[31mred\x1b[0m\nlast", [(b"\x1b[31mred\x1b[0m", b"red"), (b"last", b"last")]),
+        ("invalid", b"\x80bad\n\xed\xa0\x80\n\xf0\x9f\n", [(row, row) for row in (b"\x80bad", b"\xed\xa0\x80", b"\xf0\x9f")]),
+    ):
+        log = b"".join(b"line[%s][%s]\n" % row for row in rows) + b"end[probe]\n"
+        yield fixture("run-" + name, script, suite="commands", files={"in": {"hex": data.hex()}},
+                      covers=["command:run", "event:RECEIVED LINE", "event:SESSION DESTROYED"],
+                      stderr="", exact_files=True, file_bytes={"work/ev": {"hex": log.hex()}},
+                      expect=["#TRYING TO LAUNCH 'probe' RUNNING 'cat in'.", "#SESSION 'probe' DIED.",
+                              "#SESSION 'gts' ACTIVATED."])

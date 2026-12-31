@@ -1,16 +1,64 @@
 # Behavioral parity execution report
 
-**2026-12-31 · Linux x86_64 · All 657 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-31 · Linux x86_64 · All 690 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Calendar, daemon and command coverage
+
+The gate grew by 33 cases. All 99 command names and five daemon operations
+now have at least one gate case. Inventory generation checks this against
+the pinned tables. Partial coverage increased from 998 to 1,024 of 1,038
+entries. A link to a test does not establish equivalence for every argument
+or failure path.
+
+- The [calendar suite](../../tests/parity/README.md#compare-calendar-and-daemon-events)
+  adds 11 cases. Each checks which callbacks fire, their order and their
+  arguments. At the autumn clock change, local time moves from 01:59:59
+  to 01:00:00. Both clients emit minute and second callbacks without an
+  hour change. At the spring transition they skip directly to 03:00:00.
+- Five daemon cases check input bytes, timeout, kill, reconnection and
+  takeover using private Linux PID namespaces. The saved text and input
+  history must survive the viewer change. Explicit detach emits a second
+  detach event. Takeover goes directly to a second attach event.
+- The [command suite](../../tests/parity/README.md#compare-command-state-and-file-handling)
+  adds 17 cases. These cover listings, dictionary output, rejected writes,
+  diagnostic replacement, failed loopback connections and child PTY input.
+  The last group preserves malformed bytes in both line arguments and
+  checks that colour escapes disappear only from the stripped argument.
+
+These local comparisons used Linux x86_64 and the pinned C client at
+`f640973`. Each row counts distinct fixtures across the selected suites.
+
+| Strict comparison, two runs per side | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C vs Zig 0.16.0 Debug | 690 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 Debug | 690 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 ReleaseFast | 690 | 0 | 0 |
+| Nightly, Zig 0.17.1 Debug self | 837 | 0 | 0 |
+| Nightly, C vs Zig 0.17.1 Debug | 830 | 5 | 2 |
+| Commands, calendar and daemon, ASan/UBSan C vs Zig 0.17.1 Debug | 135 | 0 | 0 |
+
+Both Zig runs passed the independent assertions on all 837 nightly cases.
+The [seven known C failures](#triage) remain visible. All 33 new saved
+replays, 66 runner tests, 89 maintained regressions and the Linux migration
+checks passed. The calendar and daemon drivers require Linux. This run
+did not verify macOS.
+
+Fourteen inventory gaps remain. The C event table lists `MAP LOCATION`,
+`SCREEN FILL` and `SIGHUB`, while the corresponding handlers emit
+`MAP MOUSE LOCATION`, `SCREEN SPLIT FILL` and `SIGHUP`. The inventory
+keeps those names separate. Fatal signal recovery and the ABI manifest
+entry also remain open. Eight Telnet options and the NAWS handler use
+independent Zig checks because the C bitmap shift is undefined.
 
 ## Incoming text, command output and session coverage
 
 The [Telnet suite](../../tests/parity/README.md#compare-help-and-telnet)
 adds 31 output scenarios. The [command suite](../../tests/parity/README.md#compare-command-state-and-file-handling)
 adds 22 cases and the display suite adds a cursor position report.
-The inventory now lists 998 of 1,038 entries with partial coverage.
-The remaining 40 gaps include 19 events, six commands, five daemon
+At that stage the inventory listed 998 of 1,038 entries with partial coverage.
+The remaining 40 gaps included 19 events, six commands, five daemon
 operations, eight Telnet options, the NAWS handler and one ABI check.
 The eight options still have independent Zig tests.
 

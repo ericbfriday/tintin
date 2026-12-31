@@ -1,9 +1,11 @@
 """Bounded local process, TCP, and PTY observations for parity scenarios."""
 
+import atexit
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 import errno
 import fcntl
+from functools import cache
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -307,6 +309,26 @@ def terminal_view(data, dimensions):
     }
 
 
+@cache
+def clock_library():
+    # Keep the temporary directory alive for the lifetime of this runner.
+    directory = tempfile.TemporaryDirectory(prefix="tintin-clock-")
+    library = Path(directory.name) / "clock.so"
+    subprocess.run(["cc", "-shared", "-fPIC", "-o", library, Path(__file__).with_name("clock.c")],
+                   check=True, timeout=30)
+    atexit.register(directory.cleanup)
+    return str(library)
+
+
+def clock_environment(case, sanitized):
+    libraries = [clock_library()]
+    if sanitized:
+        # The sanitizer runtime must be first in the loader's search order.
+        runtime = subprocess.check_output(["cc", "-print-file-name=libasan.so"], text=True, timeout=5)
+        libraries.insert(0, runtime.strip())
+    return {"TZ": case["timezone"], "LD_PRELOAD": ":".join(libraries)}
+
+
 def run_steps(case, driver, process, tty, peer, tty_before):
     dimensions = []
     consumed = {}
@@ -316,6 +338,8 @@ def run_steps(case, driver, process, tty, peer, tty_before):
         if action == "ready":
             stream, token = operand
             consumed[stream] = driver.until(stream, bytes.fromhex(token), process, consumed.get(stream, 0))
+        elif action == "clock" and case["driver"] == "clock":
+            os.utime(Path(driver.out.root) / "work/clock", (operand, operand), follow_symlinks=False)
         elif action == "send":
             stream = "client-to-server" if case["driver"] == "port" else "server-to-client"
             driver.write(peer.fileno(), stream, bytes.fromhex(operand))
@@ -362,10 +386,14 @@ def run_steps(case, driver, process, tty, peer, tty_before):
             raise ValueError(f"bad step: {step!r}")
 
 
+DAEMON_NAMESPACE = ["unshare", "-Urpf", "--mount-proc", "--kill-child=KILL"]
+
+
 def execute(case, binary, *, sanitized=False):
     out = Observation()
-    started = time.monotonic()
     kind = case["driver"]
+    clock_env = clock_environment(case, sanitized) if kind == "clock" else {}
+    started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="tintin-parity-") as temp, ExitStack() as stack:
         out.root = temp
         root = Path(temp)
@@ -377,25 +405,32 @@ def execute(case, binary, *, sanitized=False):
             path = work / safe_path(name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(fixture_bytes(value))
+        if kind == "clock":
+            os.utime(work / "clock", (0, 0))
         selector = stack.enter_context(selectors.DefaultSelector())
         driver = Driver(selector, out, min(15, case.get("timeout", 6)))
         listener = peer = tty = None
         host = case.get("host", "127.0.0.1")
-        if kind == "tcp":
+        if kind in ("tcp", "refused"):
             if host not in ("127.0.0.1", "::1"):
                 raise ValueError("TCP scenarios require loopback")
             family = socket.AF_INET6 if host == "::1" else socket.AF_INET
             listener = stack.enter_context(socket.socket(family, socket.SOCK_STREAM))
             listener.bind((host, 0))
-            listener.listen(2)
-            listener.setblocking(False)
             out.port = listener.getsockname()[1]
+            if kind == "refused":
+                # Keep the port reserved without accepting any connections.
+                listener = None
+            else:
+                listener.listen(2)
+                listener.setblocking(False)
         if case.get("script") is not None:
             (work / "case.tin").write_text(script_text(case, out.port), encoding="utf-8")
         before, _ = snapshot(root)
         env = {"HOME": str(home), "PATH": os.defpath, "LC_ALL": "C", "TERM": "xterm",
                "TZ": "UTC", "COLUMNS": str(COLS), "LINES": str(ROWS),
                "TMPDIR": temp, "XDG_CONFIG_HOME": str(home / ".config")}
+        env.update(clock_env)
         if sanitized:
             env["ASAN_OPTIONS"] = "detect_leaks=0:abort_on_error=1"
             env["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
@@ -417,6 +452,10 @@ def execute(case, binary, *, sanitized=False):
         if case.get("script") is not None:
             args.append("case.tin")
         argv = [str(binary), *args]
+        if kind == "daemon":
+            env["HOME"] = "."
+            argv = [*DAEMON_NAMESPACE, sys.executable, "-I",
+                    str(Path(__file__).with_name("daemon_peer.py")), case["mode"], *argv]
         if kind == "chat":
             argv = ["unshare", "-Urn", "sh", str(Path(__file__).with_name("chat_pair.sh")), str(binary)]
             env["PATH"] = os.defpath + ":/usr/sbin:/sbin"

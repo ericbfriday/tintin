@@ -11,6 +11,7 @@ from unittest.mock import patch
 from cases import all_cases, fixture, generated_case, negotiation_cases, script_fixture, steps_for_ready
 from display_cases import rain_regressions
 from driver import DriverError, Observation, execute, fixture_bytes, safe_path, snapshot
+from inventory import require_gate_coverage
 from run import Binary, capability, classify, normalized, read_binary, shrink, violations
 from terminal_cases import terminal_regressions
 
@@ -83,9 +84,83 @@ print('PARITY_DONE')
         self.assertIn("MODEL[2]=[中\u0301😀][3][4:128512:1F600]", reduced["stdout"])
         self.assertEqual(reduced["suite"], "encoding")
 
+    def test_clock_and_daemon_cases_are_gated_and_replayable(self):
+        for suite, size in (("calendar", 11), ("daemon", 5)):
+            cases = [c for c in all_cases() if c["suite"] == suite]
+            self.assertEqual(len({c["id"] for c in cases}), size)
+            self.assertEqual(json.loads(json.dumps(cases)), [c for c in all_cases(True) if c["suite"] == suite])
+            for case in cases:
+                self.assertNotIn("audit_only", case)
+                self.assertTrue(case["exact_files"])
+                self.assertTrue(case["covers"])
+                self.assertEqual(case["stderr"], "")
+            with patch("run.sys.platform", "darwin"):
+                self.assertIn("Linux", capability(cases[0]))
+        daemon = next(c for c in all_cases() if c["id"] == "daemon-kill")
+        with patch("run.sys.platform", "linux"), patch("run.subprocess.run", side_effect=FileNotFoundError()):
+            self.assertIn("private PID namespace unavailable", capability(daemon))
+
+    def test_calendar_rejects_lost_tick_and_reordered_callbacks(self):
+        case = next(c for c in all_cases() if c["id"] == "calendar-year")
+        ticks = [value for op, value in case["steps"] if op == "clock"]
+        self.assertEqual(ticks, [1704067199, 1704067200, 1704067201])
+        events = case["file_bytes"]["work/events"].encode()
+        midnight = b"[2024][01][1][01][00][00][00]\n"
+        ordered = b"YEAR" + midnight + b"YEAR 2024" + midnight
+        self.assertIn(ordered, events)
+        result = Observation(returncode=0, trace=case["steps"].copy(),
+                             files={"work/clock": b"", "work/events": events, "work/case.tin": case["script"].encode()})
+        result.streams["stdout"] = "\n".join([*case["expect"], "PARITY_DONE"]).encode()
+        self.assertEqual(violations(case, result), [])
+        result.trace.pop()
+        result.files["work/events"] = events.replace(ordered, b"YEAR 2024" + midnight + b"YEAR" + midnight)
+        self.assertCountEqual(violations(case, result),
+                              ["incomplete clock schedule", "incorrect file bytes: work/events"])
+
+    def test_daemon_rejects_changed_wire_and_stale_history(self):
+        case = next(c for c in all_cases() if c["id"] == "daemon-viewer")
+        result = Observation(returncode=0, files={"work/case.tin": case["script"].encode(),
+                                                  "work/wire": "hi café 猫\r\nend\r\n".encode()})
+        result.streams["stdout"] = "\n".join([*case["expect"], "PARITY_DONE"]).encode()
+        self.assertEqual(violations(case, result), [])
+        result.files["work/wire"] = "hi café �\r\nend\r\n".encode()
+        result.files["work/.tintin/history.txt"] = b"old command\n"
+        self.assertCountEqual(violations(case, result),
+                              ["incorrect file bytes: work/wire", "unexpected file: work/.tintin/history.txt"])
+
+    def test_refused_connection_uses_reserved_loopback_port(self):
+        client = self.client("""import errno, socket
+from pathlib import Path
+host, port = Path("case.tin").read_text().split()
+with socket.socket() as peer:
+    assert peer.connect_ex((host, int(port))) == errno.ECONNREFUSED
+with socket.socket() as other:
+    try:
+        other.bind((host, int(port)))
+    except OSError as exc:
+        assert exc.errno == errno.EADDRINUSE
+    else:
+        raise RuntimeError("port was released")
+print("PARITY_DONE")
+""")
+        case = fixture("refused", "@HOST@ @PORT@", driver="refused", exact_files=True)
+        result = execute(case, client)
+        self.assertEqual(violations(case, result), [])
+        self.assertEqual(normalized(case, result)["tree/work/case.tin"], b"127.0.0.1 @PORT@")
+        with self.assertRaisesRegex(ValueError, "loopback"):
+            execute(dict(case, host="example.org"), client)
+
+    def test_inventory_rejects_commands_with_only_nightly_coverage(self):
+        rows = [{"key": "command:log", "cases": ["audit", "gate"]},
+                {"key": "daemon:KILL", "cases": ["gate"]},
+                {"key": "event:SYSTEM CRASH", "cases": []}]
+        require_gate_coverage(rows, {"gate"})
+        with self.assertRaisesRegex(ValueError, "command:log.*daemon:KILL"):
+            require_gate_coverage(rows, {"other"})
+
     def test_commands_are_required_and_replayable(self):
         cases = [case for case in all_cases() if case["suite"] == "commands"]
-        self.assertEqual(len({case["id"] for case in cases}), 102)
+        self.assertEqual(len({case["id"] for case in cases}), 119)
         self.assertEqual(cases, json.loads(json.dumps(cases)))
         self.assertEqual(cases, [case for case in all_cases(True) if case["suite"] == "commands"])
         for case in cases:

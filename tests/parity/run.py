@@ -9,36 +9,48 @@ import json
 from pathlib import Path
 import re
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
 
 from build_reference import REFERENCE, ROOT, host, linkage, sha256, version
 from cases import all_cases, generated_case, simpler
-from driver import MARKER, execute, fixture_bytes, json_bytes, safe_path, script_text
+from driver import DAEMON_NAMESPACE, MARKER, execute, fixture_bytes, json_bytes, safe_path, script_text
 
-SUITES = ("all", "core", "commands", "scripts", "files", "network", "chat", "terminal", "generated",
+SUITES = ("all", "calendar", "daemon", "core", "commands", "scripts", "files", "network", "chat", "terminal", "generated",
           "encoding", "help", "telnet", "mapper", "display", "port")
 PASS = ("pass", "approved divergence")
 RESULT_VERSION = 1
 
 
 def capability(case):
+    if case["driver"] == "clock":
+        if sys.platform != "linux":
+            return "calendar scenarios require Linux time interposition"
+        if not shutil.which("cc"):
+            return "calendar scenarios require a C compiler"
     if case.get("compression") == "mccp4":
         try:
             from compression import zstd
         except ImportError:
             return "MCCP4 decoding requires Python 3.14 with compression.zstd"
-    if case["driver"] in ("chat", "port"):
+    if case["driver"] in ("chat", "port", "daemon"):
         if sys.platform != "linux":
-            return f"{case['driver']} scenarios require Linux user and network namespaces"
+            namespaces = "PID" if case["driver"] == "daemon" else "network"
+            return f"{case['driver']} scenarios require Linux user and {namespaces} namespaces"
+        if case["driver"] == "daemon":
+            command = [*DAEMON_NAMESPACE, "true"]
+            resource = "private PID namespace"
+        else:
+            command = ["unshare", "-Urn", "ip", "link", "set", "lo", "up"]
+            resource = "isolated loopback"
         try:
-            probe = subprocess.run(["unshare", "-Urn", "ip", "link", "set", "lo", "up"],
-                                   capture_output=True, timeout=3)
+            probe = subprocess.run(command, capture_output=True, timeout=3)
             if probe.returncode:
-                return f"isolated loopback unavailable: {probe.stderr.decode(errors='replace')}"
+                return f"{resource} unavailable: {probe.stderr.decode(errors='replace')}"
         except (OSError, subprocess.TimeoutExpired) as exc:
-            return f"isolated loopback unavailable: {exc}"
+            return f"{resource} unavailable: {exc}"
     if case["driver"] == "pty" and importlib.util.find_spec("pyte") is None:
         return "pyte is required for PTY screen observations"
     if case.get("host") == "::1":
@@ -205,6 +217,8 @@ def violations(case, outcome):
             errors.append("server bytes differ from TCP schedule")
         if outcome.trace != case["steps"]:
             errors.append("incomplete TCP schedule")
+    if case["driver"] == "clock" and outcome.trace != case["steps"]:
+        errors.append("incomplete clock schedule")
     if case["driver"] == "pty":
         steps = case.get("steps", [])
         typed = b"".join(bytes.fromhex(data) for action, data in steps if action == "type")
@@ -467,7 +481,7 @@ def main():
         "format_version": RESULT_VERSION, "host": host(), "repeat": args.repeat,
         "binaries": {side: binary.provenance for side, binary in binaries.items()},
         "harness_sha256": {path.name: sha256(path) for path in sorted(Path(__file__).parent.iterdir())
-                           if path.suffix in (".py", ".sh")},
+                           if path.suffix in (".py", ".sh", ".c")},
         "python": sys.version, "strict": args.strict, "require_pin": args.require_pin,
         "candidate_source_head": version("git", "-C", str(ROOT), "rev-parse", "HEAD"),
         "candidate_worktree": version("git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"),

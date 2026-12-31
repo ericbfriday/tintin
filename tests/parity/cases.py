@@ -7,7 +7,9 @@ import zlib
 
 from case_helpers import DONE, fixture, script_fixture, steps_for_ready
 from chat_cases import chat_peer_fixtures
+from calendar_cases import calendar_fixtures
 from command_cases import command_fixtures
+from daemon_cases import daemon_fixtures
 from output_cases import output_fixtures
 from display_cases import display_fixtures
 from mapper_cases import mapper_fixtures
@@ -1322,6 +1324,8 @@ def generated_fixtures(nightly):
 
 def all_cases(nightly=False):
     yield from encoding_fixtures(nightly)
+    yield from calendar_fixtures()
+    yield from daemon_fixtures()
     yield from command_fixtures()
     yield from display_fixtures()
     yield from mapper_fixtures()

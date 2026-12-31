@@ -11,6 +11,16 @@ import subprocess
 from build_reference import REFERENCE, ROOT
 from cases import RAW_SAMPLES, WIRE_SAMPLES, all_cases
 
+# These names come from the pinned event table. Keep them separate from
+# the similarly named callbacks the corresponding C code actually emits.
+GAP_NOTES = {
+    "event:MAP LOCATION": "The pinned mapper dispatches MAP MOUSE LOCATION.",
+    "event:SCREEN FILL": "The pinned split handler dispatches SCREEN SPLIT FILL.",
+    "event:SIGHUB": "The pinned signal handler dispatches SIGHUP.",
+    "event:SYSTEM CRASH": "Fatal signal handling needs a separate crash recovery check.",
+    "iac_client:client_recv_do_naws": "Option 31 has independent Zig checks because the C bitmap shift is undefined.",
+}
+
 TABLES = {
     "command": ("command.c", "command_table", "Command variants, invalid inputs, and interactions need cases."),
     "charset": ("tables.c", "charset_table", "Character repertoire, malformed input and mode changes need broader cases."),
@@ -28,7 +38,7 @@ TABLES = {
     "path": ("tables.c", "path_table", "Walking, reversal, and serialization need cases."),
     "buffer": ("tables.c", "buffer_table", "Scrollback, rendering, and boundary variants need cases."),
     "chat": ("tables.c", "chat_table", "Multiple peers, partial frames and file transfer retries need cases."),
-    "daemon": ("tables.c", "daemon_table", "Daemon attach and detach are deferred."),
+    "daemon": ("tables.c", "daemon_table", "Multiple daemons, stale sockets and partial input need more cases."),
     "port": ("tables.c", "port_table", "Multiple peers, reconnects and outbound connections need cases."),
     "cursor": ("tables.c", "cursor_table", "Wrapped input and interactions between modes need more cases."),
     "edit": ("tables.c", "edit_table", "Editor lifecycle and persistence need cases."),
@@ -231,6 +241,13 @@ def entries(source, table, category):
     raise ValueError(f"unterminated table: {table}")
 
 
+def require_gate_coverage(rows, gate_ids):
+    missing = [row["key"] for row in rows if row["key"].startswith(("command:", "daemon:"))
+               and gate_ids.isdisjoint(row["cases"])]
+    if missing:
+        raise ValueError(f"missing PR gate coverage: {sorted(missing)}")
+
+
 def inventory(repo):
     rows = []
     sources = {}
@@ -266,7 +283,7 @@ def inventory(repo):
             if category == "telopt":
                 links = links + options.pop(index, [])
             row = {"key": key, "source": f"src/{filename}:{line}", "cases": links,
-                   "disposition": "partial" if links else "gap", "gap": gap}
+                   "disposition": "partial" if links else "gap", "gap": GAP_NOTES.get(key, gap)}
             if category == "command":
                 commands.add(name)
             if category == "help":
@@ -298,6 +315,7 @@ def inventory(repo):
     unknown_cases = {case for row in rows for case in row["cases"]} - supported_case_ids
     if unknown_keys or unknown_cases:
         raise ValueError(f"stale inventory links: {sorted(unknown_keys)} {sorted(unknown_cases)}")
+    require_gate_coverage(rows, {case["id"] for case in all_cases() if "audit_only" not in case})
     return rows
 
 

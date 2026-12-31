@@ -61,7 +61,7 @@ Each program declares its exact stdout, including diagnostics, control bytes, li
 
 ## Reproduce locally
 
-Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The chat and port suites and the Linux interactive migration checks require iproute2, util-linux and working unprivileged user and network namespaces. The interactive checks also use pidfds. The parity commands below use Zig 0.16 optimization names. The migration runner accepts both 0.16.x and 0.17.x.
+Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The chat and port suites and the Linux interactive migration checks require iproute2, util-linux and working unprivileged user and network namespaces. The daemon suite requires private Linux user, PID and mount namespaces. The calendar suite uses Linux dynamic linking and a C compiler. The interactive checks also use pidfds. The parity commands below use Zig 0.16 optimization names. The migration runner accepts both 0.16.x and 0.17.x.
 
 From the repository root, with a fresh output directory and the correct Zig on PATH, run
 
@@ -104,7 +104,7 @@ The runner fails on mismatches, crashes, timeouts, instability and missing capab
 
 ## Compare command state and file handling
 
-Run all 102 command cases against the pinned client after the local setup.
+Run all 119 command cases against the pinned client after the local setup.
 
 ```bash
 python3 tests/parity/run.py --suite commands --strict --repeat 2 --require-pin \
@@ -131,12 +131,55 @@ python3 tests/parity/run.py --suite commands --strict --repeat 2 --require-pin \
   and removing one of two sessions. The driver checks each connection's
   full transcript and the script with its assigned loopback endpoint.
   The two sessions share a log through `#gts` to record callback order.
+- Eleven cases check filtered command listings, screen reader padding,
+  banner addresses, dictionary colours, daemon errors, diagnostic reformatting
+  and the three `WRITE ERROR` paths. A rejected map overwrite must leave
+  the original bytes intact.
+- Four `#run` cases launch a local `cat` process on a PTY. They check raw
+  and stripped lines, ANSI colours, malformed UTF-8, a final line without
+  a newline, and destruction of an empty session.
+- Two connection failures use a reserved loopback port with no listener.
+  Both `#session` and `#ssl` must report the assigned port in the timeout
+  callback before session destruction. Refusal happens before TLS negotiation.
+  The migration loopback tests cover successful TLS connections.
 
 Each case declares the pinned inventory entries that it exercises in `covers`.
-The inventory rejects unknown keys. A link indicates partial coverage of the
+The inventory rejects unknown keys and requires a gate case for every
+command and daemon operation. A link indicates partial coverage of the
 named behavior. To isolate a failure, add `--case scan-csv-invalid`,
 `--case line-msdp` or another case ID. All command cases run in the gate
 and nightly selections.
+
+## Compare calendar and daemon events
+
+After the local setup, run either suite on Linux or select a single case
+such as `calendar-fall` or `daemon-takeover` with `--case`.
+
+```bash
+for suite in calendar daemon; do
+  python3 tests/parity/run.py --suite "$suite" --strict --repeat 2 --require-pin \
+    --reference "$ref" --candidate "$zig" --artifacts "$out/$suite"
+done
+```
+
+The eleven calendar cases advance three seconds of input one tick at a
+time. The runner builds [clock.c](clock.c) in a temporary directory and
+preloads it only in the test client. Its `time()` reads a fixture file's
+modification time. The client acknowledges each change before the runner
+advances again. Pulse timers and driver deadlines use real time. Expected
+callback names, order and seven arguments come from explicit local times
+and UTC offsets. The cases cover leap days, 2100, Sunday, New Year, the
+signed 32-bit epoch boundary and both US daylight-saving transitions.
+
+The five daemon cases use [a Unix socket peer](daemon_peer.py) in a fresh
+working directory with a private HOME and Linux PID namespace. The peer
+runs as PID 1 and reaps the detached child. The driver checks namespace
+availability before launching either client. It never falls back to host
+PIDs. Cases check list and kill filters, exact input bytes and line endings,
+the attach timeout callback, detach and reconnect, and a second viewer
+taking over an active connection. Both lifecycle cases check saved UTF-8
+text, history and callback order. The peer checks exit status and socket
+removal. Timeout durations may differ across clients.
 
 ## Compare chat behavior
 
