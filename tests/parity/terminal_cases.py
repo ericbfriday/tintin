@@ -14,7 +14,8 @@ def keys(data):
 def terminal(name, setup, steps, covers, files=None, **kwargs):
     return fixture("terminal-" + name, setup + "\n#showme PTY_READY", suite="terminal", driver="pty",
                    steps=[ready("PTY_READY"), *steps], covers=covers, file_bytes=files or {},
-                   exact_files=True, counts={"#ERROR": 0, "#SYNTAX": 0, "error: cursor_check_line": 0}, **kwargs)
+                   exact_files=True, counts={"#ERROR": 0, "#SYNTAX": 0, "error: cursor_check_line": 0,
+                                             "debug: cursor_redraw_line": 0}, **kwargs)
 
 
 def submitted(name, typed, expected, *operations, setup="", charset="UTF-8", files=None,
@@ -190,7 +191,18 @@ def terminal_regressions():
         ("cp949", "CP949", b"\xb0", b"\x01X", b"Xa\xb0"),
         ("gbk1", "GBK-1", b"\x810\x81", b"\x15X", b"X"),
     ):
-        yield submitted("interrupted-" + name, b"a" + prefix + suffix + b"\r", expected, charset=charset)
+        typed = b"a" + prefix + suffix
+        if name in ("left", "home", "cp949"):
+            # The submitted log can be correct even if the redraw failed.
+            # Wait for the edited bytes on the terminal before pressing Enter.
+            yield submitted("interrupted-" + name, b"\r", expected, charset=charset,
+                            before=[keys(typed), steps_for_ready("terminal", b"\x1b[80X" + expected)])
+        else:
+            yield submitted("interrupted-" + name, typed + b"\r", expected, charset=charset)
+
+    edited = b"\xed\xa0\x80Xb"
+    yield submitted("surrogate-edit", b"\r", edited,
+                    before=[keys(b"\xed\xa0\x80b\x1b[DX"), steps_for_ready("terminal", b"\x1b[80X" + edited)])
 
     yield submitted("interrupted-reset", b"a\xf0\x9f\x98\x7fX\r", "aX",
                     setup="#event {RECEIVED INPUT CHARACTER} {#line log chars {[%1]};#cursor macro reset}",

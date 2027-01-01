@@ -9285,6 +9285,22 @@ fn legacyCode(charset: c_int, value: u21) ?u16 {
     };
 }
 
+fn missingLegacyCode(charset: c_int, value: u21, double_byte: bool) u16 {
+    const name: [*:0]const u8 = switch (charset) {
+        CHARSET_FLAG_ISO1TOUTF8 => "iso1",
+        CHARSET_FLAG_ISO2TOUTF8 => "iso2",
+        CHARSET_FLAG_CP1251TOUTF8 => "cp1251",
+        CHARSET_FLAG_KOI8TOUTF8 => "koi8",
+        CHARSET_FLAG_BIG5TOUTF8 => "big5",
+        CHARSET_FLAG_GBK1TOUTF8 => "gbk1",
+        CHARSET_FLAG_CP949TOUTF8 => "cp949",
+        else => return '?',
+    };
+    // Standalone conversion tests have no active client to notify.
+    if (gtd != null) tintin_printf(gtd.*.ses, "<118>utf8_to_%s: did not find unicode index '0x%04x'", .{ name, @as(c_uint, value) });
+    return if (double_byte) 0x3f3f else '?';
+}
+
 // The network API supplies an input byte count. Never read a continuation
 // past it, even if the backing buffer contains another complete character.
 fn toLegacy(charset: c_int, input: [*c]u8, output: [*c]u8, limit: usize) c_int {
@@ -9304,7 +9320,7 @@ fn toLegacy(charset: c_int, input: [*c]u8, output: [*c]u8, limit: usize) c_int {
             output[written] = input[i];
             written += 1;
         } else {
-            const code = legacyCode(charset, ch.value) orelse if (double_byte) @as(u16, 0x3f3f) else '?';
+            const code = legacyCode(charset, ch.value) orelse missingLegacyCode(charset, ch.value, double_byte);
             if (code > 0xff) {
                 output[written] = @intCast(code >> 8);
                 written += 1;

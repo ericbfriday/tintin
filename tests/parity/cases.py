@@ -1,8 +1,10 @@
 """Versioned fixtures and bounded stateful generators for the parity runner."""
 
+from functools import cache
 from pathlib import Path
 import random
 import re
+import subprocess
 import zlib
 
 from case_helpers import DONE, fixture, script_fixture, steps_for_ready
@@ -14,6 +16,7 @@ from output_cases import output_fixtures
 from display_cases import display_fixtures
 from mapper_cases import mapper_fixtures
 from port_cases import port_fixtures
+from protocol_cases import protocol_fixtures, subnegotiation, telnet_fixture
 from terminal_cases import terminal_fixtures
 
 TESTS = Path(__file__).resolve().parents[1]
@@ -109,28 +112,6 @@ def help_fixtures():
                       suite="help", help_topic=topic, expect=[anchor, footer], stderr="", exact_files=True)
 
 
-def telnet_fixture(name, payload, replies, options, *, setup="", events=(), compression=None):
-    script = (
-        "#event {SESSION DISCONNECTED} {#gts #delay {0.05} {" + DONE + "}}\n"
-        "#session {probe} {@HOST@} {@PORT@}\n"
-        "#config {charset} {UTF-8}\n"
-        "#action {^END_INPUT$} {#send {END_ACK}}\n"
-        + setup + "\n#send {READY}\n"
-    )
-    # Require the text after the last IAC to reach an action before closing.
-    steps = [steps_for_ready("client-to-server", b"READY\r\n"),
-             ["send", (payload + b"END_INPUT\r\n").hex()],
-             steps_for_ready("client-to-server", b"END_ACK\r\n"), ["eof", None]]
-    output = [*events, "END_INPUT"]
-    return fixture("telnet-" + name, script, suite="telnet", driver="tcp", steps=steps,
-                   telnet_options=list(options), compression=compression, expect=output, once=output, stderr="",
-                   **{"client-to-server": {"hex": (b"READY\r\n" + replies + b"END_ACK\r\n").hex()}})
-
-
-def subnegotiation(option, data):
-    return bytes([255, 250, option]) + data + b"\xff\xf0"
-
-
 def negotiation_cases(*, high_bits=False):
     # A signed 1 << 31 in the C client's bitmap is undefined. Exercise those
     # slots in maintained_regressions, outside the differential oracle.
@@ -165,6 +146,7 @@ def negotiation_cases(*, high_bits=False):
 
 def telnet_fixtures():
     yield from negotiation_cases()
+    yield from protocol_fixtures()
     controls = b"".join(bytes([255, command]) for command in range(241, 249))
     yield telnet_fixture("controls", b"LEFT" + controls + b"RIGHT\r\n", b"", [],
                          events=["LEFTRIGHT"])
@@ -1057,7 +1039,93 @@ def wire_fixture(charset, raw, text, reply, *, partition=False):
                    **{"client-to-server": {"hex": (ready + b"BACK " + reply + b"\r\nBACK AFTER\r\n").hex()}})
 
 
+@cache
+def host_char_signed():
+    # %H adds plain C char values. getconf reports the host ABI used by
+    # both native builds, including unsigned-char targets.
+    return int(subprocess.check_output(["getconf", "CHAR_MIN"], timeout=5)) < 0
+
+
+def hash_fixture():
+    signed = host_char_signed()
+    source = bytearray()
+    results = []
+    for data in (b"abc", "é".encode(), "界".encode(), b"\x80", b"\xff", "café猫😀".encode() * 3):
+        source.extend(b"#format out {%H} {" + data + b"}\n#showme {$out}\n")
+        value = 4321
+        for byte in data:
+            value = 33 * value + (byte - 256 if signed and byte >= 128 else byte)
+        results.append(str((value + len(data)) % (1 << 64)))
+    return script_fixture("encoding-hash", "#read source.tin", results, suite="encoding",
+                          covers=["command:format", "command:read"], files={"source.tin": {"hex": source.hex()}})
+
+
+def single_byte_fixtures():
+    # Cover every high byte, including 0xff escaped on the Telnet wire.
+    # Send 0xff separately so the echo checks never transmit a bare IAC.
+    script = """#event {SESSION DISCONNECTED} {#gts #delay {0.05} {""" + DONE + """}}
+#session {probe} {@HOST@} {@PORT@}
+#config charset MODE
+#action {^FROM %1$} {#line log echo.log {%1};#send {BACK %1};#send {EXTRA 猫😀}}
+#action {^LAST %1$} {#line log echo.log {%1};#send DONE}
+#send READY"""
+    for name, (codec, _) in WIRE_SAMPLES.items():
+        if codec not in ("cp437", "cp1251", "latin1", "iso8859-2", "koi8-r"):
+            continue
+        text = bytes(range(128, 256)).decode(codec, errors="replace")
+        # TinTin's tables have two exceptions to the Python codecs.
+        if codec == "cp1251":
+            text = text.replace("�", "\ufffe")
+        if codec == "cp437":
+            text = text[:-1] + "ÿ"
+        steps = [steps_for_ready("client-to-server", b"READY\r\n")]
+        log = ""
+        replies = b"READY\r\n"
+        for low in range(128, 255, 32):
+            data = bytes(range(low, min(255, low + 32)))
+            decoded = text[low - 128:low - 128 + len(data)]
+            log += decoded + "\n"
+            # Both CP437 aliases only convert incoming text.
+            reply = decoded.encode() if codec == "cp437" else data
+            extra = "猫😀".encode() if codec == "cp437" else b"??"
+            response = b"BACK " + reply + b"\r\nEXTRA " + extra + b"\r\n"
+            replies += response
+            steps.extend([["send", (b"FROM " + data + b"\r\n").hex()], steps_for_ready("client-to-server", response)])
+        steps.extend([["send", b"LAST \xff\xff\r\n".hex()], steps_for_ready("client-to-server", b"DONE\r\n"), ["eof", None]])
+        counts = {"#ERROR": 0, "#SYNTAX": 0, "did not find unicode index": 0 if codec == "cp437" else 8}
+        if codec != "cp437":
+            counts.update({"unicode index '0x732b'": 4, "unicode index '0x1f600'": 4})
+        yield fixture("encoding-sweep-" + name.lower(), script.replace("MODE", name), suite="encoding", driver="tcp",
+                      exact_files=True, file_bytes={"work/echo.log": log + text[-1] + "\n"}, stderr="", steps=steps,
+                      covers=["charset:" + name], counts=counts,
+                      **{"client-to-server": {"hex": (replies + b"DONE\r\n").hex()}})
+
+
+def double_byte_fixtures():
+    # Fixed pairs span the lower and upper trail ranges. GBK trail 0x40
+    # has its own maintained test because C leaves those bytes undecoded.
+    for name, pairs in (
+        ("BIG5TOUTF8", "a140 a141 a15a a161 a17e a1a1 b040 b041 b05a b061 b07e b0a1 b0fe "
+                       "e040 e041 e05a e061 e07e e0a1 e0fe f940 f941 f95a f961 f97e f9a1"),
+        ("GBK1TOUTF8", "a1a1 a1fe b041 b05a b061 b07e b080 b081 b0a1 b0fe c841 c85a c861 c87e c880 c881 "
+                       "c8a1 c8fe e041 e05a e061 e07e e080 e081 e0a1 e0fe f941 f95a f961 f97e f980 f981"),
+        ("CP949TOUTF8", "a141 a15a a161 a181 a1a1 a1fe b041 b05a b061 b081 b0a1 b0fe c8a1 c8fe e0a1 e0fe f9a1 f9fe"),
+        ("EUCKRTOUTF8", "a1a1 a1fe b0a1 b0fe c8a1 c8fe e0a1 e0fe f9a1 f9fe"),
+    ):
+        raw = bytes.fromhex(pairs)
+        text = raw.decode(WIRE_SAMPLES[name][0])
+        if name == "BIG5TOUTF8":
+            # The pinned mapping for B0 5A uses the compatibility ideograph.
+            text = text.replace("\u8c48", "\uf900")
+        case = wire_fixture(name, raw, text, raw)
+        case.update(id="encoding-pairs-" + name.lower(), exact_files=True, covers=["charset:" + name])
+        yield case
+
+
 def encoding_fixtures(nightly):
+    yield from double_byte_fixtures()
+    yield hash_fixture()
+    yield from single_byte_fixtures()
     for charset, (codec, text) in WIRE_SAMPLES.items():
         raw = text.encode(codec)
         reply = text.encode() if codec == "cp437" else raw

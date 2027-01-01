@@ -1,8 +1,61 @@
 # Behavioral parity execution report
 
-**2026-12-31 · Linux x86_64 · All 690 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
+**2026-12-31 · Linux x86_64 · All 736 PR gate cases passed locally on Zig 0.16.0 and 0.17.1.** The full nightly comparison still fails on the [seven known upstream cases](#triage).
 
 See the [design](behavioral-parity.md), [runner instructions](../../tests/parity/README.md) and [CI workflow](../../.github/workflows/behavioral-parity.yml).
+
+## Telnet framing, encoding and terminal recovery
+
+The gate grew by 46 cases. The [35 new Telnet cases](../../tests/parity/protocol_cases.py)
+check event interception, negotiation in both directions, charset aliases,
+MTTS flags and 38 forced read boundaries. The [11 new encoding cases](../../tests/parity/README.md#compare-text-encodings)
+check all high bytes in six single-byte modes, 86 double-byte pairs and
+`#format %H` on binary input. The hash now uses the target's plain C char
+signedness. Unmappable characters produce the expected diagnostic and
+replacement bytes.
+
+Adversarial review exposed three gaps in the observations.
+
+- An escaped IAC followed by a literal 0xf0 could expose the rest of a
+  subnegotiation as text. Both the client and `#port` now locate the
+  first unescaped terminator before decoding. Seven client cases verify
+  event arguments and surrounding lines across 111 cuts. Six server cases
+  failed before the fix when a payload marker leaked into a message.
+  An unescaped 0xff just before IAC SE is ambiguous on the wire. Zig
+  treats `ff ff f0` as data and waits for the next terminator. C ends
+  the frame early, so these cases use independent expectations.
+- A submitted line could be correct while the editor failed to redraw.
+  Four PTY checks now require the edited bytes before Enter. Invalid
+  UTF-8 bytes remain individually editable.
+- The daemon driver now checks every byte delivered to both viewers.
+  The C comparison reserves descriptor 3 to avoid a spurious SIGTSTP
+  when C signals a descriptor as a PID. A separate Zig test leaves it
+  available and requires the same transcripts.
+
+The inventory requires a gate case for each of the 256 Telnet options
+and 25 client handlers. For the eight options that would trigger an
+undefined C bitmap shift, the gate checks intercepted offers. The full
+reply and reset checks run on Zig. This brings partial coverage to
+1,033 of 1,038 entries. Three event names differ from the emitted
+names, and fatal signal recovery and the ABI manifest remain open.
+
+The following runs used Linux x86_64 and the pinned C client at `f640973`.
+
+| Strict comparison, two runs per side | Passed | Mismatches | Crashes |
+| --- | ---: | ---: | ---: |
+| PR gate, C vs Zig 0.16.0 Debug | 736 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 Debug | 736 | 0 | 0 |
+| PR gate, C vs Zig 0.17.1 ReleaseFast | 736 | 0 | 0 |
+| Nightly, Zig 0.17.1 Debug self | 883 | 0 | 0 |
+| Nightly, C vs Zig 0.17.1 Debug | 876 | 5 | 2 |
+| Encoding, Telnet, port, terminal and daemon, ASan/UBSan C vs Zig 0.17.1 Debug | 227 | 0 | 0 |
+
+Both Zig attempts passed the independent assertions on all 883 nightly
+cases. The differences were the [seven known C failures](#triage).
+All 104 maintained regressions passed on each of the three builds.
+The 69 saved fixture replays, 72 harness tests, 31 Zig unit tests on
+each compiler and Linux migration checks passed. This run did not
+verify macOS.
 
 ## Calendar, daemon and command coverage
 
@@ -45,7 +98,7 @@ replays, 66 runner tests, 89 maintained regressions and the Linux migration
 checks passed. The calendar and daemon drivers require Linux. This run
 did not verify macOS.
 
-Fourteen inventory gaps remain. The C event table lists `MAP LOCATION`,
+At this stage 14 inventory gaps remained. The C event table lists `MAP LOCATION`,
 `SCREEN FILL` and `SIGHUB`, while the corresponding handlers emit
 `MAP MOUSE LOCATION`, `SCREEN SPLIT FILL` and `SIGHUP`. The inventory
 keeps those names separate. Fatal signal recovery and the ABI manifest

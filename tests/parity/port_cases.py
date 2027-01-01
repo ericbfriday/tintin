@@ -264,3 +264,15 @@ def port_regressions():
     yield port("escaped-se", sb(31, b"\x00\xff\xff\xf0\x01") + b"end\n",
                setup="#config telnet debug", expect=["NAWS RCVD ROWS 61441 COLS 255", "MSG[end][end]"],
                covers=["iac_server:process_sb_naws"])
+    # A false terminator would expose the rest of the frame as a message.
+    # Make the peer wait at exactly that boundary before sending the tail.
+    for name, option, prefix in (
+        ("unknown", 100, b""), ("ttype", 24, b"\0"), ("environment", 39, b"\0\0NAME\x01"),
+        ("charset", 42, b"\x02"), ("msdp", 69, b"\x01TEST\x02"), ("gmcp", 201, b"M "),
+    ):
+        frame = sb(option, prefix + b"x\xff\xff\xf0hidden\xff\xff")
+        cut = frame.index(b"hidden")
+        yield port("escaped-" + name, None, steps=[
+            send(b"part\n" + frame[:cut]), steps_for_ready("stdout", b"MSG[part][part]"),
+            send(frame[cut:] + b"end\n"), ["eof", None],
+        ], expect=["MSG[part][part]", "MSG[end][end]"], counts={"MSG[": 2, "hidden": 0})

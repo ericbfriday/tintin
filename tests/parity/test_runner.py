@@ -12,6 +12,7 @@ from cases import all_cases, fixture, generated_case, negotiation_cases, script_
 from display_cases import rain_regressions
 from driver import DriverError, Observation, execute, fixture_bytes, safe_path, snapshot
 from inventory import require_gate_coverage
+from protocol_cases import option_events, split_frame
 from run import Binary, capability, classify, normalized, read_binary, shrink, violations
 from terminal_cases import terminal_regressions
 
@@ -62,7 +63,7 @@ print('PARITY_DONE')
         self.assertFalse(outcome.timed_out)
 
     def test_encoding_selection_and_model(self):
-        for nightly, count in ((False, 25), (True, 56)):
+        for nightly, count in ((False, 36), (True, 67)):
             cases = [case for case in all_cases(nightly) if case["suite"] == "encoding"]
             self.assertEqual(len({case["id"] for case in cases}), count)
             self.assertFalse(any("audit_only" in case for case in cases))
@@ -83,6 +84,31 @@ print('PARITY_DONE')
         reduced = generated_case("model", 1, operations[1:], "encoding")
         self.assertIn("MODEL[2]=[中\u0301😀][3][4:128512:1F600]", reduced["stdout"])
         self.assertEqual(reduced["suite"], "encoding")
+
+    def test_encoding_sweeps_reject_lost_iac_and_missing_diagnostics(self):
+        sweeps = [case for case in all_cases() if case["id"].startswith("encoding-sweep-")]
+        self.assertEqual(len(sweeps), 6)
+        for case in sweeps:
+            packets = [bytes.fromhex(data) for op, data in case["steps"] if op == "send"]
+            self.assertEqual(b"".join(packet[5:-2] for packet in packets[:-1]), bytes(range(128, 255)))
+            self.assertEqual(packets[-1], b"LAST \xff\xff\r\n")
+
+        case = next(c for c in sweeps if c["id"] == "encoding-sweep-cp1251toutf8")
+        result = Observation(returncode=0, trace=case["steps"], files={"work/case.tin": case["script"].encode()})
+        result.streams["server-to-client"] = b"".join(
+            bytes.fromhex(data) for op, data in case["steps"] if op == "send")
+        result.streams["client-to-server"] = fixture_bytes(case["client-to-server"])
+        result.streams["stdout"] = (b"did not find unicode index '0x732b'\n"
+                                    b"did not find unicode index '0x1f600'\n") * 4 + b"PARITY_DONE\n"
+        log = fixture_bytes(case["file_bytes"]["work/echo.log"])
+        self.assertTrue(log.endswith("я\n".encode()))
+        result.files["work/echo.log"] = log
+        self.assertEqual(violations(case, result), [])
+        result.files["work/echo.log"] = log.removesuffix("я\n".encode())
+        result.streams["stdout"] = result.streams["stdout"].split(b"\n", 1)[1]
+        self.assertCountEqual(violations(case, result), [
+            "incorrect file bytes: work/echo.log", "expected 8 occurrences of did not find unicode index",
+            "expected 4 occurrences of unicode index '0x732b'"])
 
     def test_clock_and_daemon_cases_are_gated_and_replayable(self):
         for suite, size in (("calendar", 11), ("daemon", 5)):
@@ -150,13 +176,18 @@ print("PARITY_DONE")
         with self.assertRaisesRegex(ValueError, "loopback"):
             execute(dict(case, host="example.org"), client)
 
-    def test_inventory_rejects_commands_with_only_nightly_coverage(self):
+    def test_inventory_requires_gate_coverage_for_commands_and_telnet(self):
         rows = [{"key": "command:log", "cases": ["audit", "gate"]},
                 {"key": "daemon:KILL", "cases": ["gate"]},
+                {"key": "telopt:NAWS", "cases": ["gate"]},
+                {"key": "iac_client:client_recv_do_naws", "cases": ["gate"]},
                 {"key": "event:SYSTEM CRASH", "cases": []}]
         require_gate_coverage(rows, {"gate"})
-        with self.assertRaisesRegex(ValueError, "command:log.*daemon:KILL"):
+        with self.assertRaises(ValueError) as error:
             require_gate_coverage(rows, {"other"})
+        for row in rows[:-1]:
+            self.assertIn(row["key"], str(error.exception))
+        self.assertNotIn("event:SYSTEM CRASH", str(error.exception))
 
     def test_commands_are_required_and_replayable(self):
         cases = [case for case in all_cases() if case["suite"] == "commands"]
@@ -303,7 +334,7 @@ print("PARITY_DONE")
         self.assertFalse(any("audit_only" in c for c in cases))
         self.assertEqual(json.loads(json.dumps(cases)), [c for c in all_cases(True) if c["suite"] == "terminal"])
         recovery = list(terminal_regressions())
-        self.assertEqual(len({c["id"] for c in recovery}), 17)
+        self.assertEqual(len({c["id"] for c in recovery}), 18)
         self.assertEqual(json.loads(json.dumps(recovery)), recovery)
         self.assertFalse({c["id"] for c in recovery} & {c["id"] for c in all_cases(True)})
 
@@ -517,9 +548,64 @@ print("PARITY_DONE")
                 result.files["work/ev"] = log.replace(old, wrong, 1)
                 self.assertEqual(violations(case, result), ["incorrect file bytes: work/ev"])
 
+    def test_intercepted_offers_cover_high_bits_without_resets(self):
+        for case in option_events():
+            if case["id"].startswith("telnet-mixed-"):
+                continue
+            verb = 253 if case["id"].endswith("-do") else 251
+            offered = b"".join(bytes([255, verb, n]) * 2 for n in range(31, 256, 32))
+            self.assertEqual(bytes.fromhex(case["steps"][1][1]), offered + b"END_INPUT\r\n")
+            self.assertEqual(fixture_bytes(case["client-to-server"]), b"READY\r\nEND_ACK\r\n")
+            if verb == 253:
+                self.assertIn("#event {CATCH IAC DO NAWS}", case["script"])
+                self.assertEqual(case["file_bytes"]["work/ev"].count("CATCH IAC DO NAWS\n"), 2)
+
+    def test_split_frame_checks_all_cuts_and_raw_event_bytes(self):
+        data = b"x\xff\xff\xf0y"
+        case = split_frame("binary", 100, data, [b""], log=b"[x\xff\xf0y]\n")
+        frame = b"\xff\xfa\x64" + data + b"\xff\xf0"
+        expected = [steps_for_ready("client-to-server", b"READY\r\n")]
+        for cut in range(1, len(frame)):
+            expected.extend([["send", (b"part\r\n" + frame[:cut]).hex()],
+                             steps_for_ready("client-to-server", b"PART\r\n"),
+                             ["send", (frame[cut:] + b"ok\r\n").hex()],
+                             steps_for_ready("client-to-server", b"OK\r\n")])
+        self.assertEqual(case["steps"][:-3], expected)
+        result = Observation(returncode=0, trace=case["steps"], files={"work/case.tin": case["script"].encode()})
+        result.streams["stdout"] = b"END_INPUT\nPARITY_DONE\n"
+        result.streams["server-to-client"] = b"".join(
+            bytes.fromhex(data) for step, data in case["steps"] if step == "send")
+        result.streams["client-to-server"] = b"READY\r\n" + b"PART\r\nOK\r\n" * (len(frame) - 1) + b"END_ACK\r\n"
+        log = b"line[part]\n[x\xff\xf0y]\nline[ok]\n" * (len(frame) - 1) + b"line[END_INPUT]\n"
+        result.files["work/ev"] = log
+        self.assertEqual(violations(case, result), [])
+        result.files["work/ev"] = log.replace(b"\xff\xf0y]\nline[ok]", b"]\nline[yok]", 1)
+        self.assertEqual(violations(case, result), ["incorrect file bytes: work/ev"])
+
+    def test_takeover_checks_both_display_streams(self):
+        case = next(c for c in all_cases() if c["id"] == "daemon-takeover")
+        result = Observation(returncode=0, files={"work/case.tin": case["script"].encode()})
+        result.streams["stdout"] = b"PARITY_DONE\n"
+        result.files.update({name: fixture_bytes(data) for name, data in case["file_bytes"].items()})
+        self.assertEqual(violations(case, result), [])
+        result.files["work/first.wire"] += b"\x1b[0m#SIGNAL: SIGTSTP\x1b[0m\n"
+        result.files["work/second.wire"] = result.files["work/second.wire"].replace(b"finish", b"")
+        self.assertCountEqual(violations(case, result),
+                              ["incorrect file bytes: work/first.wire", "incorrect file bytes: work/second.wire"])
+
+    def test_redraw_is_required_before_enter(self):
+        case = next(c for c in terminal_regressions() if c["id"] == "terminal-surrogate-edit")
+        self.assertEqual(case["steps"][-2:], [
+            steps_for_ready("terminal", b"\x1b[80X\xed\xa0\x80Xb"), ["type", "0d"]])
+        result = Observation(returncode=0, trace=case["steps"], checkpoints={"termios_restored": True},
+                             files={"work/case.tin": case["script"].encode(), "work/out": b"[\xed\xa0\x80Xb]\n"})
+        result.streams["terminal-input"] = b"\xed\xa0\x80b\x1b[DX\r"
+        result.streams["terminal"] = b"debug: cursor_redraw_line: corrupted utf-8 detected\r\nPARITY_DONE\r\n"
+        self.assertTrue(any("cursor_redraw_line" in error for error in violations(case, result)))
+
     def test_telnet_option_coverage_and_reset_sequence(self):
         gate = [case for case in all_cases() if case["suite"] == "telnet"]
-        self.assertEqual(len(gate), 57)
+        self.assertEqual(len(gate), 92)
         self.assertFalse(any("audit_only" in case for case in gate))
         for direction, verb in (("will", 251), ("do", 253)):
             seen = []
@@ -538,7 +624,7 @@ print("PARITY_DONE")
 
     def test_telnet_rejects_extra_and_missing_negotiations(self):
         case = next(case for case in all_cases() if case["id"] == "telnet-charset")
-        run = Observation(returncode=0, trace=case["steps"])
+        run = Observation(returncode=0, trace=case["steps"], files={"work/case.tin": case["script"].encode()})
         run.streams["server-to-client"] = bytes.fromhex(case["steps"][1][1])
         run.streams["stdout"] = b"END_INPUT\nPARITY_DONE\n"
         reject = b"\xff\xfa\x2a\x03\xff\xf0"

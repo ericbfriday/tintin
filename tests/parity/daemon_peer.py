@@ -13,12 +13,15 @@ DIRECTORY = Path(".tintin/daemons")
 DAEMON = DIRECTORY / "probe_3.s"
 
 
-def receive(peer, token):
+def receive(peer, log, token=None):
     data = bytearray()
-    while token not in data:
+    while token is None or token not in data:
         chunk = peer.recv(4096)
+        if not chunk and token is None:
+            return
         if not chunk or len(data) > 65536:
             raise RuntimeError(f"missing daemon response {token!r}")
+        log.write(chunk)
         data.extend(chunk)
 
 
@@ -62,39 +65,41 @@ def connect():
 
 def lifecycle(argv, mode):
     # The launcher is PID 2. Its only fork is adopted here as PID 3.
-    subprocess.run(argv, check=True)
-    if mode == "kill":
-        with connect() as peer:
-            receive(peer, b"TO PID {1}.")
-            subprocess.run([*argv[:-1], "stop.tin"], check=True)
-        expected = -signal.SIGKILL
+    # The reference signals a file descriptor as if it were a PID during
+    # takeover. Keep fd 3 occupied so it cannot signal the daemon itself.
+    if mode == "takeover-fd3":
+        # The maintained regression deliberately leaves descriptor 3 free.
+        mode = "takeover"
+        subprocess.run(argv, check=True)
     else:
-        attached = b"#DAEMON UPDATE: ATTACHED {./.tintin/daemons/probe_3.s} TO PID {1}."
-        with connect() as first, connect_after(first, attached, mode) as second:
-            second.sendall(b"finish\r")
-            receive(second, b"PARITY_DONE")
-            while second.recv(4096):
-                pass
-        expected = 0
+        with open(os.devnull, "rb") as reserved:
+            subprocess.run(argv, check=True, pass_fds=(reserved.fileno(),))
+    # Wait for the initial redraw as well as the attach notice. The two
+    # writes can land in separate reads, especially under sanitizers.
+    attached = b"TO PID {1}.\x1b[0m\n\r\x1b[24;1H"
+    with connect() as first, open("first.wire", "wb") as log:
+        receive(first, log, attached)
+        if mode == "kill":
+            subprocess.run([*argv[:-1], "stop.tin"], check=True)
+            receive(first, log)
+            expected = -signal.SIGKILL
+        else:
+            first.sendall("save café猫😀\r".encode())
+            receive(first, log, b"STORED")
+            if mode == "reconnect":
+                first.sendall(b"#daemon detach\r")
+                receive(first, log)
+            with connect() as second, open("second.wire", "wb") as other:
+                receive(second, other, attached)
+                if mode == "takeover":
+                    receive(first, log)
+                second.sendall(b"finish\r")
+                receive(second, other)
+            expected = 0
     _, status = os.waitpid(3, 0)
     if os.waitstatus_to_exitcode(status) != expected or DAEMON.exists():
         raise RuntimeError(f"unexpected daemon status {status} or stale socket")
     print("PARITY_DONE")
-
-
-def connect_after(first, attached, mode):
-    receive(first, attached)
-    first.sendall("save café猫😀\r".encode())
-    receive(first, b"STORED")
-    if mode == "reconnect":
-        first.sendall(b"#daemon detach\r")
-        while first.recv(4096):
-            pass
-    second = connect()
-    receive(second, attached)
-    if mode == "takeover":
-        receive(first, b"ANOTHER CONNECTION IS TAKING OVER")
-    return second
 
 
 if __name__ == "__main__":

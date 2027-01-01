@@ -8545,72 +8545,25 @@ pub export fn process_will_ttype(arg_ses: [*c]struct_session, arg_buddy: [*c]str
     }
     return 3;
 }
-pub export fn process_sb_ttype_is(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var buddy = arg_buddy;
-    _ = &buddy;
-    var src = arg_src;
-    _ = &src;
-    var srclen = arg_srclen;
-    _ = &srclen;
-    var val: [BUFFER_SIZE]u8 = undefined;
-    _ = &val;
-    var pto: [*c]u8 = undefined;
-    _ = &pto;
-    var i: c_int = undefined;
-    _ = &i;
-    if (scan_sb(ses, buddy, src, srclen) > srclen) {
-        return srclen + @as(c_int, 1);
-    }
-    pto = @ptrCast(@alignCast(&val));
-    {
-        i = 4;
-        while ((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != SE)) : (i += 1) {
-            while (true) {
-                switch (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))])) {
-                    else => {
-                        (blk: {
-                            const ref = &pto;
-                            const tmp = ref.*;
-                            ref.* += 1;
-                            break :blk tmp;
-                        }).* = @truncate(src[@bitCast(@as(isize, @intCast(i)))]);
-                        break;
-                    },
-                    IAC => {
-                        pto.* = 0;
-                        if (true) {
-                            server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO IAC SB TTYPE RCVD VAL %s."))))))), @as([*c]u8, @ptrCast(@alignCast(&val))));
-                        }
-                        if (@as(c_int, buddy.*.ttype.*) == @as(c_int, 0)) {
-                            {
-                                if (buddy.*.ttype != null) {
-                                    free(@ptrCast(@alignCast(buddy.*.ttype)));
-                                }
-                                buddy.*.ttype = strdup(@ptrCast(@alignCast(&val)));
-                            }
-                        } else {
-                            if (sscanf(@ptrCast(@alignCast(&val)), "MTTS %d", &buddy.*.mtts_flags) == @as(c_int, 1)) {
-                                if ((buddy.*.mtts_flags & (@as(c_int, 1) << @intCast(@as(c_int, 3)))) != 0) {
-                                    buddy.*.comm_flags |= @as(c_int, 1) << @intCast(@as(c_int, 5));
-                                }
-                                if ((buddy.*.mtts_flags & (@as(c_int, 1) << @intCast(@as(c_int, 2)))) != 0) {
-                                    buddy.*.comm_flags |= @as(c_int, 1) << @intCast(@as(c_int, 6));
-                                }
-                            }
-                            if (((strstr(@ptrCast(@alignCast(&val)), "-256color") != null) or (strstr(@ptrCast(@alignCast(&val)), "-256COLOR") != null)) or (strcasecmp(@ptrCast(@alignCast(&val)), "xterm") != 0)) {
-                                buddy.*.comm_flags |= @as(c_int, 1) << @intCast(@as(c_int, 5));
-                            }
-                        }
-                        break;
-                    },
-                }
-                break;
-            }
+pub export fn process_sb_ttype_is(ses: [*c]struct_session, buddy: [*c]struct_port_data, src: [*c]u8, srclen: c_int) c_int {
+    const frame = telnet.decode(src, srclen) orelse return srclen + 1;
+    if (frame.payload_end < 4) return frame.wire_len;
+    const value = src + 4;
+    src[@intCast(frame.payload_end)] = 0;
+    server_telopt_debug(ses, @constCast("INFO IAC SB TTYPE RCVD VAL %s."), value);
+    if (buddy.*.ttype[0] == 0) {
+        free(buddy.*.ttype);
+        buddy.*.ttype = strdup(value);
+    } else {
+        if (sscanf(value, "MTTS %d", &buddy.*.mtts_flags) == 1) {
+            if (buddy.*.mtts_flags & MTTS_FLAG_256COLORS != 0) buddy.*.comm_flags |= COMM_FLAG_256COLORS;
+            if (buddy.*.mtts_flags & MTTS_FLAG_UTF8 != 0) buddy.*.comm_flags |= COMM_FLAG_UTF8;
+        }
+        if (strstr(value, "-256color") != null or strstr(value, "-256COLOR") != null or strcasecmp(value, "xterm") != 0) {
+            buddy.*.comm_flags |= COMM_FLAG_256COLORS;
         }
     }
-    return i + @as(c_int, 1);
+    return frame.wire_len;
 }
 pub export fn process_sb_naws(ses: [*c]struct_session, buddy: [*c]struct_port_data, src: [*c]u8, srclen: c_int) c_int {
     // Count decoded octets, not wire bytes. An escaped IAC followed by
@@ -8658,8 +8611,6 @@ pub export fn process_sb_new_environ(arg_ses: [*c]struct_session, arg_buddy: [*c
     _ = &buddy;
     var src = arg_src;
     _ = &src;
-    var srclen = arg_srclen;
-    _ = &srclen;
     var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
     var val: [BUFFER_SIZE]u8 = undefined;
@@ -8668,22 +8619,20 @@ pub export fn process_sb_new_environ(arg_ses: [*c]struct_session, arg_buddy: [*c
     _ = &pto;
     var i: c_int = undefined;
     _ = &i;
-    if (scan_sb(ses, buddy, src, srclen) > srclen) {
-        return srclen + @as(c_int, 1);
-    }
+    const frame = telnet.decode(src, arg_srclen) orelse return arg_srclen + 1;
     @"var"[@as(c_int, 0)] = blk: {
         const tmp = @as(u8, 0);
         val[@as(c_int, 0)] = tmp;
         break :blk tmp;
     };
     i = 4;
-    while ((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != SE)) {
+    while (i < frame.payload_end) {
         while (true) {
             switch (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))])) {
                 ENV_VAR, ENV_USR => {
                     i += 1;
                     pto = @ptrCast(@alignCast(&@"var"));
-                    while (((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) >= @as(c_int, 32))) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
+                    while (i < frame.payload_end and src[@intCast(i)] >= 32) {
                         (blk: {
                             const ref = &pto;
                             const tmp = ref.*;
@@ -8699,7 +8648,7 @@ pub export fn process_sb_new_environ(arg_ses: [*c]struct_session, arg_buddy: [*c
                         ]);
                     }
                     pto.* = 0;
-                    if (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != ENV_VAL) {
+                    if (i == frame.payload_end or src[@intCast(i)] != ENV_VAL) {
                         server_telopt_debug(ses, @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("INFO IAC SB NEW-ENVIRON RCVD %s KEY %s VAL (EMPTY)"))))))), if (@as(c_int, src[@as(c_int, 3)]) == ENV_VAR) @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("VAR"))))))) else @as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("USERVAR"))))))), @as([*c]u8, @ptrCast(@alignCast(&@"var"))));
                     }
                     break;
@@ -8707,7 +8656,7 @@ pub export fn process_sb_new_environ(arg_ses: [*c]struct_session, arg_buddy: [*c
                 ENV_VAL => {
                     i += 1;
                     pto = @ptrCast(@alignCast(&val));
-                    while (((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) >= @as(c_int, 32))) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
+                    while (i < frame.payload_end and src[@intCast(i)] >= 32) {
                         (blk: {
                             const ref = &pto;
                             const tmp = ref.*;
@@ -8755,7 +8704,7 @@ pub export fn process_sb_new_environ(arg_ses: [*c]struct_session, arg_buddy: [*c
             break;
         }
     }
-    return i + @as(c_int, 1);
+    return frame.wire_len;
 }
 pub export fn process_do_charset(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
     var ses = arg_ses;
@@ -8776,25 +8725,21 @@ pub export fn process_sb_charset(arg_ses: [*c]struct_session, arg_buddy: [*c]str
     _ = &buddy;
     var src = arg_src;
     _ = &src;
-    var srclen = arg_srclen;
-    _ = &srclen;
     var val: [BUFFER_SIZE]u8 = undefined;
     _ = &val;
     var pto: [*c]u8 = undefined;
     _ = &pto;
     var i: c_int = undefined;
     _ = &i;
-    if (scan_sb(ses, buddy, src, srclen) > srclen) {
-        return srclen + @as(c_int, 1);
-    }
+    const frame = telnet.decode(src, arg_srclen) orelse return arg_srclen + 1;
     val[@as(c_int, 0)] = 0;
     i = 4;
     if (@as(c_int, src[@as(c_int, 3)]) == CHARSET_REQUEST) {
         i += 1;
     }
-    while ((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != SE)) {
+    while (i <= frame.payload_end) {
         pto = @ptrCast(@alignCast(&val));
-        while ((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
+        while (i < frame.payload_end) {
             if ((@as(c_int, src[@as(c_int, 3)]) == CHARSET_REQUEST) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == @as(c_int, src[@as(c_int, 4)]))) {
                 break;
             }
@@ -8828,7 +8773,7 @@ pub export fn process_sb_charset(arg_ses: [*c]struct_session, arg_buddy: [*c]str
         }
         i += 1;
     }
-    return i + @as(c_int, 1);
+    return frame.wire_len;
 }
 pub export fn process_do_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
     var ses = arg_ses;
@@ -8853,8 +8798,6 @@ pub export fn process_sb_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
     _ = &buddy;
     var src = arg_src;
     _ = &src;
-    var srclen = arg_srclen;
-    _ = &srclen;
     var @"var": [BUFFER_SIZE]u8 = undefined;
     _ = &@"var";
     var val: [BUFFER_SIZE]u8 = undefined;
@@ -8865,9 +8808,7 @@ pub export fn process_sb_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
     _ = &i;
     var nest: c_int = undefined;
     _ = &nest;
-    if (scan_sb(ses, buddy, src, srclen) > srclen) {
-        return srclen + @as(c_int, 1);
-    }
+    const frame = telnet.decode(src, arg_srclen) orelse return arg_srclen + 1;
     @"var"[@as(c_int, 0)] = blk: {
         const tmp = @as(u8, 0);
         val[@as(c_int, 0)] = tmp;
@@ -8875,13 +8816,13 @@ pub export fn process_sb_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
     };
     i = 3;
     nest = 0;
-    while ((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != SE)) {
+    while (i < frame.payload_end) {
         while (true) {
             switch (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))])) {
                 MSDP_VAR => {
                     i += 1;
                     pto = @ptrCast(@alignCast(&@"var"));
-                    while (((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != MSDP_VAL)) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
+                    while (i < frame.payload_end and src[@intCast(i)] != MSDP_VAL) {
                         (blk: {
                             const ref = &pto;
                             const tmp = ref.*;
@@ -8902,7 +8843,7 @@ pub export fn process_sb_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
                 MSDP_VAL => {
                     i += 1;
                     pto = @ptrCast(@alignCast(&val));
-                    while ((i < srclen) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) != IAC)) {
+                    while (i < frame.payload_end) {
                         if ((@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == MSDP_TABLE_OPEN) or (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == MSDP_ARRAY_OPEN)) {
                             nest += 1;
                         } else if ((@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == MSDP_TABLE_CLOSE) or (@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == MSDP_ARRAY_CLOSE)) {
@@ -8940,7 +8881,7 @@ pub export fn process_sb_msdp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
             break;
         }
     }
-    return i + @as(c_int, 1);
+    return frame.wire_len;
 }
 pub export fn process_do_gmcp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
     var ses = arg_ses;
@@ -8977,7 +8918,7 @@ pub export fn process_sb_gmcp(arg_ses: [*c]struct_session, arg_buddy: [*c]struct
     if (skiplen > srclen) {
         return srclen + @as(c_int, 1);
     }
-    outlen = gmcp2msdp(src, srclen, @ptrCast(@alignCast(&out)));
+    outlen = gmcp2msdp(src, skiplen, @ptrCast(@alignCast(&out)));
     _ = process_sb_msdp(ses, buddy, @ptrCast(@alignCast(@as([*c]u8, @ptrCast(@alignCast(&out))))), outlen);
     return skiplen;
 }
@@ -9292,50 +9233,13 @@ pub export fn process_sb_mccp4(arg_ses: [*c]struct_session, arg_buddy: [*c]struc
     }
     return skip;
 }
-pub export fn skip_sb(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var buddy = arg_buddy;
-    _ = &buddy;
-    var src = arg_src;
-    _ = &src;
-    var srclen = arg_srclen;
-    _ = &srclen;
-    var i: c_int = undefined;
-    _ = &i;
-    {
-        i = 3;
-        while (i < srclen) : (i += 1) {
-            if ((@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == SE) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i - @as(c_int, 1))))]) == IAC)) {
-                return i + @as(c_int, 1);
-            }
-        }
-    }
-    return srclen + @as(c_int, 1);
+const telnet = @import("telnet.zig");
+
+pub export fn skip_sb(_: [*c]struct_session, _: [*c]struct_port_data, src: [*c]u8, srclen: c_int) c_int {
+    return telnet.frameLength(src, srclen) orelse srclen + 1;
 }
-pub export fn scan_sb(arg_ses: [*c]struct_session, arg_buddy: [*c]struct_port_data, arg_src: [*c]u8, arg_srclen: c_int) c_int {
-    var ses = arg_ses;
-    _ = &ses;
-    var buddy = arg_buddy;
-    _ = &buddy;
-    var src = arg_src;
-    _ = &src;
-    var srclen = arg_srclen;
-    _ = &srclen;
-    var i: c_int = undefined;
-    _ = &i;
-    if ((@as(c_int, src[@bitCast(@as(isize, @intCast(srclen - @as(c_int, 1))))]) == SE) and (@as(c_int, src[@bitCast(@as(isize, @intCast(srclen - @as(c_int, 2))))]) == IAC)) {
-        return srclen;
-    }
-    {
-        i = 3;
-        while (i < srclen) : (i += 1) {
-            if ((@as(c_int, src[@bitCast(@as(isize, @intCast(i)))]) == SE) and (@as(c_int, src[@bitCast(@as(isize, @intCast(i - @as(c_int, 1))))]) == IAC)) {
-                return i + @as(c_int, 1);
-            }
-        }
-    }
-    return srclen + @as(c_int, 1);
+pub export fn scan_sb(ses: [*c]struct_session, buddy: [*c]struct_port_data, src: [*c]u8, srclen: c_int) c_int {
+    return skip_sb(ses, buddy, src, srclen);
 }
 pub const struct_iac_type = extern struct {
     size: c_int = 0,

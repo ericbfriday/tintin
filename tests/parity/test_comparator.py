@@ -160,6 +160,13 @@ class ComparatorTests(unittest.TestCase):
             {"text_offset": 3, "bytes": "fffa270100ff", "complete": False},
         ]})
 
+    def test_escaped_iac_before_se_does_not_terminate_a_frame(self):
+        message = b"\xff\xfa\xc9x\xff\xff\xf0y\xff\xf0"
+        for cut in range(2, len(message)):
+            self.assertFalse(telnet(message[:cut])["transitions"][0]["complete"])
+        self.assertEqual(telnet(message + b"ok"), {
+            "text": "6f6b", "transitions": [{"text_offset": 0, "bytes": message.hex(), "complete": True}]})
+
     def test_compression_reports_completed_stream_and_tail(self):
         import zlib
 

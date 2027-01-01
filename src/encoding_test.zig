@@ -204,3 +204,57 @@ test "MSDP reserves space for framing and rejects oversized input before writing
     try testing.expectEqual(0x55, out[1]);
     try testing.expectEqual(0x55, out[msdp.BUFFER_SIZE]);
 }
+
+test "Telnet subnegotiation consumes only the first complete frame" {
+    const telnet = @import("telopt_client.zig");
+    const server = @import("telopt_server.zig");
+    var ses: telnet.struct_session = .{};
+    const end = "\xff\xf0";
+    const next = "after\xff\xfa\x2a\x03" ++ end;
+    for ([_][]const u8{
+        "\xff\xfa\x45" ++ end,
+        "\xff\xfa\x45\xff\xff\xf0x" ++ end,
+        "\xff\xfa\x45\xff\xff" ++ end,
+        "\xff\xfa\x45\xff\xff\xff\xff" ++ end,
+        "\xff\xfa\xff\xf0\xf0" ++ end,
+    }) |frame| {
+        var buf: [64]u8 = undefined;
+        @memcpy(buf[0..frame.len], frame);
+        @memcpy(buf[frame.len..][0..next.len], next);
+        for (0..frame.len) |cut| {
+            const available: c_int = @intCast(cut);
+            try testing.expect(telnet.client_skip_sb(&ses, available, &buf) > available);
+            try testing.expect(server.skip_sb(null, null, &buf, available) > available);
+            try testing.expect(server.scan_sb(null, null, &buf, available) > available);
+        }
+        for (frame.len..frame.len + next.len + 1) |available| {
+            try testing.expectEqual(@as(c_int, @intCast(frame.len)), telnet.client_skip_sb(&ses, @intCast(available), &buf));
+            try testing.expectEqual(@as(c_int, @intCast(frame.len)), server.skip_sb(null, null, &buf, @intCast(available)));
+            try testing.expectEqual(@as(c_int, @intCast(frame.len)), server.scan_sb(null, null, &buf, @intCast(available)));
+        }
+        try testing.expectEqualSlices(u8, frame, buf[0..frame.len]);
+    }
+}
+
+test "an escaped IAC followed by SE is data until an unescaped terminator arrives" {
+    const telnet = @import("telnet.zig");
+    const prefix = "\xff\xfa\x45\x01VAR\x02abc\xff\xff\xf0AFTER\r\nEND\r\n";
+    const wire = prefix ++ "\xff\xff\xff\xf0tail";
+    var buf = wire.*;
+    for (0..wire.len - 4) |cut| {
+        try testing.expect(telnet.decode(&buf, @intCast(cut)) == null);
+        try testing.expectEqualSlices(u8, wire, &buf);
+    }
+    const frame = telnet.decode(&buf, buf.len) orelse return error.MissingFrame;
+    try testing.expectEqualStrings("\x01VAR\x02abc\xff\xf0AFTER\r\nEND\r\n\xff", buf[3..@intCast(frame.payload_end)]);
+    try testing.expectEqualStrings("tail", buf[@intCast(frame.wire_len)..]);
+}
+
+test "format H uses the target plain char promotion and wraps at 64 bits" {
+    const hash = @import("variable.zig").generate_hash_key;
+    const signed = @typeInfo(c_char).int.signedness == .signed;
+    try testing.expectEqual(@as(c_ulonglong, 155392746), hash(@constCast("abc")));
+    try testing.expectEqual(@as(c_ulonglong, if (signed) 4703471 else 4712175), hash(@constCast("é")));
+    try testing.expectEqual(@as(c_ulonglong, if (signed) 142466 else 142722), hash(@constCast("\x80")));
+    try testing.expectEqual(@as(c_ulonglong, 7839536641909550330), hash(@constCast("abcdefghijklmnopqrstuvwxyz")));
+}

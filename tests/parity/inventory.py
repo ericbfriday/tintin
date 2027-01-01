@@ -18,7 +18,7 @@ GAP_NOTES = {
     "event:SCREEN FILL": "The pinned split handler dispatches SCREEN SPLIT FILL.",
     "event:SIGHUB": "The pinned signal handler dispatches SIGHUP.",
     "event:SYSTEM CRASH": "Fatal signal handling needs a separate crash recovery check.",
-    "iac_client:client_recv_do_naws": "Option 31 has independent Zig checks because the C bitmap shift is undefined.",
+    "iac_client:client_recv_do_naws": "Only intercepted DO offers are compared. Window reports have independent Zig checks.",
 }
 
 TABLES = {
@@ -242,7 +242,7 @@ def entries(source, table, category):
 
 
 def require_gate_coverage(rows, gate_ids):
-    missing = [row["key"] for row in rows if row["key"].startswith(("command:", "daemon:"))
+    missing = [row["key"] for row in rows if row["key"].startswith(("command:", "daemon:", "telopt:", "iac_client:"))
                and gate_ids.isdisjoint(row["cases"])]
     if missing:
         raise ValueError(f"missing PR gate coverage: {sorted(missing)}")
@@ -292,7 +292,7 @@ def inventory(repo):
                 row["option"] = index
                 if index % 32 == 31:
                     row["gap"] = ("The pinned C bitmap uses a signed shift into bit 31. "
-                                  "Both directions are checked separately in maintained_regressions.py.")
+                                  "The gate intercepts offers before this shift. Zig also checks replies and resets.")
                 if name == "MCCP4":
                     row["without_zstd"] = f"src/{filename}:{alternate_mccp4}"
             if detail:

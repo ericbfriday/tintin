@@ -13,8 +13,10 @@ import zlib
 from cases import (DONE, TESTS, all_cases, fixture, negotiation_cases, script_fixture,
                    steps_for_ready, wire_fixture)
 from chat_cases import chat_regressions
+from daemon_cases import daemon_fixtures
 from display_cases import rain_regressions, terminal_report
 from port_cases import port_regressions
+from protocol_cases import split_frame
 from terminal_cases import terminal_regressions
 from run import read_binary, run_case
 
@@ -55,7 +57,34 @@ def encoding_regressions():
                              file_bytes={"work/tokens.log": {"hex": expected.hex()}})
 
 
+def escaped_frames():
+    # The pinned client mistakes the second byte of IAC IAC followed by
+    # data 0xf0 for a terminator. Verify the decoded value AND both text
+    # boundaries independently for every possible two-read partition.
+    # A final literal IAC also puts IAC IAC directly before IAC SE.
+    value = b"x\xff\xf0y\xff"
+    for name, option, prefix, suffix, args, expected in (
+        ("MSSP", 70, b"\x01NAME\x02", b"", "[%0][%1]", b"[NAME][%s]"),
+        ("MSDP", 69, b"\x01VAR\x02", b"", "[%0][%1][%2]", b"[VAR][%s][%s]"),
+        ("GMCP", 201, b'M {"a":"', b'"}', "[%0][%1][%2]", b'[M][{a}{%s}][M {"a":"%s"}]'),
+        ("ZMP cmd", 93, b"cmd\0", b"\0", "[%0]", b"[%s]"),
+        ("100", 100, b"", b"", "[%0]", b"[%s]"),
+        ("NEW-ENVIRON", 39, b"\x00\x00NAME\x01", b"", "[%0][%1][%2][%3]",
+         b"[IS][VAR][NAME][]\n[IS][VAL][NAME][%s]"),
+        ("CHARSET", 42, b"\x02", b"", "[%0][%1]", b"[ACCEPTED][%s]"),
+    ):
+        setup = f"#event {{IAC SB {name}}} {{#line log ev {{{args}}}}}"
+        data = prefix + value.replace(b"\xff", b"\xff\xff") + suffix
+        yield split_frame("escaped-" + name.split()[0].lower(), option, data, [b""],
+                          setup=setup, log=expected.replace(b"%s", value) + b"\n")
+
+
 def regressions():
+    # The C client sends SIGTSTP to a descriptor mistaken for a PID.
+    # Even when they coincide, takeover must not signal the daemon.
+    takeover = next(case for case in daemon_fixtures() if case["mode"] == "takeover")
+    yield dict(takeover, id="daemon-takeover-fd3", mode="takeover-fd3")
+    yield from escaped_frames()
     yield from encoding_regressions()
     yield from port_regressions()
     yield from chat_regressions()

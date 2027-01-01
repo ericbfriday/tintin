@@ -10043,36 +10043,20 @@ pub export fn inputline_erase() void {
     input_printf(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@as([*c]u8, @ptrCast(@constCast("\x1b[%dG\x1b[%dX"))))))), .{inputline_cur_off(), inputline_max_str_len()});
 }
 pub export fn inputline_str_chk(arg_offset: c_int, arg_totlen: c_int) c_int {
+    const ses = gtd.*.ses;
     var offset = arg_offset;
-    _ = &offset;
-    var totlen = arg_totlen;
-    _ = &totlen;
-    var size: c_int = undefined;
-    _ = &size;
-    while (offset < totlen) {
-        if ((gtd.*.ses.*.charset & (((@as(c_int, 1) << @intCast(@as(c_int, 1))) | (@as(c_int, 1) << @intCast(@as(c_int, 2)))) | (@as(c_int, 1) << @intCast(@as(c_int, 3))))) != 0) {
-            if (is_euc_head(gtd.*.ses, &gtd.*.ses.*.input.*.buf[@bitCast(@as(isize, @intCast(offset)))]) != 0) {
-                size = get_euc_size(gtd.*.ses, &gtd.*.ses.*.input.*.buf[@bitCast(@as(isize, @intCast(offset)))]);
-                if ((size == @as(c_int, 1)) or ((offset + size) > totlen)) {
-                    return FALSE;
-                }
-                offset += size;
-            } else {
-                offset += 1;
-            }
-        } else if ((gtd.*.ses.*.charset & (@as(c_int, 1) << @intCast(@as(c_int, 0)))) != 0) {
-            if (is_utf8_head(&gtd.*.ses.*.input.*.buf[@bitCast(@as(isize, @intCast(offset)))]) != 0) {
-                size = get_utf8_size(&gtd.*.ses.*.input.*.buf[@bitCast(@as(isize, @intCast(offset)))]);
-                if ((size == @as(c_int, 1)) or ((offset + size) > totlen)) {
-                    return FALSE;
-                }
-                offset += size;
-            } else {
-                offset += 1;
-            }
-        } else {
+    while (offset < arg_totlen) {
+        const str = &ses.*.input.*.buf[@intCast(offset)];
+        // Invalid or interrupted sequences occupy one byte in the editor.
+        // Only a boundary inside a complete character prevents a redraw.
+        const size = if (ses.*.charset & CHARSET_FLAG_EUC != 0)
+            get_euc_size(ses, str)
+        else if (ses.*.charset & CHARSET_FLAG_UTF8 != 0)
+            get_utf8_size(str)
+        else
             return TRUE;
-        }
+        if (size > arg_totlen - offset) return FALSE;
+        offset += size;
     }
     return TRUE;
 }

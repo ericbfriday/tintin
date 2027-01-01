@@ -61,7 +61,7 @@ Each program declares its exact stdout, including diagnostics, control bytes, li
 
 ## Reproduce locally
 
-Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The chat and port suites and the Linux interactive migration checks require iproute2, util-linux and working unprivileged user and network namespaces. The daemon suite requires private Linux user, PID and mount namespaces. The calendar suite uses Linux dynamic linking and a C compiler. The interactive checks also use pidfds. The parity commands below use Zig 0.16 optimization names. The migration runner accepts both 0.16.x and 0.17.x.
+Use the native dependencies in [AGENTS.md](../../AGENTS.md), Zig 0.16.x, Git, a C compiler, Make, tar, pkg-config, getconf, GNU timeout and OpenSSL. Use Python 3.14 with compression.zstd for the complete corpus. Python 3.10–3.13 can run the other cases. Install pyte 0.8.2 for PTY decoding. The chat and port suites and the Linux interactive migration checks require iproute2, util-linux and working unprivileged user and network namespaces. The daemon suite requires private Linux user, PID and mount namespaces. The calendar suite uses Linux dynamic linking and a C compiler. The interactive checks also use pidfds. The parity commands below use Zig 0.16 optimization names. The migration runner accepts both 0.16.x and 0.17.x.
 
 From the repository root, with a fresh output directory and the correct Zig on PATH, run
 
@@ -145,8 +145,8 @@ python3 tests/parity/run.py --suite commands --strict --repeat 2 --require-pin \
 
 Each case declares the pinned inventory entries that it exercises in `covers`.
 The inventory rejects unknown keys and requires a gate case for every
-command and daemon operation. A link indicates partial coverage of the
-named behavior. To isolate a failure, add `--case scan-csv-invalid`,
+command, daemon operation, Telnet option and client Telnet handler. A link
+indicates partial coverage of the named behavior. To isolate a failure, add `--case scan-csv-invalid`,
 `--case line-msdp` or another case ID. All command cases run in the gate
 and nightly selections.
 
@@ -178,8 +178,13 @@ availability before launching either client. It never falls back to host
 PIDs. Cases check list and kill filters, exact input bytes and line endings,
 the attach timeout callback, detach and reconnect, and a second viewer
 taking over an active connection. Both lifecycle cases check saved UTF-8
-text, history and callback order. The peer checks exit status and socket
-removal. Timeout durations may differ across clients.
+text, history and callback order. The peer saves each viewer's entire
+display stream through EOF and checks its exact bytes, client exit status
+and socket removal. The launcher reserves descriptor 3 because C uses a
+descriptor as a PID during takeover and the daemon has PID 3 in this
+namespace. The viewer test must accept and half-close its socket within
+the C client's 100 ms attach deadline. A heavily delayed peer can miss
+that deadline. The runner reports the failure without retrying.
 
 ## Compare chat behavior
 
@@ -350,10 +355,17 @@ done
 ```
 
 - Each of the 104 help topics runs in isolation. The runner requires the expected command heading or a distinctive body fragment followed by the footer. It compares all output bytes, including colors and line breaks. It does not execute the examples.
-- Sixteen Telnet cases check both WILL and DO for 248 options. Each sends the offer twice, resets it with WONT or DONT, then repeats the offer. Expected replies account for duplicate suppression, silent MSSP and the special compression handlers with MCCP disabled. The remaining eight options run in the [maintained suite](#maintained-client-recovery-regressions) because the C client shifts a signed integer into bit 31.
+- Sixteen Telnet cases check both WILL and DO for 248 options. Each sends the offer twice, resets it with WONT or DONT, then repeats the offer. Expected replies account for duplicate suppression, silent MSSP and the special compression handlers with MCCP disabled. For the remaining eight options the C client would shift a signed integer into bit 31. The [maintained suite](#maintained-client-recovery-regressions) exercises the full handshake for those options.
 - Ten additional Telnet cases exercise inline controls, GA and EOR events, the legacy MCCP1 marker, terminal type and speed, rejected and accepted charset requests, and MSDP, MSSP, ZMP and GMCP events. Every case checks the exact client stream and requires an action to acknowledge text after the final command before EOF.
 
-The 57 Telnet cases include 31 [output scenarios](output_cases.py).
+The [protocol fixtures](protocol_cases.py) add 35 cases.
+
+- Four intercept repeated WILL and DO offers for options 31, 63, 95, 127, 159, 191, 223 and 255. They check the exact event order, including the special DO NAWS handler, and require silence on the wire. Interception happens before the unsafe C bitmap operation.
+- Four mix WILL and DO for supported and refused options, reset in the opposite direction and check the next reply.
+- Nineteen check CHARSET requests across all 18 configurations, plus ACCEPTED and REJECTED events. They verify aliases, original spelling, first match, empty fields, separators and recovery after rejection.
+- Four request terminal type repeatedly, through the MTTS capability report and a DONT/DO cycle. Four more split TTYPE, TSPEED, CHARSET and UTF-8 GMCP frames at every internal byte boundary. The peer waits for an acknowledgment between writes at each of the 38 cuts. Exact logs and replies check the event and surrounding lines.
+
+The 92 Telnet cases include 31 [output scenarios](output_cases.py).
 They compare callback order, raw and stripped text, prompt byte lengths,
 actions, substitutions and cancellation at four stages. The tests also
 cover device queries, cursor moves, window titles and the exact reply
@@ -377,9 +389,12 @@ python3 tests/parity/run.py --suite encoding --strict --repeat 2 --require-pin \
   --reference "$ref" --candidate "$zig" --artifacts "$out/encoding"
 ```
 
-The gate runs 25 encoding cases. Add `--nightly` for 56. The inventory links all
+The gate runs 36 encoding cases. Add `--nightly` for 67. The inventory links all
 18 names in the pinned `charset_table`, including aliases, to direct observations.
 
+- Six `encoding-sweep-*` cases cover bytes 0x80 through 0xff in each single-byte conversion mode. TinTin++ maps CP1251 byte 0x98 to U+FFFE and CP437 byte 0xff to U+00FF. The tests check exact UTF-8 logs, echoes through 0xfe, and the bytes and diagnostics for unmappable characters. They receive 0xff as a separate doubled IAC without echoing a bare Telnet command.
+- Four `encoding-pairs-*` cases check 86 fixed pairs across Big5, GBK, CP949 and EUC-KR, including a Big5 compatibility ideograph. Each checks both directions against independently derived text and bytes.
+- `encoding-hash` reads binary script arguments and checks `#format %H` for ASCII, UTF-8, individual high bytes and 64-bit wraparound. The model uses `getconf CHAR_MIN` to determine native C char signedness.
 - Seven `encoding-read-*` fixtures read scripts as raw bytes and check token boundaries and exact log bytes. The ASCII case expects one token per byte. GB18030 includes a four-byte character.
 - Eleven `encoding-wire-*` fixtures use Python codecs to construct server bytes and expected client replies. Each checks the trigger capture, UTF-8 log, full client stream including CRLF, and a second ASCII exchange. The two CP437 modes convert incoming text only. Nightly repeats each exchange with one byte per write. TCP may coalesce those writes.
 - Two formatting scripts check Unicode escapes, padding, truncation and display widths. The PTY case edits next to a wide emoji and checks the cursor movement and decoded character cells, including the second column of each wide glyph.
@@ -392,14 +407,14 @@ in stream order. Screen snapshots end at the last matched terminal checkpoint.
 
 The [maintained-client suite](#maintained-client-recovery-regressions) separately
 checks corrected encoding behavior where the C client is an unreliable oracle.
-Push CI runs the default encoding, scripts, commands, mapper, display, port,
+Push CI runs the default encoding, scripts, commands, calendar, daemon, mapper, display, port,
 chat, terminal, help and telnet suites against the maintained binary on each supported Zig
 version. PR and nightly jobs compare those cases against C.
 
 ## Selection and evidence
 
 - The default runs the fixed corpus including audit cases. The Linux PR gate includes PTY editing and resize, chat sessions and file transfers, and port server sessions. `--gate` excludes the seven upstream failures listed in the run manifest and summary. PR CI runs their Zig regression properties separately. Scheduled and manual workflows run the full strict corpus, which currently fails release qualification.
-- Select `--suite encoding`, `scripts`, `commands`, `mapper`, `display`, `help`, `telnet`, `core`, `files`, `network`, `port`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
+- Select `--suite encoding`, `scripts`, `commands`, `calendar`, `daemon`, `mapper`, `display`, `help`, `telnet`, `core`, `files`, `network`, `port`, `terminal`, `chat` or `generated`. Repeat `--case ID` for individual cases. `--nightly` increases seed count and sequence length and adds network write partitions. `--repeat N` means N interleaved executions **per side**, default 2, maximum 5.
 - `run.json` identifies binaries, dependencies, host, checkout inputs and harness hashes. C provenance is checked against its binary hash and `--require-pin` requires the pinned source identity. The Zig optimization label is supplied by the caller. The checkout hashes describe local sources at run time and cannot authenticate an arbitrary external executable.
 - Each case contains the materialized `fixture.json`, a shell-quoted `replay.txt`, `result.json` with assertions, raw and normalized first differences and self-differences, and separate per-side attempts. Inspect `execution.json` for the actual environment, steps, paths, port and elapsed time. Each attempt keeps raw and normalized streams, file contents and modes, process status, protocol and screen observations. PTYs merge stdout and stderr. Chat records each client's separate logs and statuses plus the received file. Its combined output is in receiver then sender order, independent of scheduling.
 - Replay a trusted local artifact with `bash "$out/differential/CASE/replay.txt"` once. Output goes to a new nested directory. For another destination or a downloaded artifact, pass `--replay /path/to/fixture.json` with local binary paths and a fresh `--artifacts`. Replays use the saved script, model and schedule. The original binary hashes are in the parent manifest. Use the same revisions. Inputs are executable TinTin programs. Never run untrusted fixtures or replay commands.
@@ -427,6 +442,14 @@ pairs, and Big5 and GBK conversion boundaries. These cases use independent
 byte expectations and leave strict C comparisons unchanged.
 Two more cases exercise WILL and DO for options 31, 63, 95, 127, 159, 191,
 223 and 255. These include exact NAWS reports for an 80 × 24 terminal.
+Seven escaped subnegotiation cases check GMCP, MSSP, MSDP, NEW-ENVIRON,
+CHARSET, ZMP and an unknown option at 111 two-read partitions. The event
+must preserve literal 0xff and 0xf0 bytes, including a final escaped
+0xff immediately before the terminator. A wire sequence of `ff ff f0`
+means two data bytes. A peer that sends a bare 0xff immediately before
+`ff f0` leaves the frame open until a real terminator or the buffer limit.
+The C client ends the frame early and can display the rest as text.
+
 The PTY case `terminal-invalid-cell-size` requires pyte. A report with
 zero height or width must preserve the last valid pair. A later valid
 report must update the conversion from pixels to rows and columns.
@@ -436,10 +459,12 @@ continuation byte, overlong sequence, surrogate, out-of-range scalar or
 interrupted prefix followed by a valid glyph. Each checks the original
 bytes in both the rendered output and the saved variable after each frame.
 
-Seventeen more PTY regressions exercise the keyboard decoder. Malformed UTF-8
+Eighteen more PTY regressions exercise the keyboard decoder. Malformed UTF-8
 must preserve each original byte and its character event, then accept a
 valid character. Backspace, Left, Home, Ctrl-U and Enter must still work
-after incomplete input. One case interrupts 16 prefixes at the UTF-8 range
+after incomplete input. Four edit cases wait for the redrawn bytes before
+sending Enter, including a UTF-8 surrogate sequence. The tests also reject
+cursor redraw diagnostics. One case interrupts 16 prefixes at the UTF-8 range
 boundaries on the same line. A macro reset in a character callback must discard
 the pending bytes without emitting NUL events. Legacy cases include
 interrupted Big5, CP949 and GBK-1 and editing a four-byte GB18030 character
@@ -453,11 +478,18 @@ block, receiving exact multiples of 500 bytes, a block split across five
 reads and sending 499, 500, 501 and 1,000 bytes with zero padding where
 needed. The checks compare file contents and the full block stream.
 
-Five port regressions require the same Linux isolation as the port suite.
+A separate Linux daemon takeover leaves descriptor 3 free so the socket
+descriptor can coincide with the daemon PID. Both viewer transcripts must
+remain identical to the ordinary takeover, with no SIGTSTP notification.
+
+Eleven port regressions require the same Linux isolation as the port suite.
 They check the SCOUT rank and its displayed name, a scalar GMCP reply,
 listing subscriptions after RESET, a short window-size frame followed by
-a valid one, and an escaped IAC adjacent to a byte equal to SE. These
-checks use independent expectations because the pinned client mishandles
+a valid one, and an escaped IAC adjacent to a byte equal to SE. Six cases
+stop at that false terminator in TTYPE, NEW-ENVIRON, CHARSET, MSDP, GMCP
+and unknown frames. A payload marker must stay out of the message stream
+and the following line must arrive intact. These checks use independent
+expectations because the pinned client mishandles
 those inputs.
 
 The driver uses disposable files, limits each process to at most 15 seconds,

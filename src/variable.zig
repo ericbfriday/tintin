@@ -9189,7 +9189,11 @@ pub export fn basetostringz(arg_str: [*c]u8, arg_base: [*c]u8) void {
 pub export fn generate_hash_key(arg_str: [*c]u8) c_ulonglong {
     var h: c_ulonglong = 4321;
     const bytes = @import("std").mem.span(arg_str);
-    for (bytes) |byte| h = h *% 33 +% byte;
+    // The upstream hash promotes plain char using the target's signedness.
+    for (bytes) |byte| {
+        const ch: c_char = @bitCast(byte);
+        h = h *% 33 +% @as(c_ulonglong, @bitCast(@as(c_longlong, ch)));
+    }
     return h +% bytes.len;
 }
 pub export fn charactertohex(arg_ses: [*c]struct_session, arg_str: [*c]u8) void {
